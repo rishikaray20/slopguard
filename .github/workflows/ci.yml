@@ -110,4 +110,4 @@ jobs:
         with:
           enable-cache: false
       - run: uv sync --locked --python 3.12
-      - run: uv run --locked pytest packages/slopguard/tests/bench --benchmark-enable -m benchmark_gate
+      - run: uv run --locked pytest packages/slopguard/tests/benchmarks -m benchmark_gate -s

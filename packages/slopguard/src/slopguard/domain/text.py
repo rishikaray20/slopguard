@@ -40,6 +40,9 @@ def _is_unsafe(char: str, keep: frozenset[str]) -> bool:
 
 
 def _clean(text: str, keep: frozenset[str], max_length: int) -> str:
+    if text.isascii() and text.isprintable():
+        # Fast path: printable ASCII cannot hold escapes, controls, bidi or zero-width characters.
+        return text if len(text) <= max_length else text[: max_length - 1] + "…"
     without_escapes = _ANSI.sub("", text)
     cleaned = "".join(c for c in without_escapes if not _is_unsafe(c, keep))
     if len(cleaned) > max_length:

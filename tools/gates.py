@@ -48,8 +48,17 @@ def typecheck() -> int:
 
 def coverage() -> int:
     return _all_ok(
-        run(["pytest", "--cov", "--cov-report=term", "--cov-report=xml"]),
+        # Timing gates are meaningless under coverage tracing; they run in the bench gate.
+        run(
+            ["pytest", "-m", "not benchmark_gate", "--cov", "--cov-report=term", "--cov-report=xml"]
+        ),
         run(["coverage", "report", "--fail-under=85", f"--include={LAYERS}"]),
+    )
+
+
+def bench() -> int:
+    return run(
+        ["pytest", "packages/slopguard/tests/benchmarks", "-m", "benchmark_gate", "-s", "-q"]
     )
 
 
@@ -127,6 +136,7 @@ GATES: dict[str, Callable[[], int]] = {
     "deps": deps,
     "complexity": complexity,
     "coverage": coverage,
+    "bench": bench,
     "duplication": duplication,
     "audit": audit,
     "secrets": secrets,

@@ -1,0 +1,26 @@
+# slopguard default policy, format version 1 (ADR 0006, ADR 0009).
+#
+# Provenance: these weights and thresholds are documented PRIORS, not fitted values. At build
+# time only the fake world existed, and fitting on fake data would be meaningless. The fitting
+# pipeline (`slopbench fit-policy`, dev split only) is ready; refitting on the live labelled set
+# is DEFERRED (D10). Signals are oriented so that a higher score means riskier, and weights are
+# non-negative.
+#
+# Hard facts (existence, known_malicious) do not need weight: they force a decision through
+# failure_modes and are always evaluated.
+version: 1
+weights:
+  typosquat: 0.25
+  downloads: 0.25
+  age: 0.20
+  release_history: 0.15
+  cross_ecosystem: 0.10
+  lockfile_history: 0.05
+thresholds:
+  warn: 0.35
+  block: 0.60
+failure_modes:
+  on_not_found: block
+  on_malicious: block
+  on_unavailable: warn
+allow_list: []

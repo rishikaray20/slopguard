@@ -4,11 +4,13 @@ import random
 import httpx
 import pytest
 import respx
+from sg_support import SETTINGS
 
 from slopguard.adapters.http.fetcher import (
     Conditional,
     HttpFetcher,
     HttpSettings,
+    LazyClient,
     ResponseTooLargeError,
     check_url,
     retry_after_seconds,
@@ -146,3 +148,16 @@ async def test_pacer_spaces_requests_per_host(http_client: httpx.AsyncClient) ->
         await paced.get(URL, headers={"X": "1"})
     assert waits
     assert max(waits) > 5
+
+
+async def test_lazy_client_opens_only_when_a_request_is_made() -> None:
+    lazy = LazyClient(SETTINGS)
+    assert not lazy.is_started()
+    await lazy.aclose()  # closing an unopened client is a no-op
+    with respx.mock:
+        respx.get(URL).respond(200, json={})
+        fetcher = HttpFetcher(lazy, SETTINGS)
+        await fetcher.get(URL)
+    assert lazy.is_started()
+    await lazy.aclose()
+    assert not lazy.is_started()

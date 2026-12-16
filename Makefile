@@ -17,7 +17,7 @@ test:
 	$(RUN) pytest
 
 bench:
-	$(RUN) pytest packages/slopguard/tests/bench --benchmark-enable -m benchmark_gate
+	$(RUN) pytest packages/slopguard/tests/benchmarks -m benchmark_gate -s
 
 campaign:
 	$(RUN) slopbench campaign --config $(CONFIG)

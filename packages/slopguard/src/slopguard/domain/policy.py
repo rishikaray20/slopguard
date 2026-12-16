@@ -1,5 +1,6 @@
 """Guard policy: weights, thresholds, allow-list and failure-mode defaults (ADR 0006, 0009)."""
 
+import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -30,7 +31,7 @@ class Policy:
         if any(w < 0 for w in self.weights.values()):
             msg = "weights must be non-negative (signals are oriented so higher means riskier)"
             raise DomainError(msg)
-        if sum(self.weights.values()) <= 0:
+        if math.fsum(self.weights.values()) <= 0:
             msg = "at least one weight must be positive"
             raise DomainError(msg)
         if not 0.0 <= self.warn_threshold <= self.block_threshold <= 1.0:
@@ -40,7 +41,7 @@ class Policy:
 
     @property
     def total_weight(self) -> float:
-        return sum(self.weights.values())
+        return math.fsum(self.weights.values())
 
     def weight(self, signal: SignalId) -> float:
         return self.weights.get(signal, 0.0)
@@ -70,19 +71,21 @@ class ScoreAccumulator:
 
     def __init__(self, policy: Policy, pending: Iterable[SignalId]) -> None:
         self._policy = policy
-        self._acc = 0.0
-        self._remaining = sum(policy.weight(s) for s in set(pending))
+        self._parts: list[float] = []
+        self._pending = set(pending)
 
     def add(self, result: RiskSignalResult) -> None:
-        weight = self._policy.weight(result.signal)
-        self._remaining = max(0.0, self._remaining - weight)
-        self._acc += weight * result.score
+        self._pending.discard(result.signal)
+        self._parts.append(self._policy.weight(result.signal) * result.score)
 
     def skip(self, signal: SignalId) -> None:
-        self._remaining = max(0.0, self._remaining - self._policy.weight(signal))
+        self._pending.discard(signal)
 
     def settled(self) -> Decision | None:
+        # fsum is exactly rounded and order-independent, so these bounds agree bit-for-bit with
+        # RiskScore.combine over the same contributions (no float drift at a threshold).
         total = self._policy.total_weight
-        low = self._policy.decide(self._acc / total)
-        high = self._policy.decide(min(1.0, (self._acc + self._remaining) / total))
+        remaining = [self._policy.weight(s) for s in self._pending]
+        low = self._policy.decide(math.fsum(self._parts) / total)
+        high = self._policy.decide(min(1.0, math.fsum([*self._parts, *remaining]) / total))
         return low if low is high else None

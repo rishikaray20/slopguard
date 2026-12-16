@@ -1,5 +1,6 @@
 """Risk signals, scores and decisions."""
 
+import math
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -95,13 +96,13 @@ class RiskScore:
     def combine(
         cls, results: Iterable[RiskSignalResult], weights: Mapping[SignalId, float]
     ) -> "RiskScore":
-        total = sum(weights.values())
+        total = math.fsum(weights.values())
         if total <= 0:
             msg = "weights must sum to a positive value"
             raise DomainError(msg)
         parts = [Contribution(r, weights.get(r.signal, 0.0)) for r in results]
         parts.sort(key=lambda c: (-c.value, c.result.signal))
-        return cls(min(1.0, sum(c.value for c in parts) / total), tuple(parts))
+        return cls(min(1.0, math.fsum(c.value for c in parts) / total), tuple(parts))
 
     @property
     def reasons(self) -> tuple[str, ...]:

@@ -6,10 +6,20 @@ from datetime import UTC, date, datetime, time
 
 from slopbench.adapters.config.campaign_config import CampaignConfig
 from slopbench.adapters.store.duckdb_store import DuckDbResultsStore
-from slopbench.adapters.store.labels_jsonl import write_labelled_set, write_summary
+from slopbench.adapters.store.labels_jsonl import (
+    read_labelled_set,
+    write_labelled_set,
+    write_summary,
+)
 from slopbench.application.classification import ClassificationService, FactGatherer
+from slopbench.application.fitting import FitSettings, fit_policy
+from slopbench.application.guard_eval import assess_labelled, soft_examples
 from slopbench.application.labelling import build_labelled_set, summarise
-from slopbench.bootstrap.sources import open_fact_sources
+from slopbench.bootstrap.sources import guard_sources, open_fact_sources
+from slopbench.domain.labels import Split
+from slopguard.adapters.config.policy_yaml import dump_policy, load_policy
+from slopguard.adapters.system.clock import SystemClock
+from slopguard.bootstrap.guard import build_guard
 from slopguard.domain.ecosystem import EcosystemRegistry, builtin_ecosystems
 from slopguard.domain.verdict import HallucinationVerdict
 
@@ -55,3 +65,32 @@ async def run_labelling(config: CampaignConfig) -> LabelReport:
     write_summary(summary, counts)
     flat = {f"{stratum.value}/{split.value}": n for (stratum, split), n in sorted(counts.items())}
     return LabelReport(written, str(summary), flat)
+
+
+@dataclass(frozen=True, slots=True)
+class FitReport:
+    examples: int
+    risky: int
+    policy_path: str
+
+
+async def run_fit_policy(config: CampaignConfig, settings: FitSettings | None = None) -> FitReport:
+    """Fit weights and thresholds on the DEV split; writes a candidate policy, never the default."""
+    ecosystems = EcosystemRegistry(builtin_ecosystems())
+    base = load_policy(None, ecosystems)
+    labelled = read_labelled_set(config.labelled_path)
+    async with open_fact_sources(config.registry, ecosystems) as sources:
+        guard = build_guard(guard_sources(sources, ecosystems), base, ecosystems, SystemClock())
+        pairs = await assess_labelled(guard, labelled)
+    signals = sorted(base.weights)
+    examples = soft_examples(pairs, Split.DEV, signals)
+    fitted = fit_policy(examples, signals, settings or FitSettings(), base.failure_modes)
+    path = config.results_dir / config.name / "fitted-policy.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    header = (
+        f"Fitted on the DEV split of campaign '{config.name}' ({len(examples)} examples, "
+        f"registry mode: {config.registry.mode}).\nCandidate only: review before replacing "
+        "slopguard/data/default_policy.yaml."
+    )
+    path.write_text(dump_policy(fitted, header), encoding="utf-8")
+    return FitReport(len(examples), sum(e.risky for e in examples), str(path))

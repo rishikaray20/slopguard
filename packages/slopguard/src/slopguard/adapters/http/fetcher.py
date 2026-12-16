@@ -131,12 +131,33 @@ class _Outcome:
     retry_after: float | None = None
 
 
+class LazyClient:
+    """Builds the shared client on first use, so a fully cached run never loads the CA bundle."""
+
+    def __init__(self, settings: HttpSettings) -> None:
+        self._settings = settings
+        self._client: httpx.AsyncClient | None = None
+
+    def get(self) -> httpx.AsyncClient:
+        if self._client is None:
+            self._client = build_client(self._settings)
+        return self._client
+
+    def is_started(self) -> bool:
+        return self._client is not None
+
+    async def aclose(self) -> None:
+        if self._client is not None:
+            await self._client.aclose()
+            self._client = None
+
+
 class HttpFetcher:
     """Polite GET/POST with retries, pacing, caps and in-flight de-duplication."""
 
     def __init__(
         self,
-        client: httpx.AsyncClient,
+        client: httpx.AsyncClient | LazyClient,
         settings: HttpSettings,
         sleep: Sleeper = asyncio.sleep,
         rng: random.Random | None = None,
@@ -234,8 +255,9 @@ class HttpFetcher:
     ) -> tuple[HttpReply, str | None, float | None]:
         async with self._gate:
             await self._pacer.wait(urlsplit(url).hostname or "", self._sleep)
-            request = self._client.build_request(method, url, headers=dict(headers), content=body)
-            response = await self._client.send(request, stream=True)
+            client = self._client.get() if isinstance(self._client, LazyClient) else self._client
+            request = client.build_request(method, url, headers=dict(headers), content=body)
+            response = await client.send(request, stream=True)
             try:
                 return await self._read(response)
             finally:

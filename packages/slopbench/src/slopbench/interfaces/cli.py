@@ -22,6 +22,7 @@ def _parser() -> argparse.ArgumentParser:
     for name, text in (
         ("classify", "assign point-in-time verdicts to every mentioned name"),
         ("label", "build the 4-stratum labelled set (written under withheld/)"),
+        ("fit-policy", "fit guard weights and thresholds on the dev split"),
     ):
         command = commands.add_parser(name, help=text)
         command.add_argument("--config", type=Path, required=True)
@@ -74,14 +75,33 @@ async def _label(config_path: Path) -> int:
     return 0
 
 
+async def _fit_policy(config_path: Path) -> int:
+    from slopbench.adapters.config.campaign_config import load_campaign_config  # noqa: PLC0415
+    from slopbench.bootstrap.analysis import run_fit_policy  # noqa: PLC0415
+
+    report = await run_fit_policy(load_campaign_config(config_path))
+    sys.stdout.write(json.dumps(dataclasses.asdict(report), sort_keys=True) + "\n")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    try:
+        return _dispatch(args)
+    except (ValueError, OSError) as exc:  # DomainError and pydantic errors are ValueErrors
+        sys.stderr.write(f"slopbench: {type(exc).__name__}: {exc}\n")
+        return 2
+
+
+def _dispatch(args: argparse.Namespace) -> int:
     if args.command == "plan":
         return _plan(args.config)
     if args.command == "classify":
         return asyncio.run(_classify(args.config))
     if args.command == "label":
         return asyncio.run(_label(args.config))
+    if args.command == "fit-policy":
+        return asyncio.run(_fit_policy(args.config))
     return asyncio.run(_campaign(args.config, args.limit))
 
 

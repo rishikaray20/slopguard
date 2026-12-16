@@ -35,3 +35,11 @@
 - Labelled set: four strata (popular, long-tail, hallucinated, malicious). It is split into dev/test by the first task that mentioned each name, or by the name for unmentioned popular names. It can only be written under `withheld/`; the published form is the aggregate summary in `results/<campaign>/labelled-summary.json`.
 - `slopbench classify|label`. `task_limit` now samples round-robin across (language, domain).
 - Next: M9 risk signals and scorer.
+
+### M9 (2026-12-17)
+- Eight signals: hard facts existence and known_malicious; soft typosquat, cross_ecosystem, lockfile_history, downloads, age and release_history. They are registered in `slopguard.bootstrap.guard`, and the score shapes live in `domain/scoring.py`.
+- `GuardService` implements a new `PackageAssessor` port. Runtime mode is lazy and stops early; exhaustive mode computes everything. Unavailable sources add no score.
+- A hypothesis property found float cancellation in `ScoreAccumulator`, so runtime and exhaustive decisions could differ. Fixed with pending-set tracking and `math.fsum` in both the accumulator and `RiskScore.combine` (ADR 0006).
+- Policy YAML: the packaged default holds documented priors (ADR 0009). `slopbench fit-policy` fits non-negative logistic weights and false-block-capped thresholds on the dev split and writes a candidate file. On the fake data it correctly refuses, because the dev split has no soft-risky examples.
+- Performance: warm check of 50 dependencies, p95 15–18 ms (was 55 ms; fixed by a `sanitize_line` ASCII fast path and a lazy HTTP client). One request per name; no network on warm runs (docs/performance.md). Benchmarks run in their own gate, without coverage tracing.
+- Next: M10 delivery surfaces.

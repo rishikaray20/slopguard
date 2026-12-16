@@ -3,10 +3,8 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-import httpx
-
 from slopguard.adapters.cache.sqlite_cache import SqliteMetadataCache, connect
-from slopguard.adapters.http.fetcher import HttpFetcher, HttpSettings, build_client
+from slopguard.adapters.http.fetcher import HttpFetcher, HttpSettings, LazyClient
 from slopguard.adapters.http.records import CachedDocumentSource, CachePolicy, DocumentRegistry
 from slopguard.adapters.npm.registry import npm_registry
 from slopguard.adapters.pypi.registry import pypi_registry
@@ -22,7 +20,7 @@ def user_agent(version: str, contact: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class LiveRegistries:
-    client: httpx.AsyncClient
+    client: LazyClient
     fetcher: HttpFetcher
     cache: SqliteMetadataCache
     by_ecosystem: dict[EcosystemId, DocumentRegistry]
@@ -38,7 +36,7 @@ class LiveRegistries:
 def live_registries(
     cache_path: Path, settings: HttpSettings, clock: Clock, policy: CachePolicy | None = None
 ) -> LiveRegistries:
-    client = build_client(settings)
+    client = LazyClient(settings)
     fetcher = HttpFetcher(client, settings)
     cache = SqliteMetadataCache(connect(cache_path))
     pypi = pypi_registry(CachedDocumentSource(fetcher, cache, clock, "pypi", policy))
