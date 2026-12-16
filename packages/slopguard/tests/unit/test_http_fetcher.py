@@ -161,3 +161,23 @@ async def test_lazy_client_opens_only_when_a_request_is_made() -> None:
     assert lazy.is_started()
     await lazy.aclose()
     assert not lazy.is_started()
+
+
+@respx.mock
+async def test_a_slow_server_hits_the_total_deadline(http_client: httpx.AsyncClient) -> None:
+    async def trickle(_request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(5)
+        return httpx.Response(200)
+
+    respx.get(URL).mock(side_effect=trickle)
+    settings = HttpSettings("slopguard-tests/0", total_seconds=0.05, max_retries=0)
+    slow = HttpFetcher(http_client, settings, rng=random.Random(0))
+    with pytest.raises(SourceUnavailableError, match="failed after 0 retries"):
+        await slow.get(URL)
+
+
+def test_the_environment_cannot_change_trust_or_routing() -> None:
+    from slopguard.adapters.http.fetcher import build_client  # noqa: PLC0415
+
+    client = build_client(HttpSettings("slopguard-tests/0"))
+    assert client.trust_env is False

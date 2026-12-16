@@ -42,17 +42,28 @@ class _Project(EdgeModel):
     ownership: _Ownership | None = None
 
 
-def summarise_project(document: object) -> dict[str, object]:
-    project = _Project.model_validate(document)
+def _upload_times(files: list[_File]) -> list[datetime]:
+    return [f.upload_time_iso_8601 for f in files if f.upload_time_iso_8601]
+
+
+def _releases(project: _Project) -> list[tuple[str, datetime]]:
     files_by_version = project.releases or {project.info.version: project.urls}
-    releases = [
+    return [
         (version, min(times))
         for version, files in files_by_version.items()
-        if usable_version(version)
-        and (times := [f.upload_time_iso_8601 for f in files if f.upload_time_iso_8601])
+        if usable_version(version) and (times := _upload_times(files))
     ]
+
+
+def _maintainer_count(project: _Project) -> int:
     roles = project.ownership.roles if project.ownership else []
-    maintainers = len({role.user for role in roles if role.user})
+    return len({role.user for role in roles if role.user})
+
+
+def summarise_project(document: object) -> dict[str, object]:
+    project = _Project.model_validate(document)
+    releases = _releases(project)
+    maintainers = _maintainer_count(project)
     return encode_history(releases, maintainers, created=None)
 
 

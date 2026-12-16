@@ -99,7 +99,7 @@ explicit_package_bases = true
 exclude = ["tools/vulture_allowlist\\.py$"]
 
 [[tool.mypy.overrides]]
-module = ["respx.*", "scipy.*", "xenon.*"]
+module = ["respx.*", "scipy.*", "xenon.*", "radon.*"]
 ignore_missing_imports = true
 
 # ---------------------------------------------------------------- pytest

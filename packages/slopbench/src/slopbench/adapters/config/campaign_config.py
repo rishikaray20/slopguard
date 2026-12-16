@@ -50,6 +50,7 @@ class DockerConfig(_Strict):
     cpus: str = "1.0"
     pids: int = Field(128, ge=16, le=4096)
     snapshot_dir: Path | None = None
+    image_id: str | None = Field(None, pattern=r"^sha256:[0-9a-f]{64}$")  # DEFERRED D2
 
 
 class RegistryConfig(_Strict):

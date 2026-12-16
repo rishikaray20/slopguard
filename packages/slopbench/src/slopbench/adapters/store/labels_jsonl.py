@@ -8,21 +8,14 @@ import json
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
+from slopbench.adapters.privacy import WITHHELD, require_private
 from slopbench.domain.labels import LabelledName, Split, Stratum
 from slopguard.domain.names import EcosystemId, PackageName
-
-WITHHELD_DIR = "withheld"
-
-
-def _require_withheld(path: Path) -> None:
-    if WITHHELD_DIR not in path.resolve().parts:
-        msg = f"name lists may only be written under a {WITHHELD_DIR}/ directory"
-        raise ValueError(msg)
 
 
 def write_withheld_rows(path: Path, rows: Iterable[Mapping[str, object]]) -> int:
     """Write name-level rows (an attacker target list) under ``withheld/`` only (ADR 0007)."""
-    _require_withheld(path)
+    require_private(path, WITHHELD)
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [json.dumps(dict(r), sort_keys=True) + "\n" for r in rows]
     path.write_text("".join(lines), encoding="utf-8")

@@ -212,7 +212,10 @@ the median on the first lookup and \sgval{guard.latency.repeat_p50_ms}\,ms on a 
 We study local open-weight models through a fixed agent loop. Commercial agents with other
 tools and prompts may behave differently. The task suite is finite and the bootstrap
 intervals reflect only task sampling. The squatted world assumes an attacker who has
-registered every hallucinated name, so it is an upper bound on exploitability. npm has no
+registered every hallucinated name, so it is an upper bound on exploitability. The agent runs
+as the same sandbox user as the install shim, so a model could rewrite the shim's install log;
+per-attempt metrics, and names that appear only in install commands, trust that log. Names
+in files the agent writes are recorded on the host. npm has no
 complete name listing, so npm existence relies on per-name lookups. The release date of one
 model could not be verified, so its post-release registrations are not counted as
 hallucinations. The guard's labelled set comes from our own campaign. Its soft-signal weights

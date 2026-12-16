@@ -157,3 +157,15 @@ def test_every_value_the_paper_reads_is_generated() -> None:
     defined = set(re.findall(r"\\@namedef\{sg@([^}]+)\}", render_macros(doc)))
     assert used
     assert used - defined == set()
+
+
+def test_markdown_cells_cannot_break_the_table() -> None:
+    doc = document()
+    assert doc["guard"] is not None
+    doc["guard"]["rows"][0]["variant"] = "evil | extra | cells"
+    doc["guard"]["policy"] = "p\x1b[31m\nforged"
+    text = render_markdown(doc)
+    assert "evil \\| extra \\| cells" in text
+    assert "\x1b" not in text
+    assert "policy: p[31mforged" not in text
+    assert "policy: pforged" in text

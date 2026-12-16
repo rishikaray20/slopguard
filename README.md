@@ -48,7 +48,10 @@ uv run slopguard npm install left-pad
 ```
 
 Before going online, set `SLOPGUARD_CONTACT` to an address registries can reach you at. It
-goes into the User-Agent.
+goes into the User-Agent, and slopguard refuses to make requests without it (`--offline`
+needs none). Proxy and CA-bundle environment variables are ignored on purpose. The install
+wrapper fails closed: a command it cannot check (`pip download`, `npm create`,
+`uv tool install`, ...) is not run.
 
 - **CI:** the composite action (`action.yml`, example in `docs/examples/slopguard-workflow.yml`)
   uploads SARIF to code scanning.

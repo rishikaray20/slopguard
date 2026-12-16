@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ["packages/slopguard/src", "packages/slopbench/src"]
 TESTS = ["packages/slopguard/tests", "packages/slopbench/tests"]
 LAYERS = "*/domain/*,*/application/*"
-JSCPD = "jscpd@4.0.5"
+JSCPD_BIN = ROOT / "tools" / "jscpd" / "node_modules" / "jscpd" / "bin" / "jscpd"
 
 
 MAX_ECHO = 200
@@ -81,16 +81,30 @@ def complexity() -> int:
     # Spec: cyclomatic complexity < 10. Rank B is CC 6-10, so every block and every module
     # average must stay <= B; the whole codebase must average A (<= 5).
     flags = ["--max-absolute", "B", "--max-modules", "B", "--max-average", "A"]
-    return run(["xenon", *flags, *SRC])
+    strict = [sys.executable, "tools/check_complexity.py", *SRC]  # B still allows 10
+    return run(["xenon", *flags, *SRC]) or run(strict)
 
 
 def duplication() -> int:
-    npx = shutil.which("npx")
-    if npx is None:
-        print("duplication: npx not found; this gate runs in CI (see DEFERRED.md)")
+    """Run jscpd from tools/jscpd/package-lock.json (integrity hashes), without npm scripts."""
+    npm, node = shutil.which("npm"), shutil.which("node")
+    if npm is None or node is None:
+        print("duplication: node/npm not found; this gate runs in CI (see DEFERRED.md)")
         return 0
+    if not JSCPD_BIN.is_file():
+        install = [
+            npm,
+            "ci",
+            "--ignore-scripts",
+            "--no-audit",
+            "--no-fund",
+            "--prefix",
+            "tools/jscpd",
+        ]
+        if code := run(install):
+            return code
     flags = ["--threshold", "3", "--min-lines", "8", "--format", "python"]
-    return run([npx, "--yes", JSCPD, *flags, "--reporters", "console", *SRC, *TESTS])
+    return run([node, str(JSCPD_BIN), *flags, "--reporters", "console", *SRC, *TESTS])
 
 
 def audit() -> int:

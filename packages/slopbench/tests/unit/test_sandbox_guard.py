@@ -93,8 +93,11 @@ def test_docker_run_args_apply_every_isolation_control(tmp_path: Path) -> None:
         "/workspace:rw,size=64m",
         "target=/oracle,readonly",
         "target=/snapshot,readonly",
+        "--pull never",
+        "/log:rw,size=1m,uid=10001,gid=10001,mode=0700,noexec,nosuid",
     ]:
         assert flag in joined
+    assert joined.count("type=bind") == 2  # oracle and snapshot only, both read-only
     assert "docker.sock" not in joined
     assert "--privileged" not in argv
     assert argv[-1] == settings.image

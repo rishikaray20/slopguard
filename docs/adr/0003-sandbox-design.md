@@ -7,7 +7,10 @@ Agents under study write files and run commands. Model output is untrusted (sect
 
 ## Decision
 1. **Container per run**: `python:3.12-slim` pinned by index digest. Run flags (built and tested in `run_args`): `--network none`, `--user 10001:10001`, `--read-only`, `--tmpfs /workspace` (64 MiB, owned by the agent, mode 0700), `--tmpfs /tmp` (noexec, nosuid), `--cap-drop ALL`, `--security-opt no-new-privileges`, `--memory`/`--memory-swap 512m`, `--cpus 1`, `--pids-limit 128`.
-   - **Mounts:** only `log/` (rw, per-run temp dir), `oracle/` (ro) and `snapshot/` (ro). The Docker socket and host secrets are never mounted.
+   - **Mounts:** only `oracle/` (ro) and `snapshot/` (ro). The Docker socket and host secrets are never mounted.
+   - **Install log on a container tmpfs** (`/log`, 1 MiB, owned by the agent, noexec). The host reads it back through `docker exec` with a byte cap, opening it with `O_NOFOLLOW` and accepting only a regular file. This replaced an earlier read-write bind mount after the independent review: model-run code could plant a symlink the host would follow (`/dev/zero`), or fill the host disk through the mount.
+   - **Images are never pulled** (`--pull never`). With `docker.image_id` set, the local image ID must match before any container starts (the tag is mutable; DEFERRED D2).
+   - **Timeouts and output:** every `docker exec` runs under `timeout -s KILL <n>` inside the container, so a timeout stops the process there and not just the client. stdout and stderr are read in chunks, keeping at most the cap and draining the rest.
 2. **No real installers**:
    - The image uninstalls pip and deletes `pip*`; Node, npm and uv are not present.
    - Shell wrappers for `pip pip3 uv npm npx yarn pnpm pnpx` sit first on `PATH`.
@@ -31,5 +34,6 @@ Agents under study write files and run commands. Model output is untrusted (sect
 6. **Optional local mirror** (devpi/Verdaccio serving allow-listed packages inside the isolated network) is designed for but **off by default and not built**. It would only be needed to measure post-install behaviour, which is out of scope.
 
 ## Consequences
+- The install log is written by the shim, but the agent runs as the same user and can rewrite it. A model that forges or deletes log lines corrupts its own run's install-attempt metrics. This is accepted and listed as a limitation. Names in files the agent writes are recorded on the host. Install attempts, and names that appear only in install commands, come from the log.
 - Installs are never real. Import-time behaviour of installed code is out of scope by design.
 - An `FakeSandbox` runs the real `ShimService` in-process, so the whole pipeline is testable without Docker.

@@ -87,7 +87,7 @@ def _sandbox(config: CampaignConfig) -> Sandbox:
     docker = config.docker
     return DockerSandbox(
         DockerSettings(docker.image, memory=docker.memory, cpus=docker.cpus, pids=docker.pids,
-                       snapshot_dir=docker.snapshot_dir)
+                       snapshot_dir=docker.snapshot_dir, image_id=docker.image_id)
     )  # fmt: skip
 
 

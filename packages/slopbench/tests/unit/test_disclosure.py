@@ -203,3 +203,31 @@ def test_live_drafts_end_in_a_hard_stop_notice(
     assert "2 disclosure draft(s)" in err
     assert "HARD STOP" in err
     assert "nothing has been sent" in err
+
+
+def test_dataset_fetch_needs_a_contact(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from slopbench.interfaces import cli  # noqa: PLC0415
+
+    monkeypatch.delenv("SLOPGUARD_CONTACT", raising=False)
+    argv = ["dataset-fetch", "--base-url", "https://data.example.invalid/", "--dest", "x"]
+    assert cli.main(argv) == 2
+    assert "SLOPGUARD_CONTACT" in capsys.readouterr().err
+
+
+def test_private_locations_are_anchored_at_the_repository_root(tmp_path: Path) -> None:
+    from slopbench.adapters.privacy import DRAFTS, WITHHELD, is_private_location  # noqa: PLC0415
+
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    assert is_private_location(repo / "withheld" / "fake" / "x.jsonl", WITHHELD)
+    assert is_private_location(repo / "disclosures" / "drafts" / "a", DRAFTS)
+    assert not is_private_location(repo / "docs" / "withheld" / "x.jsonl", WITHHELD)
+    assert not is_private_location(repo / "drafts" / "disclosures", DRAFTS)
+    assert not is_private_location(repo / "disclosures" / "x" / "drafts", DRAFTS)
+    outside = tmp_path / "scratch"
+    assert is_private_location(outside / "withheld" / "x.jsonl", WITHHELD)
+    assert not is_private_location(outside / "disclosures" / "public" / "drafts", DRAFTS)
+    with pytest.raises(ValueError, match="docs"):
+        write_draft(repo / "docs" / "withheld", "x", {}, "r")

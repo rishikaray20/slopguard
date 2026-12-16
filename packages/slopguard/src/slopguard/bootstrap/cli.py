@@ -36,7 +36,11 @@ NPM_SEED_QUERIES = (
     "keywords:framework", "keywords:cli", "keywords:react", "keywords:utility", "keywords:http",
     "keywords:test", "keywords:parser", "keywords:typescript", "keywords:database", "keywords:node",
 )  # fmt: skip
-NO_CONTACT = "contact not configured"
+NO_CONTACT = "offline; no contact needed"  # only ever used when nothing is sent
+MISSING_CONTACT = (
+    "set SLOPGUARD_CONTACT to an address registries can reach you at (it goes into the "
+    "User-Agent, section 2 rule 5), or run with --offline"
+)
 NPM_WEEKLY_PERIOD_DAYS = 7  # npm search reports weekly downloads
 
 
@@ -45,9 +49,17 @@ def data_dir() -> Path:
     return Path(configured) if configured else Path.home() / ".cache" / "slopguard"
 
 
-def contact() -> str:
+def contact() -> str | None:
     """Return the User-Agent contact address (section 2 rule 5) from ``SLOPGUARD_CONTACT``."""
-    return os.environ.get("SLOPGUARD_CONTACT", "").strip() or NO_CONTACT
+    return os.environ.get("SLOPGUARD_CONTACT", "").strip() or None
+
+
+def _user_agent(*, offline: bool) -> str:
+    """Live requests require a contact address; offline runs send nothing."""
+    address = contact()
+    if address is None and not offline:
+        raise ValueError(MISSING_CONTACT)
+    return user_agent(version("slopguard"), address or NO_CONTACT)
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,7 +82,7 @@ def parsers() -> Parsers:
 
 
 def _registries(offline: bool) -> LiveRegistries:  # noqa: FBT001 - internal helper
-    agent = user_agent(version("slopguard"), contact())
+    agent = _user_agent(offline=offline)
     settings = HttpSettings(agent, max_retries=0) if offline else HttpSettings(agent)
     return live_registries(data_dir() / "registry.sqlite", settings, SystemClock(), offline=offline)
 

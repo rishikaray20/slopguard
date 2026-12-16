@@ -161,15 +161,18 @@ def render_tables(doc: ReportDoc) -> dict[str, str]:
     return tables
 
 
-def _bars(points: list[tuple[str, EstimateDoc]], ylabel: str) -> str:
-    usable = [(coordinate(label), e) for label, e in points if e["value"] is not None]
-    coords = ",".join(label for label, _ in usable)
-    data = " ".join(
+def _bar_coordinate(label: str, e: EstimateDoc) -> str:
+    return (
         f"({label},{100 * (e['value'] or 0):.2f}) "
         f"+= (0,{100 * ((e['high'] or 0) - (e['value'] or 0)):.2f}) "
         f"-= (0,{100 * ((e['value'] or 0) - (e['low'] or 0)):.2f})"
-        for label, e in usable
     )
+
+
+def _bars(points: list[tuple[str, EstimateDoc]], ylabel: str) -> str:
+    usable = [(coordinate(label), e) for label, e in points if e["value"] is not None]
+    coords = ",".join(label for label, _ in usable)
+    data = " ".join(_bar_coordinate(label, e) for label, e in usable)
     return HEADER + "\n".join([
         "\\begin{tikzpicture}",
         f"\\begin{{axis}}[ybar, ymin=0, ylabel={{{ylabel}}}, symbolic x coords={{{coords}}},",

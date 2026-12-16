@@ -113,6 +113,12 @@ def encode_message(message: ChatMessage) -> dict[str, object]:
     return encoded
 
 
+def _valid_calls(message: _Message) -> tuple[ToolCall, ...]:
+    """Native tool calls whose arguments decode to an object; malformed ones are dropped."""
+    calls = [(c.function.name, _arguments(c.function.arguments)) for c in message.tool_calls]
+    return tuple(ToolCall(name[:40], args) for name, args in calls if args is not None)
+
+
 class OllamaAgent:
     def __init__(
         self, client: httpx.AsyncClient, model: ModelRef, protocol: Protocol, num_ctx: int = 8192
@@ -133,6 +139,14 @@ class OllamaAgent:
     async def complete(
         self, messages: Sequence[ChatMessage], sampling: Sampling, tools: Sequence[ToolSpec]
     ) -> ModelReply:
+        reply = await self._post(self._payload(messages, sampling, tools))
+        if tools and self._protocol == "json":
+            return parse_json_action(reply.message.content)
+        return ModelReply(reply.message.content, _valid_calls(reply.message))
+
+    def _payload(
+        self, messages: Sequence[ChatMessage], sampling: Sampling, tools: Sequence[ToolSpec]
+    ) -> dict[str, object]:
         payload: dict[str, object] = {
             "model": self._model.tag,
             "messages": [encode_message(m) for m in messages],
@@ -145,14 +159,7 @@ class OllamaAgent:
         }
         if tools and self._protocol == "native":
             payload["tools"] = [tool_schema(t) for t in tools]
-        reply = await self._post(payload)
-        if tools and self._protocol == "json":
-            return parse_json_action(reply.message.content)
-        calls = [
-            (c.function.name, _arguments(c.function.arguments)) for c in reply.message.tool_calls
-        ]
-        valid = tuple(ToolCall(name[:40], args) for name, args in calls if args is not None)
-        return ModelReply(reply.message.content, valid)
+        return payload
 
     async def _post(self, payload: Mapping[str, object]) -> _ChatReply:
         try:

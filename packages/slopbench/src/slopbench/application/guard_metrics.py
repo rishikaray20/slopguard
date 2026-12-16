@@ -89,22 +89,30 @@ def _stratum_rate(stratum: Stratum) -> Callable[[LabelledName, bool], tuple[int,
     return part
 
 
+def _counts(item: LabelledName, blocked: bool) -> tuple[int, int, int]:  # noqa: FBT001
+    """Return the (true positive, false positive, false negative) indicators of one outcome."""
+    return (
+        int(blocked and item.risky),
+        int(blocked and not item.risky),
+        int(not blocked and item.risky),
+    )
+
+
+def _confusion(outcomes: Sequence[tuple[LabelledName, bool]]) -> tuple[int, int, int, int]:
+    """Return (tp, fp, fn, tn) over all outcomes."""
+    tp = fp = fn = 0
+    for item, blocked in outcomes:
+        t, f, n = _counts(item, blocked)
+        tp, fp, fn = tp + t, fp + f, fn + n
+    return tp, fp, fn, len(outcomes) - tp - fp - fn
+
+
 def score_variant(variant: str, outcomes: Sequence[tuple[LabelledName, bool]]) -> GuardRow:
     """Metrics for one detector, from (label, blocked) pairs."""
-    tp = sum(1 for i, b in outcomes if b and i.risky)
-    fp = sum(1 for i, b in outcomes if b and not i.risky)
-    fn = sum(1 for i, b in outcomes if not b and i.risky)
-    tn = len(outcomes) - tp - fp - fn
-
-    def counts(item: LabelledName, blocked: bool) -> tuple[int, int, int]:  # noqa: FBT001
-        return (
-            int(blocked and item.risky),
-            int(blocked and not item.risky),
-            int(not blocked and item.risky),
-        )
+    tp, fp, fn, tn = _confusion(outcomes)
 
     def ratio(f: Callable[[int, int, int], tuple[int, int]]) -> Estimate:
-        return ratio_estimate(_grouped(outcomes, lambda i, b: f(*counts(i, b))))
+        return ratio_estimate(_grouped(outcomes, lambda i, b: f(*_counts(i, b))))
 
     return GuardRow(
         variant, tp, fp, fn, tn,

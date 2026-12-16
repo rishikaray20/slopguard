@@ -17,18 +17,12 @@ _ANSI = re.compile(
     """,
     re.VERBOSE,
 )
-_INVISIBLE = frozenset(
-    chr(code)
-    for code in (
-        *range(0x200B, 0x2010),  # zero-width space/joiners, LRM, RLM
-        0x2028,
-        0x2029,  # line and paragraph separators
-        *range(0x202A, 0x202F),  # bidi embeddings and overrides
-        0x2060,  # word joiner
-        *range(0x2066, 0x206A),  # bidi isolates
-        0xFEFF,  # zero-width no-break space / BOM
-    )
-)
+# Every format character (Cf: zero-width, bidi controls including U+061C, Unicode tags
+# U+E0001-E007F, interlinear annotations, U+180E), controls, surrogates, private-use and
+# unassigned code points, and line/paragraph separators are stripped by category. These
+# letters render as blank space and are listed by hand (Hangul fillers).
+_UNSAFE_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"})
+_INVISIBLE = frozenset(chr(code) for code in (0x115F, 0x1160, 0x3164, 0xFFA0))
 _KEEP_MULTILINE = frozenset("\n\t")
 DEFAULT_MAX_LENGTH = 2000
 
@@ -36,7 +30,7 @@ DEFAULT_MAX_LENGTH = 2000
 def _is_unsafe(char: str, keep: frozenset[str]) -> bool:
     if char in keep:
         return False
-    return char in _INVISIBLE or unicodedata.category(char) in {"Cc", "Cs", "Co"}
+    return char in _INVISIBLE or unicodedata.category(char) in _UNSAFE_CATEGORIES
 
 
 def _clean(text: str, keep: frozenset[str], max_length: int) -> str:

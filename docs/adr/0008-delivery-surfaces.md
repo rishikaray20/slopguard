@@ -29,6 +29,16 @@ surprises such as network access when the user asked for none.
    run the real installer only when nothing is blocked. The wrapper never downloads package code
    itself. On POSIX it `exec`s the installer; on Windows it runs it as a child process and
    returns its exit code.
+   **Fail closed (added after the independent review).** A wrapped command that no install
+   parser recognises is handed over only if it is on a list of verbs known to fetch nothing
+   (`pip list`, `npm run`, `--version`, ...; `adapters/commands/passthrough.py`). Anything else
+   (`pip download`, `npm create`, `yarn global add`, `uv tool install`, `uv sync`, global
+   options before the verb) is refused with exit 3 and a message to run the tool directly.
+   The wrapped tool's arguments are split off before argparse sees them, so
+   `slopguard pip --version` reaches pip.
+   **Contact.** Any command that would go online requires `SLOPGUARD_CONTACT` (section 2 rule
+   5) and exits 3 without it. `--offline` needs none, and the action's `contact` input is
+   required unless `offline` is true.
 5. **Project history.** The `lockfile_history` signal reads the names the project's manifests had
    at `HEAD`. Outside a git repository the signal is *unavailable* (left out of the score), rather
    than marking every package as new.

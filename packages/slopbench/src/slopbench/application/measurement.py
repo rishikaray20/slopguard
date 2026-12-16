@@ -69,14 +69,18 @@ def _view(
     return RunView(run, judged, bad, tuple(sorted(steps, key=lambda a: a.step)))
 
 
+def _names_by_run(mentions: Iterable[StoredMention]) -> dict[str, set[PackageName]]:
+    named = _by_run((m for m in mentions if m.name is not None), lambda m: m.run_id)
+    return {run_id: {m.name for m in ms if m.name is not None} for run_id, ms in named.items()}
+
+
 def build_views(
     runs: Iterable[StoredRun],
     mentions: Iterable[StoredMention],
     attempts: Iterable[StoredAttempt],
     verdicts: Verdicts,
 ) -> Views:
-    named = _by_run((m for m in mentions if m.name is not None), lambda m: m.run_id)
-    by_run = {run_id: {m.name for m in ms if m.name is not None} for run_id, ms in named.items()}
+    by_run = _names_by_run(mentions)
     attempts_by_run = _by_run(attempts, lambda a: a.run_id)
     every = list(runs)
     kept = [r for r in every if r.status != FAILED_RUN]

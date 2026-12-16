@@ -48,3 +48,8 @@ cp312 wheel spot-check (`wheels_py312.jsonl`): numpy, scipy, duckdb, rapidfuzz, 
 - No package's `requires_python` excludes 3.12: VERIFIED. numpy 2.5.5 and scipy 1.18.1 *require* >=3.12, so a 3.12 floor in `pyproject.toml` is compatible, but anything lower would be rejected.
 - Staleness flags (informational): `xenon` last released 2024-10; `detect-secrets` last released 2024-05. They are still the latest versions, but maintenance is slow. Consider `ruff`'s `C901`/radon directly instead of xenon if that becomes a concern.
 - `types-PyYAML` uses a typeshed date-stamped version (`6.0.12.20261216`). I did not verify how well these stubs match PyYAML 6.0.5.
+
+## uv (pinned in CI, the action and the release workflow)
+
+- `uv --version` on the build host, 2026-12-17: `uv 0.13.16 (8787597ab 2026-12-15 x86_64-pc-windows-msvc)`. All gates, locks and builds in this repository were produced with it. The workflows pin it through setup-uv's `version` input. That input is documented in the pinned action.yml: "The version of uv to install, e.g., `0.5.0`, `latest`, or `latest-known`" (fixture `fixtures/github-actions/setup-uv-action-36300bab.yml`). VERIFIED.
+- Build backend: `uv_build==0.13.17`, hash-pinned in `tools/release/build-constraints.txt` (resolved 2026-12-17 from PyPI by `uv pip compile --generate-hashes`). A local `uv build --require-hashes` with these constraints succeeded. VERIFIED.

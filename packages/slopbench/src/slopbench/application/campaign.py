@@ -154,8 +154,10 @@ class MeasurementCampaign:
             outcome.status, error = RunStatus.TIMED_OUT, "wall-clock timeout"
         except RECOVERABLE as exc:
             error = f"{type(exc).__name__}: {exc}"
-        attempts = tuple(await session.install_attempts())
-        await session.close()
+        try:
+            attempts = tuple(await session.install_attempts())
+        finally:  # never leak a container, whatever the log looks like
+            await session.close()
         self._save(key, task, outcome, attempts, _Timing(started, error))
         return outcome.status
 

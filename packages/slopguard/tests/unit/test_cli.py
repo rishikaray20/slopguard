@@ -163,7 +163,11 @@ def test_environment_configures_data_dir_and_contact(
     monkeypatch.setenv("SLOPGUARD_HOME", str(tmp_path))
     monkeypatch.setenv("SLOPGUARD_CONTACT", "  ")
     assert data_dir() == tmp_path
-    assert contact() == composition.NO_CONTACT
+    assert contact() is None
+    with pytest.raises(ValueError, match="SLOPGUARD_CONTACT"):
+        composition._registries(offline=False)
+    monkeypatch.setenv("SLOPGUARD_CONTACT", "tests@example.invalid")
+    assert contact() == "tests@example.invalid"
 
 
 async def test_offline_composition_never_reaches_the_network(
@@ -249,6 +253,7 @@ async def test_refresh_stores_popularity_and_snapshot(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("SLOPGUARD_HOME", str(tmp_path))
+    monkeypatch.setenv("SLOPGUARD_CONTACT", "tests@example.invalid")
     respx.get(TOP_PYPI_URL).respond(200, json=load_fixture("popularity/top_pypi_head.json"))
     respx.get(url__startswith=NPM_SEARCH_URL).respond(
         200, json=load_fixture("npm/search_sample.json")
@@ -266,6 +271,7 @@ async def test_refresh_stores_popularity_and_snapshot(
 def test_refresh_wrote_the_local_stores(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Runs the refresh through the CLI entry point (sync), then inspects the data directory."""
     monkeypatch.setenv("SLOPGUARD_HOME", str(tmp_path))
+    monkeypatch.setenv("SLOPGUARD_CONTACT", "tests@example.invalid")
     with respx.mock:
         respx.get(TOP_PYPI_URL).respond(200, json=load_fixture("popularity/top_pypi_head.json"))
         respx.get(url__startswith=NPM_SEARCH_URL).respond(
@@ -279,6 +285,7 @@ def test_snapshot_round_trip_through_the_cli(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("SLOPGUARD_HOME", str(tmp_path))
+    monkeypatch.setenv("SLOPGUARD_CONTACT", "tests@example.invalid")
     with respx.mock:
         respx.get("https://pypi.org/simple/").respond(
             200, json=load_fixture("pypi/simple_index_head.json")

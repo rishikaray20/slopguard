@@ -28,6 +28,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.13.16" # docs/verification/tool-versions.md
           enable-cache: false
       - run: uv sync --locked --python 3.12
       - name: lint, types, architecture, dead code, deps, complexity, coverage
@@ -49,6 +50,7 @@ jobs:
           node-version: "24"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.13.16" # docs/verification/tool-versions.md
           enable-cache: false
       - run: uv run --locked --no-project python tools/gates.py duplication
 
@@ -92,6 +94,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.13.16" # docs/verification/tool-versions.md
           enable-cache: false
       - run: uv sync --locked --python 3.12
       - run: docker build -t slopbench-sandbox:ci -f sandbox/Dockerfile .
@@ -108,6 +111,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.13.16" # docs/verification/tool-versions.md
           enable-cache: false
       - run: uv sync --locked --python 3.12
       - run: uv run --locked pytest packages/slopguard/tests/benchmarks -m benchmark_gate -s

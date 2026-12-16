@@ -8,6 +8,7 @@ the point URL and returns the single-package shape, so both shapes are handled.
 import json
 from collections.abc import Mapping, Sequence
 from datetime import timedelta
+from urllib.parse import quote
 
 from slopguard.adapters.http.fetcher import HttpFetcher, HttpReply
 from slopguard.adapters.http.history_codec import EdgeModel
@@ -36,6 +37,10 @@ def _parse(reply: HttpReply, chunk: Sequence[PackageName]) -> dict[PackageName, 
     body = reply.json()
     if len(chunk) == 1:
         return {chunk[0]: _Point.model_validate(body).downloads}
+    return _parse_bulk(body, chunk)
+
+
+def _parse_bulk(body: object, chunk: Sequence[PackageName]) -> dict[PackageName, int]:
     if not isinstance(body, dict):
         msg = "npm bulk downloads returned an unexpected document"
         raise SourceUnavailableError(msg)
@@ -65,12 +70,14 @@ class NpmDownloadStats:
     async def downloads(self, names: Sequence[PackageName]) -> Mapping[PackageName, DownloadCount]:
         wanted = list(dict.fromkeys(n for n in names if n.ecosystem == NPM))
         counts: dict[PackageName, int | None] = {n: self._cached(n) for n in wanted}
-        missing = [n for n, count in counts.items() if count is None and not self._known_absent(n)]
-        for chunk in self._chunks(missing):
+        for chunk in self._chunks(self._missing(counts)):
             fetched = _parse(await self._fetcher.get(self._url(chunk)), chunk)
             self._remember(chunk, fetched)
             counts.update(fetched)
         return {n: DownloadCount(n, c, PERIOD_DAYS) for n, c in counts.items() if c is not None}
+
+    def _missing(self, counts: Mapping[PackageName, int | None]) -> list[PackageName]:
+        return [n for n, count in counts.items() if count is None and not self._known_absent(n)]
 
     def _chunks(self, names: Sequence[PackageName]) -> list[list[PackageName]]:
         scoped = [[n] for n in names if n.is_scoped]
@@ -78,7 +85,10 @@ class NpmDownloadStats:
         return scoped + [plain[i : i + BULK_LIMIT] for i in range(0, len(plain), BULK_LIMIT)]
 
     def _url(self, chunk: Sequence[PackageName]) -> str:
-        return f"{self._base}/{','.join(n.value for n in chunk)}"
+        # Names are validated, so encoding changes nothing today; it keeps the URL safe if the
+        # rules ever loosen. "/" stays literal: api.npmjs.org's handling of a scoped name with
+        # %2F is UNVERIFIED (DEFERRED D19), while "@scope/name" is the documented form.
+        return f"{self._base}/{','.join(quote(n.value, safe='@/') for n in chunk)}"
 
     def _entry(self, name: PackageName) -> CachedEntry | None:
         entry = self._cache.get(NAMESPACE, name.value)

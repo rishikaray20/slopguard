@@ -152,6 +152,21 @@ def _emit(report: "CheckReport", args: argparse.Namespace) -> None:
         sys.stdout.write(text)
 
 
+def _unparsed(argv: Sequence[str]) -> int:
+    """Fail closed: hand over only commands known not to fetch packages (ADR 0008)."""
+    from slopguard.adapters.commands.passthrough import is_known_safe  # noqa: PLC0415
+    from slopguard.domain.text import sanitize_line  # noqa: PLC0415
+
+    if is_known_safe(argv):
+        return 0
+    shown = sanitize_line(" ".join(argv[:2]), 80)
+    sys.stderr.write(
+        f"slopguard: '{shown}' may download or install packages in a way slopguard does not "
+        "check, so it was not run. Run the tool directly if you are sure.\n"
+    )
+    return ERROR
+
+
 def _guard_install(args: argparse.Namespace) -> int:
     """Check an install command; return 0 to proceed or the exit code to stop with."""
     from slopguard.adapters.output.text import render_text  # noqa: PLC0415
@@ -163,7 +178,7 @@ def _guard_install(args: argparse.Namespace) -> int:
     p = parsers()
     request = next((r for c in p.commands if (r := c.parse(argv)) is not None), None)
     if request is None:
-        return 0  # not an install: nothing to check
+        return _unparsed(argv)
     manifests = [m for m in request.manifest_files if Path(m).is_file()]
     collected = collect(_read(manifests), p.manifests)
     for requirement in request.requirements:
@@ -219,8 +234,39 @@ def _dispatch(args: argparse.Namespace) -> int:
     return _refresh(args.command)
 
 
+def _split_wrapped(argv: Sequence[str]) -> tuple[list[str], list[str]] | None:
+    """Split ``[global options] TOOL ARGS...`` so argparse never interprets the tool's ARGS.
+
+    argparse's REMAINDER cannot capture arguments that start with an option
+    (``slopguard pip --version``), so the wrapped tool's argv is cut off before parsing.
+    """
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg in WRAPPED:
+            return list(argv[: i + 1]), list(argv[i + 1 :])
+        if arg == "--policy":
+            i += 2
+        elif arg.startswith("--policy=") or arg in {"--offline", "--strict"}:
+            i += 1
+        else:
+            return None
+    return None
+
+
+def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
+    tokens = list(sys.argv[1:] if argv is None else argv)
+    split = _split_wrapped(tokens)
+    if split is None:
+        return _parser().parse_args(tokens)
+    head, tail = split
+    args = _parser().parse_args(head)
+    args.args = tail
+    return args
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    args = _parser().parse_args(argv)
+    args = _parse(argv)
     try:
         return _dispatch(args)
     except (OSError, ValueError) as exc:  # includes UnicodeDecodeError and policy errors

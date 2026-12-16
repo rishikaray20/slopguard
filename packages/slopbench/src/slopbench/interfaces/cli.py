@@ -174,7 +174,10 @@ def _dataset(args: argparse.Namespace) -> int:
         target = export_dataset(load_campaign_config(args.config), args.dest)
         sys.stdout.write(json.dumps({"bundle": str(target)}) + "\n")
         return 0
-    contact = os.environ.get("SLOPGUARD_CONTACT", "").strip() or "contact not configured"
+    contact = os.environ.get("SLOPGUARD_CONTACT", "").strip()
+    if not contact:  # section 2 rule 5: no request without a contact in the User-Agent
+        msg = "set SLOPGUARD_CONTACT to an address the host can reach you at"
+        raise ValueError(msg)
     written = save_files(args.dest, asyncio.run(download_dataset(args.base_url, contact)))
     sys.stdout.write(json.dumps({"files": [str(p) for p in written]}) + "\n")
     return 0

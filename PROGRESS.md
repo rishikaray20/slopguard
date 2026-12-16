@@ -100,3 +100,26 @@
   - snapshot `export` is wired to `slopguard export-snapshot` (ADR 0004);
   - `preload` and `InstallRequest.reads_manifest` are removed;
   - `Assessment.allow_listed` now gives findings the reason "allow-listed by policy".
+
+### Independent review (2026-12-17)
+A fresh subagent that had not seen the build reasoning reviewed the code against sections 2–5. It reported 1 high, 3 medium and 11 low/uncertain findings, and every one is fixed:
+- **High:** the release job ran npm-resolved jscpd (`npx`, no lockfile) while holding `id-token` and `attestations` scopes. The duplication gate now installs jscpd only from `tools/jscpd/package-lock.json` (integrity hashes) with `npm ci --ignore-scripts`, and the release job runs no npm-based gate.
+- **Sandbox:**
+  - The install log moved from a read-write host bind mount to a 1 MiB container tmpfs. It is read back through `docker exec` with `O_NOFOLLOW`, regular files only and a byte cap, so the host can no longer be made to follow a planted symlink or fill its disk.
+  - Output is read with a streaming cap, and commands run under `timeout -s KILL` inside the container.
+  - The container is closed in `finally`.
+  - `--pull never` is set, with an optional `docker.image_id` pin.
+- **Install wrapper fails closed:** unparsed commands run only if they are known to fetch nothing (`pip download`, `npm create`, `uv tool install` and similar are refused, exit 3). It also fixes `slopguard pip --version`, which argparse rejected before.
+- **Contact required:** no online request without `SLOPGUARD_CONTACT` (slopguard and `slopbench dataset-fetch`).
+- **Sanitiser** strips every Cf/Cn/Zl/Zp character (U+061C, Unicode tags, U+180E, U+FFF9–FFFB) plus Hangul fillers.
+- **Markdown** cells are sanitised and `|`-escaped, and the policy and strata labels are sanitised.
+- **Private locations** (`withheld/`, `disclosures/drafts/`) are anchored at the repository root (`docs/withheld/` is refused).
+- **HTTP:** a total per-request deadline (120 s), and `trust_env=False`.
+- **Complexity:**
+  - The gate now enforces CC < 10 per function (`tools/check_complexity.py`; xenon's rank B allowed 10).
+  - Ten functions were refactored by parallel agents. An independent verifier per file confirmed behaviour is unchanged, and one comparison ran 54,241 argv combinations.
+- **Release:** a hash-pinned build backend (`tools/release/build-constraints.txt`, `--require-hashes`), uv pinned to 0.13.16 in every workflow and the action, and `uv run --no-config` in the action.
+- **Other:**
+  - `/snapshots/` is ignored.
+  - npm download names are URL-encoded.
+  - DEFERRED D19 lists every UNVERIFIED fact that was never tested.

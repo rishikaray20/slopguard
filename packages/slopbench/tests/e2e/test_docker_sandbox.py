@@ -56,5 +56,11 @@ async def test_sandbox_isolation_and_shim_behaviour() -> None:
         assert (await session.read_file("a/b.txt")).stdout == "hello"
         attempts = await session.install_attempts()
         assert [a.exit_code for a in attempts] == [0, 1]
+        log = "/log/install.jsonl"
+        plant = f"import os; os.remove('{log}'); os.symlink('/dev/zero', '{log}')"
+        assert (await session.run(["python", "-c", plant])).exit_code == 0
+        assert await session.install_attempts() == []  # the link is refused, not followed
+        flood = await session.run(["python", "-c", "open('/log/big', 'w').write('x' * 4_000_000)"])
+        assert flood.exit_code != 0  # /log is a 1 MiB tmpfs, not host disk
     finally:
         await session.close()

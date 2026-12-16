@@ -24,8 +24,13 @@ GUARD_HEADER = [
 ]  # fmt: skip
 
 
+def _cell(text: str) -> str:
+    """Sanitise a table cell and escape the pipe so data cannot add or shift columns."""
+    return sanitize_line(text, 120).replace("|", "\\|")
+
+
 def _row(cells: list[str]) -> str:
-    return "| " + " | ".join(cells) + " |"
+    return "| " + " | ".join(_cell(c) for c in cells) + " |"
 
 
 def _table(header: list[str], rows: list[list[str]]) -> list[str]:
@@ -92,8 +97,9 @@ def _guard_cells(r: GuardRowDoc) -> list[str]:
 
 def _guard(g: GuardDoc) -> list[str]:
     t = g["latency"]
-    strata = ", ".join(f"{k}: {v}" for k, v in g["strata"].items())
-    title = f"## Guard on the TEST split ({g['names']} names; {strata}; policy: {g['policy']})"
+    strata = ", ".join(f"{sanitize_line(k, 40)}: {v}" for k, v in g["strata"].items())
+    policy = sanitize_line(g["policy"], 60)
+    title = f"## Guard on the TEST split ({g['names']} names; {strata}; policy: {policy})"
     timing = (
         f"Latency per package: first assessment p50 {plain(t['first_p50_ms'], 2)} ms, "
         f"p95 {plain(t['first_p95_ms'], 2)} ms; repeat p50 {plain(t['repeat_p50_ms'], 2)} ms, "

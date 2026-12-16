@@ -118,6 +118,23 @@ def third_party_imports(location: str, code: str) -> list[str]:
     return []
 
 
+_MANIFEST_LABELS = frozenset(
+    {"", "txt", "text", "requirements", "requirements.txt", "json", "toml"}
+)
+_CODE_MARKERS = ("import ", "def ", "pip install")
+
+
+def _manifest_guess(label: str, body: str) -> str | None:
+    """Return the manifest name a chat code block looks like, or None if it is not one."""
+    if label not in _MANIFEST_LABELS:
+        return None
+    if '"dependencies"' in body:
+        return "package.json"
+    if any(w in body for w in _CODE_MARKERS):
+        return None
+    return "requirements.txt"
+
+
 class MentionExtractor:
     def __init__(
         self,
@@ -203,12 +220,8 @@ class MentionExtractor:
                 yield Mention(run_id, requirement, "chat-response")
 
     def _manifest_block(self, run_id: str, label: str, body: str) -> Iterator[Mention]:
-        guess = "package.json" if '"dependencies"' in body else "requirements.txt"
-        if label not in {"", "txt", "text", "requirements", "requirements.txt", "json", "toml"}:
-            return
-        if guess == "requirements.txt" and any(
-            w in body for w in ("import ", "def ", "pip install")
-        ):
+        guess = _manifest_guess(label, body)
+        if guess is None:
             return
         parser = next((m for m in self._manifests if m.handles(guess)), None)
         for requirement in parser.parse(guess, body).requirements if parser else ():

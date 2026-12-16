@@ -1,0 +1,8 @@
+{
+  "name": "slopguard-duplication-gate",
+  "private": true,
+  "description": "Pinned jscpd for the duplication gate. Install only with: npm ci --ignore-scripts",
+  "devDependencies": {
+    "jscpd": "4.0.5"
+  }
+}

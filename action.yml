@@ -34,7 +34,7 @@ inputs:
     required: false
     default: "false"
   contact:
-    description: Contact address sent in the registry User-Agent (registry etiquette).
+    description: Contact address sent in the registry User-Agent (registry etiquette). Required unless offline is "true"; slopguard refuses to go online without it.
     required: false
     default: ""
 outputs:
@@ -46,6 +46,7 @@ runs:
   steps:
     - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
+        version: "0.13.16" # docs/verification/tool-versions.md
         enable-cache: auto
         cache-suffix: slopguard
     - id: check
@@ -71,7 +72,8 @@ runs:
         if [ -n "$SG_DIFF" ]; then check+=(--diff "$SG_DIFF"); fi
         read -r -a paths <<< "$SG_PATHS"
         sg() {
-          uv run --project "$SG_PROJECT" --package slopguard --locked --python 3.12 \
+          # --no-config: ignore uv.toml / [tool.uv] in the checked-out (possibly untrusted) code
+          uv run --no-config --project "$SG_PROJECT" --package slopguard --locked --python 3.12 \
             slopguard "${global[@]}" check "${check[@]}" "$@" -- "${paths[@]}"
         }
         sg --format text

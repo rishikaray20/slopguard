@@ -35,7 +35,8 @@ type Sleeper = Callable[[float], Awaitable[None]]
 @dataclass(frozen=True, slots=True)
 class HttpSettings:
     user_agent: str
-    timeout_seconds: float = 15.0
+    timeout_seconds: float = 15.0  # per phase (connect, each read, write, pool)
+    total_seconds: float = 120.0  # whole request incl. redirects, so a slow trickle ends too
     max_bytes: int = 64 * 1024 * 1024
     max_retries: int = 4
     backoff_base: float = 0.5
@@ -79,14 +80,17 @@ def _refuse(request: httpx.Request) -> httpx.Response:
 def build_client(settings: HttpSettings, *, offline: bool = False) -> httpx.AsyncClient:
     """Return the one shared client: verified TLS, HTTP/2, no automatic redirects.
 
-    ``offline`` swaps the transport for one that refuses every request, so only cached
-    answers are used and anything else becomes "unavailable".
+    ``trust_env=False``: proxy variables, ``SSL_CERT_FILE`` and netrc credentials from the
+    environment are ignored, so the trust store and request path cannot be changed from
+    outside (section 2 rule 7). ``offline`` swaps the transport for one that refuses every
+    request, so only cached answers are used and anything else becomes "unavailable".
     """
     transport = httpx.MockTransport(_refuse) if offline else None
     return httpx.AsyncClient(
         transport=transport,
         http2=True,
         verify=True,
+        trust_env=False,
         follow_redirects=False,
         timeout=httpx.Timeout(settings.timeout_seconds),
         limits=httpx.Limits(max_connections=settings.concurrency * 2),
@@ -232,8 +236,9 @@ class HttpFetcher:
         self, method: str, url: str, headers: Mapping[str, str], body: bytes | None
     ) -> _Outcome:
         try:
-            reply, retry_after = await self._send_following(method, url, headers, body)
-        except httpx.TransportError as exc:
+            async with asyncio.timeout(self._settings.total_seconds):
+                reply, retry_after = await self._send_following(method, url, headers, body)
+        except (httpx.TransportError, TimeoutError) as exc:
             LOG.warning(
                 "transport error",
                 extra={"host": urlsplit(url).hostname, "error": type(exc).__name__},

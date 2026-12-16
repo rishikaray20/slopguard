@@ -32,6 +32,15 @@ CUSTOM_INDEX = ("-i", "--index-url", "--extra-index-url", "--index", "--default-
 MANIFEST_OPTIONS = ("-r", "--requirement", "--requirements-from-script")
 
 
+def _uv_install_args(rest: list[str]) -> list[str] | None:
+    """Return args after ``uv pip install`` / ``uv add``, or None for other uv verbs."""
+    if rest[:2] == ["pip", "install"]:
+        return rest[2:]
+    if rest[:1] == ["add"]:
+        return rest[1:]
+    return None
+
+
 def _install_args(argv: Sequence[str]) -> tuple[str, Sequence[str]] | None:
     """Return (tool, args after the install verb) or None when argv is not an install."""
     if not argv:
@@ -42,11 +51,10 @@ def _install_args(argv: Sequence[str]) -> tuple[str, Sequence[str]] | None:
         program, rest = "pip", rest[2:]
     if _PIP.fullmatch(program) and rest[:1] == ["install"]:
         return "pip", rest[1:]
-    if program == "uv" and rest[:2] == ["pip", "install"]:
-        return "uv", rest[2:]
-    if program == "uv" and rest[:1] == ["add"]:
-        return "uv", rest[1:]
-    return None
+    if program != "uv":
+        return None
+    uv_args = _uv_install_args(rest)
+    return None if uv_args is None else ("uv", uv_args)
 
 
 def _editables(split: SplitArgs, pypi: Ecosystem) -> list[Requirement | ParseIssue]:

@@ -65,3 +65,6 @@ disclosures/drafts/*
 !disclosures/drafts/README.md
 # Generated release bundles (aggregate; attached to releases, not committed)
 /dataset/
+
+# slopguard export-snapshot default output (about 1M generated names)
+/snapshots/

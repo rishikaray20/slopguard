@@ -9,16 +9,9 @@ import re
 from collections.abc import Mapping
 from pathlib import Path
 
-ALLOWED_ROOTS = (("disclosures", "drafts"), ("withheld",))
+from slopbench.adapters.privacy import DRAFTS, require_private
+
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
-
-
-def _allowed(directory: Path) -> bool:
-    parts = directory.resolve().parts
-    return any(
-        all(p in parts for p in root) and parts.index(root[0]) + len(root) <= len(parts)
-        for root in ALLOWED_ROOTS
-    )
 
 
 def draft_dir_name(ecosystem: str, name: str) -> str:
@@ -27,9 +20,7 @@ def draft_dir_name(ecosystem: str, name: str) -> str:
 
 
 def write_draft(directory: Path, folder: str, osv: Mapping[str, object], report: str) -> Path:
-    if not _allowed(directory):
-        msg = "disclosure drafts may only be written under disclosures/drafts/ or withheld/"
-        raise ValueError(msg)
+    require_private(directory, DRAFTS)
     target = directory / _UNSAFE.sub("_", folder)
     target.mkdir(parents=True, exist_ok=True)
     (target / "osv-draft.json").write_text(

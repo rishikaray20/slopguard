@@ -47,10 +47,14 @@ def check_command(command: str) -> Verdict:
     return check_argv(argv)
 
 
+def _is_shell_token(token: str) -> bool:
+    return token in SHELL_TOKENS or "$(" in token or "`" in token
+
+
 def check_argv(argv: Sequence[str]) -> Verdict:
     if not argv or len(argv) > MAX_ARGS:
         return _refuse("no command or too many arguments")
-    if any(token in SHELL_TOKENS or "$(" in token or "`" in token for token in argv):
+    if any(_is_shell_token(token) for token in argv):
         return _refuse("shell operators are not supported (no pipes, redirects or chaining)")
     if "/" in argv[0] or "\\" in argv[0]:
         return _refuse("run programs by name, not by path")

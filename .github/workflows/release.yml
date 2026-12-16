@@ -33,6 +33,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.13.16" # docs/verification/tool-versions.md
           enable-cache: false # no shared cache in a publishing workflow (cache poisoning)
       - name: Tag must match the package version
         env:
@@ -44,9 +45,12 @@ jobs:
             exit 1
           fi
       - name: Run every quality gate
-        run: uv run --locked python tools/gates.py lint typecheck architecture deadcode deps complexity coverage bench duplication audit secrets
+        # No npm-based gate (duplication) here: this job holds id-token and attestations
+        # scopes, so it runs only hash-locked Python tooling. CI runs the duplication gate.
+        run: uv run --locked python tools/gates.py lint typecheck architecture deadcode deps complexity coverage bench audit secrets
       - name: Build sdist and wheel
-        run: uv build --package slopguard --no-sources --out-dir dist
+        # The build backend comes only from hash-pinned build constraints (tools/release/).
+        run: uv build --package slopguard --no-sources --build-constraints tools/release/build-constraints.txt --require-hashes --out-dir dist
       - name: CycloneDX SBOM of the runtime dependencies (R5)
         run: |
           mkdir -p sbom
