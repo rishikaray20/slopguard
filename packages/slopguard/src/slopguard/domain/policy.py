@@ -1,0 +1,88 @@
+"""Guard policy: weights, thresholds, allow-list and failure-mode defaults (ADR 0006, 0009)."""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from types import MappingProxyType
+
+from slopguard.domain.errors import DomainError
+from slopguard.domain.names import PackageName
+from slopguard.domain.risk import Decision, RiskSignalResult, SignalId
+
+
+@dataclass(frozen=True, slots=True)
+class FailureModes:
+    """What to do when a hard fact is known, or when it cannot be known."""
+
+    on_not_found: Decision = Decision.BLOCK
+    on_malicious: Decision = Decision.BLOCK
+    on_unavailable: Decision = Decision.WARN
+
+
+@dataclass(frozen=True, slots=True)
+class Policy:
+    weights: Mapping[SignalId, float]
+    warn_threshold: float
+    block_threshold: float
+    allow_list: frozenset[PackageName] = frozenset()
+    failure_modes: FailureModes = field(default_factory=FailureModes)
+
+    def __post_init__(self) -> None:
+        if any(w < 0 for w in self.weights.values()):
+            msg = "weights must be non-negative (signals are oriented so higher means riskier)"
+            raise DomainError(msg)
+        if sum(self.weights.values()) <= 0:
+            msg = "at least one weight must be positive"
+            raise DomainError(msg)
+        if not 0.0 <= self.warn_threshold <= self.block_threshold <= 1.0:
+            msg = "thresholds must satisfy 0 <= warn <= block <= 1"
+            raise DomainError(msg)
+        object.__setattr__(self, "weights", MappingProxyType(dict(self.weights)))
+
+    @property
+    def total_weight(self) -> float:
+        return sum(self.weights.values())
+
+    def weight(self, signal: SignalId) -> float:
+        return self.weights.get(signal, 0.0)
+
+    def decide(self, score: float) -> Decision:
+        if score >= self.block_threshold:
+            return Decision.BLOCK
+        if score >= self.warn_threshold:
+            return Decision.WARN
+        return Decision.ALLOW
+
+    def without(self, signal: SignalId) -> "Policy":
+        """Return the same policy with one signal removed (used for ablations)."""
+        kept = {k: v for k, v in self.weights.items() if k != signal}
+        return Policy(
+            kept, self.warn_threshold, self.block_threshold, self.allow_list, self.failure_modes
+        )
+
+
+class ScoreAccumulator:
+    """Running weighted sum that knows when the remaining signals can no longer matter.
+
+    With non-negative weights and scores in [0, 1], the final normalised score lies in
+    ``[acc / W, (acc + remaining) / W]``. If both ends map to the same decision, evaluation
+    can stop early without changing the outcome.
+    """
+
+    def __init__(self, policy: Policy, pending: Iterable[SignalId]) -> None:
+        self._policy = policy
+        self._acc = 0.0
+        self._remaining = sum(policy.weight(s) for s in set(pending))
+
+    def add(self, result: RiskSignalResult) -> None:
+        weight = self._policy.weight(result.signal)
+        self._remaining = max(0.0, self._remaining - weight)
+        self._acc += weight * result.score
+
+    def skip(self, signal: SignalId) -> None:
+        self._remaining = max(0.0, self._remaining - self._policy.weight(signal))
+
+    def settled(self) -> Decision | None:
+        total = self._policy.total_weight
+        low = self._policy.decide(self._acc / total)
+        high = self._policy.decide(min(1.0, (self._acc + self._remaining) / total))
+        return low if low is high else None

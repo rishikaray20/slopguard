@@ -1,0 +1,62 @@
+"""Neutralise untrusted text before it reaches a terminal, log, SARIF or Markdown file.
+
+Registry metadata and model output are attacker-controllable. ANSI escape sequences can
+rewrite terminal output, bidirectional overrides can disguise text (Trojan Source), and
+control characters can forge log lines.
+"""
+
+import re
+import unicodedata
+
+_ANSI = re.compile(
+    r"""
+    \x1b\[[0-?]*[ -/]*[@-~]             # CSI sequences
+    | \x1b\][^\x07\x1b]*(?:\x07|\x1b\\)  # OSC sequences (terminated by BEL or ST)
+    | \x1b[PX^_][^\x1b]*\x1b\\           # DCS / SOS / PM / APC strings
+    | \x1b[@-Z\\-_]                      # two-character escapes
+    """,
+    re.VERBOSE,
+)
+_INVISIBLE = frozenset(
+    chr(code)
+    for code in (
+        *range(0x200B, 0x2010),  # zero-width space/joiners, LRM, RLM
+        0x2028,
+        0x2029,  # line and paragraph separators
+        *range(0x202A, 0x202F),  # bidi embeddings and overrides
+        0x2060,  # word joiner
+        *range(0x2066, 0x206A),  # bidi isolates
+        0xFEFF,  # zero-width no-break space / BOM
+    )
+)
+_KEEP_MULTILINE = frozenset("\n\t")
+DEFAULT_MAX_LENGTH = 2000
+
+
+def _is_unsafe(char: str, keep: frozenset[str]) -> bool:
+    if char in keep:
+        return False
+    return char in _INVISIBLE or unicodedata.category(char) in {"Cc", "Cs", "Co"}
+
+
+def _clean(text: str, keep: frozenset[str], max_length: int) -> str:
+    without_escapes = _ANSI.sub("", text)
+    cleaned = "".join(c for c in without_escapes if not _is_unsafe(c, keep))
+    if len(cleaned) > max_length:
+        return cleaned[: max_length - 1] + "…"
+    return cleaned
+
+
+def sanitize_line(text: str, max_length: int = DEFAULT_MAX_LENGTH) -> str:
+    """Return a single line with escapes, controls and invisible characters removed."""
+    return _clean(text, frozenset(), max_length)
+
+
+def sanitize_block(text: str, max_length: int = DEFAULT_MAX_LENGTH) -> str:
+    """Like :func:`sanitize_line` but keeps newlines and tabs."""
+    return _clean(text, _KEEP_MULTILINE, max_length)
+
+
+def has_unsafe_characters(text: str) -> bool:
+    """Return True when ``text`` contains anything :func:`sanitize_line` would strip."""
+    return sanitize_line(text, max_length=len(text) + 1) != text
