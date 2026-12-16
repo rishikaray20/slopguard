@@ -51,6 +51,5 @@ schema_version  # unused variable (packages/slopbench/src/slopbench/ports/report
 # must be empty before the final release (tracked in PLAN.md, M13 checklist).
 _.preload  # unused method (packages/slopguard/src/slopguard/adapters/snapshot/store.py:79)
 _.export  # unused method (packages/slopguard/src/slopguard/adapters/snapshot/store.py:109)
-sanitize_block  # unused function (packages/slopguard/src/slopguard/domain/text.py:58)
 allow_listed  # unused variable (packages/slopguard/src/slopguard/ports/guard.py:26)
 _.reads_manifest  # unused property (packages/slopguard/src/slopguard/ports/parsing.py:58)

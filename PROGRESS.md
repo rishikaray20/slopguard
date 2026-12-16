@@ -74,3 +74,14 @@
 - All numbers produced so far are SYNTHETIC (fake agent and fake registry), and every output says so.
 - Next: M12 disclosure workflow and dataset policy.
 
+
+### M12 (2026-12-17)
+- Disclosure (`slopbench disclose`). Candidates are names models recommended that are known-malicious (OSV MAL), or hallucinated names registered after the model's release (suspected slopsquats). For each candidate:
+  - an exhaustive guard assessment supplies the risk reasons;
+  - the run, task and model counts come from the results store;
+  - the output is an OSV draft (no `id` and no `summary`, one `affected` entry, as the ossf/malicious-packages CONTRIBUTING requires) and a registry report text pointing at the right channel (PyPI "Report project as malware", npm "Report malware"; verified in docs/verification/disclosure.md).
+- Drafts go only to the git-ignored `disclosures/drafts/`, or to `withheld/<campaign>/disclosure-dryrun/` for synthetic campaigns. The writer refuses any other location and flattens names to safe folder names. Nothing is ever sent; the CLI prints a HARD STOP notice for live drafts. `disclosures/LOG.md` records outcomes. The fake pipeline yields 6 dry-run drafts (1 known-malicious, 5 suspected slopsquats).
+- Dataset (ADR 0007): `slopbench dataset-export` writes the aggregate-only bundle (metrics, labelled-set summary, report, dataset card, SHA-256 manifest) and refuses if any withheld name (NOT_FOUND, REGISTERED_AFTER, persistent-unregistered) appears as a whole token in a public file. `slopbench dataset-fetch` downloads a bundle over https only, accepts only manifest-listed base names and checks every digest.
+- Root README with the research question, quick start, architecture (Mermaid), threat model, guardrails and the coordinated-disclosure section.
+- New test: an AST scan of both source trees for pickle/marshal/archive imports, eval/exec/compile, `yaml.load` and any `shell=` argument (section 2 rule 3).
+- Next: M13 paper, docs and release preparation.

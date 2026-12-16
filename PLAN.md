@@ -16,9 +16,9 @@ Status legend: ☐ todo · ◐ in progress · ☑ done (with commit) · ⏸ live
 | M9 | Risk signals and scorer | 8 RiskSignal classes in a registry; GuardService (strategy + composite, lazy cost order, short-circuit); policy YAML; weights fitted on dev only and frozen; ADR 0006, 0009; benchmarks | ✅ (weights are documented priors; live refit deferred, D10) |
 | M10 | Delivery surfaces | CLI check / pip / npm wrappers, text/JSON/SARIF, exit codes, diff mode; pre-commit hook; composite GitHub Action + example; golden tests; ADR 0008 | ☑ |
 | M11 | Evaluation and statistics | Baselines + ablations; guard and measurement metrics; clustered bootstrap CIs, McNemar, Holm, effect sizes; `make report` regenerates tables/figures/LaTeX macros from raw results | ☑ (fake data; live run deferred, D13) |
-| M12 | Disclosure and dataset policy | OSV draft generator, registry templates, disclosure log, README section, ADR 0007, aggregate-only dataset scripts | ☐ |
+| M12 | Disclosure and dataset policy | OSV draft generator, registry templates, disclosure log, README section, ADR 0007, aggregate-only dataset scripts | ☑ |
 | M13 | Paper, docs, release prep | acmart paper with generated macros and figures; blog draft; README; release workflows (trusted publishing, CycloneDX SBOM, attestations), Marketplace metadata; independent review fixed | ☐ |
 
 ## Carried checklist
-- [ ] Empty section 2 of `tools/vulture_allowlist.py` (pending building blocks: snapshot preload/export, `sanitize_block`, `Assessment.allow_listed`, `InstallRequest.reads_manifest`); must be empty before M13 ends.
+- [ ] Empty section 2 of `tools/vulture_allowlist.py` (pending building blocks: snapshot preload/export, `Assessment.allow_listed`, `InstallRequest.reads_manifest`); must be empty before M13 ends.
 - [x] M10 adds `slopguard refresh-popularity` (DEFERRED D11) and `refresh-snapshot`.

@@ -1,0 +1,17 @@
+Extracted text, fetched 2026-12-17 from https://pypi.org/security/
+
+If you've identified a security issue with a project hosted on PyPI 
+Login to your PyPI account, then visit the project's page on PyPI. At the top of the Security tab, click Report project as malware . Supply the following details in the form: 
+ A URL to the project in question 
+ An explanation of what makes the project a security issue 
+A link to the problematic lines in the project's distributions via inspector.pypi.io 
+Valid malware reports may include examples of typo-squatting, dependency confusion, data exfiltration, obfuscation, command/control, etc. 
+ If you've identified a security issue with PyPI itself (not a project hosted on PyPI) 
+Email security@pypi.org , providing as much relevant information as possible, including reproducing steps. 
+ What happens next? 
+Once you've submitted an issue via email, you should receive an acknowledgment within 48 hours. 
+ Depending on the action to be taken, you may receive further follow-up emails. 
+ This security policy was last updated in September 2026. 
+ PyPI 
+ Developed and maintained by the Python Software Foundation and Python community, for the Python community. 
+ Status: all systems operat

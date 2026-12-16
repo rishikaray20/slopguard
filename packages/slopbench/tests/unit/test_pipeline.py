@@ -7,7 +7,9 @@ import pytest
 from sb_support import fake_config
 
 from slopbench.adapters.config.campaign_config import CampaignConfig
+from slopbench.adapters.store.duckdb_store import DuckDbResultsStore
 from slopbench.interfaces import cli
+from slopguard.domain.verdict import HallucinationVerdict as V
 
 
 @pytest.fixture
@@ -63,3 +65,32 @@ def test_withheld_lists_refuse_public_paths(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="withheld"):
         write_withheld_rows(tmp_path / "results" / "names.jsonl", [{"name": "x"}])
+
+
+def test_disclose_and_export_after_the_pipeline(
+    config_file: tuple[Path, CampaignConfig], capsys: pytest.CaptureFixture[str]
+) -> None:
+    path, config = config_file
+    assert cli.main(["pipeline", "--config", str(path)]) == 0
+    capsys.readouterr()
+    assert cli.main(["disclose", "--config", str(path)]) == 0
+    summary = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert summary["synthetic"] is True
+    assert "withheld" in summary["directory"]  # fake findings never reach disclosures/drafts
+    assert not (Path.cwd() / "disclosures").exists()
+    bundle_root = config.results_dir.parent / "dataset"
+    assert cli.main(["dataset-export", "--config", str(path), "--dest", str(bundle_root)]) == 0
+    bundle = sorted(p.name for p in (bundle_root / "e2e").iterdir())
+    assert bundle == [
+        "DATASET.md",
+        "MANIFEST.json",
+        "labelled-summary.json",
+        "metrics.json",
+        "report.md",
+    ]
+    report = config.results_dir / "e2e" / "report.md"
+    store = DuckDbResultsStore(config.store_path)
+    withheld = next(n for (_, n), v in store.verdicts().items() if v is V.NOT_FOUND)
+    store.close()
+    report.write_text(report.read_text("utf-8") + f"\n{withheld.value}\n", encoding="utf-8")
+    assert cli.main(["dataset-export", "--config", str(path), "--dest", str(bundle_root)]) == 2

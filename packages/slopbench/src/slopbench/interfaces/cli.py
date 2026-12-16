@@ -19,6 +19,12 @@ def _parser() -> argparse.ArgumentParser:
     campaign = commands.add_parser("campaign", help="run (or resume) a measurement campaign")
     campaign.add_argument("--config", type=Path, required=True)
     campaign.add_argument("--limit", type=int, default=None, help="run at most N pending runs")
+    export = commands.add_parser("dataset-export", help="bundle aggregate files for release")
+    export.add_argument("--config", type=Path, required=True)
+    export.add_argument("--dest", type=Path, default=Path("dataset"))
+    fetch = commands.add_parser("dataset-fetch", help="download a published aggregate bundle")
+    fetch.add_argument("--base-url", required=True, help="https URL of the bundle directory")
+    fetch.add_argument("--dest", type=Path, required=True)
     for name, text in (
         ("classify", "assign point-in-time verdicts to every mentioned name"),
         ("label", "build the 4-stratum labelled set (written under withheld/)"),
@@ -26,6 +32,7 @@ def _parser() -> argparse.ArgumentParser:
         ("evaluate", "compute metrics from raw results into results/<campaign>/metrics.json"),
         ("report", "evaluate, then render report.md and the paper's generated LaTeX"),
         ("pipeline", "campaign, classify, label, fit-policy, evaluate and report in one go"),
+        ("disclose", "write disclosure DRAFTS for suspicious names (never sent)"),
     ):
         command = commands.add_parser(name, help=text)
         command.add_argument("--config", type=Path, required=True)
@@ -121,6 +128,21 @@ async def _pipeline(config_path: Path) -> int:
     return await _report(config_path)
 
 
+async def _disclose(config_path: Path) -> int:
+    from slopbench.adapters.config.campaign_config import load_campaign_config  # noqa: PLC0415
+    from slopbench.bootstrap.disclosure import run_disclosure  # noqa: PLC0415
+
+    report = await run_disclosure(load_campaign_config(config_path))
+    sys.stdout.write(json.dumps(dataclasses.asdict(report), sort_keys=True) + "\n")
+    if report.drafts and not report.synthetic:
+        sys.stderr.write(
+            f"slopbench: {report.drafts} disclosure draft(s) written, {report.new_reports} "
+            "not yet covered by an advisory. HARD STOP: a human must review them; "
+            "nothing has been sent.\n"
+        )
+    return 0
+
+
 async def _campaign_all(config_path: Path) -> int:
     return await _campaign(config_path, None)
 
@@ -134,21 +156,45 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
 
+def _dataset(args: argparse.Namespace) -> int:
+    import os  # noqa: PLC0415
+
+    from slopbench.adapters.config.campaign_config import load_campaign_config  # noqa: PLC0415
+    from slopbench.bootstrap.dataset import (  # noqa: PLC0415
+        download_dataset,
+        export_dataset,
+        save_files,
+    )
+
+    if args.command == "dataset-export":
+        target = export_dataset(load_campaign_config(args.config), args.dest)
+        sys.stdout.write(json.dumps({"bundle": str(target)}) + "\n")
+        return 0
+    contact = os.environ.get("SLOPGUARD_CONTACT", "").strip() or "contact not configured"
+    written = save_files(args.dest, asyncio.run(download_dataset(args.base_url, contact)))
+    sys.stdout.write(json.dumps({"files": [str(p) for p in written]}) + "\n")
+    return 0
+
+
 def _dispatch(args: argparse.Namespace) -> int:
     if args.command == "plan":
         return _plan(args.config)
-    if args.command == "classify":
-        return asyncio.run(_classify(args.config))
-    if args.command == "label":
-        return asyncio.run(_label(args.config))
-    if args.command == "fit-policy":
-        return asyncio.run(_fit_policy(args.config))
-    if args.command in COMMANDS:
-        return asyncio.run(COMMANDS[args.command](args.config))
-    return asyncio.run(_campaign(args.config, args.limit))
+    if args.command.startswith("dataset-"):
+        return _dataset(args)
+    if args.command == "campaign":
+        return asyncio.run(_campaign(args.config, args.limit))
+    return asyncio.run(COMMANDS[args.command](args.config))
 
 
-COMMANDS = {"evaluate": _evaluate, "report": _report, "pipeline": _pipeline}
+COMMANDS = {
+    "classify": _classify,
+    "label": _label,
+    "fit-policy": _fit_policy,
+    "evaluate": _evaluate,
+    "report": _report,
+    "pipeline": _pipeline,
+    "disclose": _disclose,
+}
 
 if __name__ == "__main__":
     raise SystemExit(main())

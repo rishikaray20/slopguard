@@ -59,3 +59,9 @@ paper/*.fdb_latexmk
 Thumbs.db
 node_modules/
 /report/
+
+# Disclosure drafts name live, possibly malicious packages: never commit (section 2 rule 8)
+disclosures/drafts/*
+!disclosures/drafts/README.md
+# Generated release bundles (aggregate; attached to releases, not committed)
+/dataset/
