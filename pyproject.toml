@@ -63,6 +63,7 @@ ignore = [
     "INP001",  # Test directories are not packages.
     "SLF001",  # Tests may inspect private state of the unit under test.
     "ARG001",  # pytest fixtures are injected by name and may be unused in the body.
+    "S311",    # Seeded pseudo-random generators make jitter deterministic in tests.
 ]
 "tools/**" = [
     "INP001",  # Standalone scripts, not a package.
@@ -90,7 +91,7 @@ python_version = "3.12"
 strict = true
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
-mypy_path = ["packages/slopguard/src", "packages/slopbench/src"]
+mypy_path = ["packages/slopguard/src", "packages/slopbench/src", "packages/slopguard/tests", "packages/slopbench/tests"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
@@ -101,6 +102,7 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers --strict-config --benchmark-disable"
 testpaths = ["packages/slopguard/tests", "packages/slopbench/tests"]
+pythonpath = ["packages/slopguard/tests", "packages/slopbench/tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 markers = [
@@ -182,6 +184,8 @@ modules = [
     "slopguard.adapters.npm",
     "slopguard.adapters.osv",
     "slopguard.adapters.cache",
+    "slopguard.adapters.snapshot",
+    "slopguard.adapters.memory",
     "slopguard.adapters.popularity",
     "slopguard.adapters.manifests",
     "slopguard.adapters.commands",

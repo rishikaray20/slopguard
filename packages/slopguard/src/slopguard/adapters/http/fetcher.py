@@ -1,0 +1,268 @@
+"""Shared, polite HTTP access for every registry and feed adapter (section 2.5 and 2.7).
+
+* TLS verification always on; explicit timeouts; HTTP/2 with pooling (one shared client).
+* Response bodies are streamed and capped; oversized replies are rejected.
+* Redirects are followed only to the same scheme and host, at most a few hops.
+* 429/5xx and transport errors are retried with full-jitter exponential backoff, honouring
+  ``Retry-After``. A per-host minimum interval keeps request rates polite.
+* Identical concurrent GETs are de-duplicated; conditional requests use ETag / Last-Modified.
+"""
+
+import asyncio
+import json
+import logging
+import random
+import time
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass, field
+from email.utils import parsedate_to_datetime
+from time import monotonic
+from urllib.parse import urljoin, urlsplit
+
+import httpx
+
+from slopguard.ports.registry import SourceUnavailableError
+
+LOG = logging.getLogger(__name__)
+RETRYABLE = frozenset({429, 500, 502, 503, 504})
+REDIRECTS = frozenset({301, 302, 303, 307, 308})
+MAX_REDIRECTS = 3
+
+type Sleeper = Callable[[float], Awaitable[None]]
+
+
+@dataclass(frozen=True, slots=True)
+class HttpSettings:
+    user_agent: str
+    timeout_seconds: float = 15.0
+    max_bytes: int = 64 * 1024 * 1024
+    max_retries: int = 4
+    backoff_base: float = 0.5
+    backoff_cap: float = 30.0
+    concurrency: int = 8
+    min_interval_seconds: float = 0.05  # per host; <= 20 req/s
+
+
+@dataclass(frozen=True, slots=True)
+class HttpReply:
+    status: int
+    body: bytes
+    etag: str | None = None
+    last_modified: str | None = None
+
+    def json(self) -> object:
+        return json.loads(self.body)
+
+
+@dataclass(frozen=True, slots=True)
+class Conditional:
+    etag: str | None = None
+    last_modified: str | None = None
+
+    def headers(self) -> dict[str, str]:
+        out = {"If-None-Match": self.etag} if self.etag else {}
+        if self.last_modified:
+            out["If-Modified-Since"] = self.last_modified
+        return out
+
+
+class ResponseTooLargeError(SourceUnavailableError):
+    pass
+
+
+def build_client(settings: HttpSettings) -> httpx.AsyncClient:
+    """Return the one shared client: verified TLS, HTTP/2, no automatic redirects."""
+    return httpx.AsyncClient(
+        http2=True,
+        verify=True,
+        follow_redirects=False,
+        timeout=httpx.Timeout(settings.timeout_seconds),
+        limits=httpx.Limits(max_connections=settings.concurrency * 2),
+        headers={"User-Agent": settings.user_agent, "Accept-Encoding": "gzip"},
+    )
+
+
+def retry_after_seconds(value: str | None, now_epoch: float) -> float | None:
+    """Parse ``Retry-After`` as delta-seconds or an HTTP date."""
+    if not value:
+        return None
+    if value.strip().isdigit():
+        return float(value.strip())
+    try:
+        return max(0.0, parsedate_to_datetime(value).timestamp() - now_epoch)
+    except (TypeError, ValueError, IndexError):
+        return None
+
+
+def check_url(url: str) -> None:
+    parts = urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+        msg = "only credential-free https URLs are allowed"
+        raise SourceUnavailableError(msg)
+
+
+@dataclass
+class _HostPacer:
+    interval: float
+    _next: dict[str, float] = field(default_factory=dict)
+    _lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+    async def wait(self, host: str, sleep: Sleeper) -> None:
+        async with self._lock:
+            now = monotonic()
+            slot = max(now, self._next.get(host, now))
+            self._next[host] = slot + self.interval
+        if slot > now:
+            await sleep(slot - now)
+
+
+def _same_origin(a: str, b: str) -> bool:
+    first, second = urlsplit(a), urlsplit(b)
+    return (first.scheme, first.hostname, first.port) == (
+        second.scheme,
+        second.hostname,
+        second.port,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _Outcome:
+    reply: HttpReply | None
+    retry_after: float | None = None
+
+
+class HttpFetcher:
+    """Polite GET/POST with retries, pacing, caps and in-flight de-duplication."""
+
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        settings: HttpSettings,
+        sleep: Sleeper = asyncio.sleep,
+        rng: random.Random | None = None,
+        wall_clock: Callable[[], float] | None = None,
+    ) -> None:
+        self._client = client
+        self._settings = settings
+        self._sleep = sleep
+        self._rng = rng or random.Random()  # noqa: S311 - jitter, not cryptography
+        self._wall_clock = wall_clock or time.time
+        self._gate = asyncio.Semaphore(settings.concurrency)
+        self._pacer = _HostPacer(settings.min_interval_seconds)
+        self._inflight: dict[tuple[str, tuple[tuple[str, str], ...]], asyncio.Task[HttpReply]] = {}
+
+    async def get(
+        self,
+        url: str,
+        headers: Mapping[str, str] | None = None,
+        conditional: Conditional | None = None,
+    ) -> HttpReply:
+        merged = {**(headers or {}), **(conditional.headers() if conditional else {})}
+        key = (url, tuple(sorted(merged.items())))
+        task = self._inflight.get(key)
+        if task is None:
+            task = asyncio.ensure_future(self._with_retries("GET", url, merged, None))
+            self._inflight[key] = task
+            task.add_done_callback(lambda _: self._inflight.pop(key, None))
+        return await asyncio.shield(task)
+
+    async def post_json(self, url: str, payload: Mapping[str, object]) -> HttpReply:
+        body = json.dumps(payload, separators=(",", ":")).encode()
+        headers = {"Content-Type": "application/json", "Accept": "application/json"}
+        return await self._with_retries("POST", url, headers, body)
+
+    async def _with_retries(
+        self, method: str, url: str, headers: Mapping[str, str], body: bytes | None
+    ) -> HttpReply:
+        for attempt in range(self._settings.max_retries + 1):
+            outcome = await self._attempt(method, url, headers, body)
+            if outcome.reply is not None:
+                return outcome.reply
+            if attempt < self._settings.max_retries:
+                await self._sleep(self._delay(attempt, outcome.retry_after))
+        msg = f"{method} {urlsplit(url).hostname} failed after {self._settings.max_retries} retries"
+        raise SourceUnavailableError(msg)
+
+    def _delay(self, attempt: int, retry_after: float | None) -> float:
+        jitter = self._rng.uniform(
+            0, min(self._settings.backoff_cap, self._settings.backoff_base * 2**attempt)
+        )
+        if retry_after is None:
+            return jitter
+        if retry_after > self._settings.backoff_cap * 4:
+            msg = f"server asked to wait {retry_after:.0f}s; giving up politely"
+            raise SourceUnavailableError(msg)
+        return max(retry_after, jitter)
+
+    async def _attempt(
+        self, method: str, url: str, headers: Mapping[str, str], body: bytes | None
+    ) -> _Outcome:
+        try:
+            reply, retry_after = await self._send_following(method, url, headers, body)
+        except httpx.TransportError as exc:
+            LOG.warning(
+                "transport error",
+                extra={"host": urlsplit(url).hostname, "error": type(exc).__name__},
+            )
+            return _Outcome(None)
+        if reply.status in RETRYABLE:
+            LOG.warning(
+                "retryable status", extra={"host": urlsplit(url).hostname, "status": reply.status}
+            )
+            return _Outcome(None, retry_after)
+        return _Outcome(reply)
+
+    async def _send_following(
+        self, method: str, url: str, headers: Mapping[str, str], body: bytes | None
+    ) -> tuple[HttpReply, float | None]:
+        current = url
+        for _ in range(MAX_REDIRECTS + 1):
+            check_url(current)
+            reply, location, retry_after = await self._send_once(method, current, headers, body)
+            if location is None:
+                return reply, retry_after
+            target = urljoin(current, location)
+            if not _same_origin(current, target):
+                msg = f"refused redirect from {urlsplit(current).hostname} to another host"
+                raise SourceUnavailableError(msg)
+            current = target
+        msg = "too many redirects"
+        raise SourceUnavailableError(msg)
+
+    async def _send_once(
+        self, method: str, url: str, headers: Mapping[str, str], body: bytes | None
+    ) -> tuple[HttpReply, str | None, float | None]:
+        async with self._gate:
+            await self._pacer.wait(urlsplit(url).hostname or "", self._sleep)
+            request = self._client.build_request(method, url, headers=dict(headers), content=body)
+            response = await self._client.send(request, stream=True)
+            try:
+                return await self._read(response)
+            finally:
+                await response.aclose()
+
+    async def _read(self, response: httpx.Response) -> tuple[HttpReply, str | None, float | None]:
+        status = response.status_code
+        LOG.debug("http reply", extra={"host": response.url.host, "status": status})
+        retry_after = retry_after_seconds(response.headers.get("retry-after"), self._wall_clock())
+        if status in REDIRECTS:
+            return HttpReply(status, b""), response.headers.get("location"), None
+        body = await self._read_capped(response)
+        etag, modified = response.headers.get("etag"), response.headers.get("last-modified")
+        return HttpReply(status, body, etag, modified), None, retry_after
+
+    async def _read_capped(self, response: httpx.Response) -> bytes:
+        limit = self._settings.max_bytes
+        declared = response.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > limit:
+            msg = f"response declares {declared} bytes (cap {limit})"
+            raise ResponseTooLargeError(msg)
+        chunks: list[bytes] = []
+        total = 0
+        async for chunk in response.aiter_bytes():
+            total += len(chunk)
+            if total > limit:
+                msg = f"response exceeded {limit} bytes"
+                raise ResponseTooLargeError(msg)
+            chunks.append(chunk)
+        return b"".join(chunks)
