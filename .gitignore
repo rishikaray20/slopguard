@@ -17,9 +17,9 @@ htmlcov/
 .import_linter_cache/
 
 # Generated research data and model outputs: never committed
-data/
-results/
-runs/
+/data/
+/results/
+/runs/
 *.duckdb
 *.duckdb.wal
 *.sqlite
@@ -57,4 +57,4 @@ paper/*.fdb_latexmk
 .DS_Store
 Thumbs.db
 node_modules/
-report/
+/report/

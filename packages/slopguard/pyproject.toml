@@ -1,0 +1,41 @@
+[project]
+name = "slopguard"
+version = "0.1.0"
+description = "Pre-install guard that stops hallucinated (slopsquatted) package names before pip or npm installs them."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+authors = [{ name = "Slopguard contributors" }]
+keywords = ["security", "supply-chain", "slopsquatting", "pypi", "npm", "llm"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+    "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = [
+    "httpx[http2]>=0.28,<1",
+    "rapidfuzz>=3.14,<4",
+    "pydantic>=2.12,<3",
+    "pyyaml>=6.0.3,<7",
+    "packaging>=25.0",
+]
+
+[project.scripts]
+slopguard = "slopguard.interfaces.cli:main"
+
+[project.urls]
+Source = "https://github.com/OWNER/slopguard"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.deptry]
+known_first_party = ["slopguard"]
+
+[tool.deptry.per_rule_ignores]
+DEP002 = ["h2"]  # HTTP/2 support is loaded by httpx at runtime when http2=True.

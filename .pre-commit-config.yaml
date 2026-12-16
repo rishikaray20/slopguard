@@ -1,0 +1,36 @@
+# Repository quality gates only (local hooks run the locked toolchain through uv).
+# The hook Slopguard ships to its users lives in .pre-commit-hooks.yaml.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --locked ruff check --force-exclude
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --locked ruff format --check --force-exclude
+        language: system
+        types: [python]
+      - id: mypy
+        name: mypy --strict
+        entry: uv run --locked mypy packages/slopguard/src packages/slopbench/src
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: import-linter
+        name: import-linter
+        entry: uv run --locked lint-imports
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: detect-secrets
+        name: detect-secrets
+        entry: uv run --locked detect-secrets-hook --baseline .secrets.baseline
+        language: system
+      - id: zizmor
+        name: zizmor
+        entry: uv run --locked zizmor --min-severity low
+        language: system
+        files: ^(\.github/workflows/.*\.ya?ml|action\.yml)$

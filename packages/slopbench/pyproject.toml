@@ -1,0 +1,32 @@
+[project]
+name = "slopbench"
+version = "0.1.0"
+description = "Research harness measuring package hallucination by coding agents (companion to slopguard)."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = [
+    "slopguard",
+    "duckdb>=1.4,<2",
+    "numpy>=2.3,<3",
+    "scipy>=1.16,<2",
+    "jinja2>=3.1.6,<4",
+    "httpx>=0.28,<1",
+    "pydantic>=2.12,<3",
+    "pyyaml>=6.0.3,<7",
+    "packaging>=25.0",
+]
+
+[project.scripts]
+slopbench = "slopbench.interfaces.cli:main"
+slopbench-shim = "slopbench.interfaces.shim:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+slopguard = { workspace = true }
+
+[tool.deptry]
+known_first_party = ["slopbench", "slopguard"]

@@ -1,0 +1,218 @@
+[project]
+name = "slopguard-workspace"
+version = "0.0.0"
+description = "Workspace root for slopguard (tool) and slopbench (research harness)."
+requires-python = ">=3.12,<3.13"
+dependencies = ["slopguard", "slopbench"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/slopguard", "packages/slopbench"]
+
+[tool.uv.sources]
+slopguard = { workspace = true }
+slopbench = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "ruff>=0.14",
+    "mypy>=1.18",
+    "pytest>=8.4",
+    "pytest-cov>=7.0",
+    "pytest-benchmark>=5.1",
+    "pytest-asyncio>=1.2",
+    "hypothesis>=6.140",
+    "respx>=0.22",
+    "types-PyYAML>=6.0",
+    "import-linter>=2.5",
+    "vulture>=2.14",
+    "deptry>=0.23",
+    "xenon>=0.9",
+    "pip-audit>=2.9",
+    "detect-secrets>=1.5",
+    "zizmor>=1.14",
+    "pre-commit>=4.3",
+    "jsonschema>=4.25",
+]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["packages/slopguard/src", "packages/slopbench/src", "tools"]
+extend-exclude = ["paper", "docs"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "D1",      # Missing docstrings: ports and ADRs document the public surface; per-method docstrings would be noise.
+    "D203",    # Conflicts with D211 (no blank line before class docstring); D211 chosen.
+    "D213",    # Conflicts with D212 (summary on first line); D212 chosen.
+    "COM812",  # Trailing-comma rule conflicts with the ruff formatter.
+    "ISC001",  # Implicit string concatenation check conflicts with the ruff formatter.
+    "TC006",   # Quoting cast() types adds noise without runtime benefit on 3.12.
+    "CPY001",  # Licence is declared once in LICENSE; Apache-2.0 does not need per-file headers.
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = [
+    "S101",    # pytest uses bare assert.
+    "PLR2004", # Literal expected values are the point of a test.
+    "INP001",  # Test directories are not packages.
+    "SLF001",  # Tests may inspect private state of the unit under test.
+    "ARG001",  # pytest fixtures are injected by name and may be unused in the body.
+]
+"tools/**" = [
+    "INP001",  # Standalone scripts, not a package.
+    "T201",    # Scripts report to stdout.
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 9
+
+[tool.ruff.lint.pylint]
+max-args = 6
+max-branches = 9
+max-returns = 6
+max-statements = 30
+
+[tool.ruff.lint.flake8-type-checking]
+runtime-evaluated-base-classes = ["pydantic.BaseModel"]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+plugins = ["pydantic.mypy"]
+mypy_path = ["packages/slopguard/src", "packages/slopbench/src"]
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["respx.*", "scipy.*", "xenon.*"]
+ignore_missing_imports = true
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --strict-config --benchmark-disable"
+testpaths = ["packages/slopguard/tests", "packages/slopbench/tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "docker: needs a running Docker daemon (auto-skipped otherwise)",
+    "benchmark_gate: performance targets from section 5",
+]
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source = ["slopguard", "slopbench"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "\\.\\.\\.$",
+    "if __name__ == .__main__.:",
+]
+
+# ---------------------------------------------------------------- import-linter
+[tool.importlinter]
+root_packages = ["slopguard", "slopbench"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "slopguard hexagonal layers"
+type = "layers"
+layers = [
+    "slopguard.interfaces",
+    "slopguard.bootstrap",
+    "slopguard.adapters",
+    "slopguard.application",
+    "slopguard.ports",
+    "slopguard.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "slopbench hexagonal layers"
+type = "layers"
+layers = [
+    "slopbench.interfaces",
+    "slopbench.bootstrap",
+    "slopbench.adapters",
+    "slopbench.application",
+    "slopbench.ports",
+    "slopbench.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "domain is stdlib-only"
+type = "forbidden"
+source_modules = ["slopguard.domain", "slopbench.domain"]
+forbidden_modules = [
+    "httpx", "h2", "pydantic", "yaml", "rapidfuzz", "packaging", "duckdb", "numpy", "scipy", "jinja2",
+    "slopguard.ports", "slopguard.application", "slopguard.adapters", "slopguard.bootstrap", "slopguard.interfaces",
+]
+
+[[tool.importlinter.contracts]]
+name = "ports and application avoid third-party libraries"
+type = "forbidden"
+source_modules = ["slopguard.ports", "slopguard.application", "slopbench.ports", "slopbench.application"]
+forbidden_modules = ["httpx", "h2", "pydantic", "yaml", "packaging", "duckdb", "jinja2"]
+
+[[tool.importlinter.contracts]]
+name = "adapters do not depend on application"
+type = "forbidden"
+source_modules = ["slopguard.adapters", "slopbench.adapters"]
+forbidden_modules = ["slopguard.application", "slopbench.application"]
+
+[[tool.importlinter.contracts]]
+name = "slopguard adapters are independent (shared HTTP plumbing excepted)"
+type = "independence"
+modules = [
+    "slopguard.adapters.pypi",
+    "slopguard.adapters.npm",
+    "slopguard.adapters.osv",
+    "slopguard.adapters.cache",
+    "slopguard.adapters.popularity",
+    "slopguard.adapters.manifests",
+    "slopguard.adapters.commands",
+    "slopguard.adapters.output",
+    "slopguard.adapters.config",
+    "slopguard.adapters.specs",
+    "slopguard.adapters.vcs",
+    "slopguard.adapters.system",
+]
+
+[[tool.importlinter.contracts]]
+name = "slopbench adapters are independent"
+type = "independence"
+modules = [
+    "slopbench.adapters.ollama",
+    "slopbench.adapters.sandbox",
+    "slopbench.adapters.store",
+    "slopbench.adapters.prompts",
+    "slopbench.adapters.tasks",
+    "slopbench.adapters.fakes",
+    "slopbench.adapters.config",
+    "slopbench.adapters.reporting",
+]
+
+[[tool.importlinter.contracts]]
+name = "the shipped tool never imports the research harness"
+type = "forbidden"
+source_modules = ["slopguard"]
+forbidden_modules = ["slopbench"]
+
+# ---------------------------------------------------------------- vulture
+[tool.vulture]
+paths = ["packages/slopguard/src", "packages/slopbench/src", "tools/vulture_allowlist.py"]
+min_confidence = 60

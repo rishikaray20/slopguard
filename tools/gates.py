@@ -1,0 +1,141 @@
+"""Single source of truth for the quality gates (section 4), runnable without make.
+
+Usage: ``uv run python tools/gates.py [GATE ...]``; with no argument every gate runs.
+Commands are argv lists run without a shell.
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ["packages/slopguard/src", "packages/slopbench/src"]
+TESTS = ["packages/slopguard/tests", "packages/slopbench/tests"]
+LAYERS = "*/domain/*,*/application/*"
+JSCPD = "jscpd@4.0.5"
+
+
+def run(argv: Sequence[str], cwd: Path = ROOT) -> int:
+    print("$", " ".join(argv), flush=True)
+    return subprocess.run(list(argv), cwd=cwd, check=False).returncode  # noqa: S603
+
+
+def _all_ok(*codes: int) -> int:
+    return next((c for c in codes if c != 0), 0)
+
+
+def lint() -> int:
+    return _all_ok(
+        run(["ruff", "check", "."]),
+        run(["ruff", "format", "--check", "."]),
+        run([sys.executable, "tools/check_function_length.py", *SRC, *TESTS]),
+    )
+
+
+def typecheck() -> int:
+    return run(["mypy", *SRC, *TESTS, "tools"])
+
+
+def coverage() -> int:
+    return _all_ok(
+        run(["pytest", "--cov", "--cov-report=term", "--cov-report=xml"]),
+        run(["coverage", "report", "--fail-under=85", f"--include={LAYERS}"]),
+    )
+
+
+def architecture() -> int:
+    return run(["lint-imports"])
+
+
+def deadcode() -> int:
+    return run(["vulture"])
+
+
+def deps() -> int:
+    return _all_ok(
+        run(["deptry", "src"], cwd=ROOT / "packages/slopguard"),
+        run(["deptry", "src"], cwd=ROOT / "packages/slopbench"),
+    )
+
+
+def complexity() -> int:
+    flags = ["--max-absolute", "B", "--max-modules", "A", "--max-average", "A"]
+    return run(["xenon", *flags, *SRC])
+
+
+def duplication() -> int:
+    npx = shutil.which("npx")
+    if npx is None:
+        print("duplication: npx not found; this gate runs in CI (see DEFERRED.md)")
+        return 0
+    flags = ["--threshold", "3", "--min-lines", "8", "--format", "python"]
+    return run([npx, "--yes", JSCPD, *flags, "--reporters", "console", *SRC, *TESTS])
+
+
+def audit() -> int:
+    uv = shutil.which("uv") or "uv"
+    with tempfile.TemporaryDirectory() as tmp:
+        reqs = Path(tmp) / "requirements.txt"
+        export = ["--locked", "--no-dev", "--no-emit-workspace", "--format", "requirements-txt"]
+        code = run([uv, "export", *export, "-o", str(reqs)])
+        return code or run(["pip-audit", "--strict", "--require-hashes", "-r", str(reqs)])
+
+
+def secrets() -> int:
+    listed = subprocess.run(
+        ["git", "ls-files"],  # noqa: S607 - git resolved from PATH on purpose
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    return run(["detect-secrets-hook", "--baseline", ".secrets.baseline", *listed])
+
+
+def workflows() -> int:
+    targets = [str(p.relative_to(ROOT)) for p in (ROOT / ".github/workflows").glob("*.yml")]
+    return run(["zizmor", "--min-severity", "low", *targets, "action.yml"])
+
+
+def dockerfile() -> int:
+    hadolint = shutil.which("hadolint")
+    if hadolint is None:
+        print("dockerfile: hadolint not installed; this gate runs in CI (see DEFERRED.md)")
+        return 0
+    return run([hadolint, "sandbox/Dockerfile"])
+
+
+GATES: dict[str, Callable[[], int]] = {
+    "lint": lint,
+    "typecheck": typecheck,
+    "architecture": architecture,
+    "deadcode": deadcode,
+    "deps": deps,
+    "complexity": complexity,
+    "coverage": coverage,
+    "duplication": duplication,
+    "audit": audit,
+    "secrets": secrets,
+    "workflows": workflows,
+    "dockerfile": dockerfile,
+}
+
+
+def main(argv: Sequence[str]) -> int:
+    os.environ.setdefault("PYTHONUTF8", "1")
+    selected = list(argv) or list(GATES)
+    unknown = [g for g in selected if g not in GATES]
+    if unknown:
+        print(f"unknown gate(s): {unknown}; choose from {sorted(GATES)}")
+        return 2
+    failed = [g for g in selected if GATES[g]() != 0]
+    print("FAILED: " + ", ".join(failed) if failed else "all gates passed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
