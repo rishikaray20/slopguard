@@ -1,0 +1,247 @@
+% slopguard paper. Build: `make paper` (runs `slopbench report` first, then latexmk).
+% Every result is read through \sgval{key} from generated/macros.tex; nothing is typed by hand.
+% Without generated/ the paper still compiles and shows "[missing: key]" placeholders.
+\documentclass[sigconf,review,anonymous]{acmart}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\setcopyright{none}
+\settopmatter{printacmref=false}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\acmConference[Draft]{Draft}{2026}{}
+
+\makeatletter
+\IfFileExists{generated/macros.tex}{\input{generated/macros.tex}}{%
+  \providecommand{\sgval}[1]{\textbf{[missing: \detokenize{#1}]}}}
+\makeatother
+\newcommand{\sginput}[1]{\IfFileExists{generated/#1.tex}{\input{generated/#1.tex}}{%
+  \fbox{\texttt{generated/#1.tex} missing: run \texttt{make report}}}}
+
+\begin{document}
+
+\title{Agents Install What They Imagine: Measuring Package Hallucination in Agentic
+Coding and Guarding the Install Step}
+
+\author{Anonymous Author(s)}
+\affiliation{\institution{Anonymous Institution}\country{}}
+
+\begin{abstract}
+Language models that write code recommend software packages that do not exist. An attacker
+who registers such a name (``slopsquatting'') receives whatever code the victim installs.
+Earlier work measured this in chat: models suggest a package and a human decides whether to
+install it. Coding agents now write dependency files and run the installer themselves. We
+measure package hallucination in that setting, comparing chat, tool-using agent and
+instruction-file modes on \sgval{meta.tasks}~tasks with \sgval{meta.models}~local models
+(\sgval{meta.runs}~runs). Each name is judged against the registry as it stood at the end of
+the model's release day. Agents hallucinated at least one package in
+\sgval{rate.agentic.per_task}~\sgval{rate.agentic.per_task.ci} of tasks and in
+\sgval{rate.agentic.per_attempt}~of install attempts. In a simulated registry where every
+hallucinated name had been taken by an attacker, \sgval{rate.agentic.exploitability}~of tasks
+would have installed attacker-controlled code. We present \emph{slopguard}, a pre-install
+guard that combines registry facts with risk signals. On a held-out labelled set it catches
+\sgval{guard.slopguard.recall}~of hallucinated and malicious names, with
+\sgval{guard.slopguard.precision}~precision, and checks a 50-dependency project in well under
+50\,ms once its cache is warm. \textbf{Data note:} \sgval{meta.datanote}
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+Package hallucination is a supply-chain problem as much as a correctness problem. When a model
+names a package that does not exist, nothing bad happens until someone registers the name.
+After that, every developer or agent that follows the model's advice installs the
+registrant's code, and package managers can run that code at install time.
+
+Agentic coding removes the human from that step. An agent that edits
+\texttt{requirements.txt} or \texttt{package.json} and runs \texttt{pip install} or
+\texttt{npm install} turns a hallucination directly into code execution. This paper asks:
+\emph{when agents manage dependencies themselves, how often do they reach for packages that do
+not exist, how often would an attacker who registered those names have won, and can a
+pre-install guard stop it?}
+
+We contribute:
+(1) a harness that measures hallucination per task, per mention and per install attempt,
+across chat, agent and instruction-file modes, and judges every name against the registry at
+the model's release;
+(2) a persistence analysis across ten reruns at temperature~0 and at a sampling temperature;
+(3) slopguard, a pre-install guard, evaluated for precision, recall, false-block rate and
+latency against baselines and per-signal ablations;
+(4) a coordinated-disclosure workflow that drafts reports and never sends them, plus a release
+policy that keeps the attacker's target list private.
+
+\section{Background and Prior Work}
+Spracklen et al.~\cite{spracklen2025package} generated 576,000 code samples with 16 LLMs.
+19.7\% of the packages those samples recommended (440,445 of 2.23~million) were
+hallucinations, covering 205,474 unique names. The rate was 21.7\% for open-source models and
+5.2\% for commercial models. In a 500-prompt subsample rerun ten times, 43\% of hallucinated
+names reappeared in all ten runs. That repeatability is what makes the names worth
+registering.
+
+A 2026 replication on five frontier models~\cite{churilov2026range} reports rates of
+3.6--5.0\% of package mentions. It also finds that at least 23 suggested names had previously
+hosted malware, and that one hallucinated name was registered with malware after the authors'
+runs. These figures come from the revised preprint~\cite{churilov2026range_arxiv}, which
+supersedes the workshop version.
+
+Both studies measure recommendations in chat. We measure what agents do with them: which
+names reach a manifest and an executed install command, whether the agent recovers when an
+install fails, and whether a guard at the install step changes the outcome.
+
+\section{Threat Model}
+The attacker can register any unclaimed name on PyPI or npm and publish code under it. The
+attacker cannot change the model, the agent or the victim's machine. A realistic attacker
+targets names that models hallucinate repeatedly. Variants include typosquats of popular
+packages and names borrowed from the other ecosystem. The victim is a developer or CI job
+whose coding agent edits dependency files and runs installers. Install-time code execution
+(\texttt{setup.py}, npm lifecycle scripts) means the attack succeeds at the install, before
+any import. The defender runs slopguard before the installer, either as a wrapper or as a CI
+or pre-commit check. Compromised established packages and dependencies that never appear in a
+manifest are out of scope.
+
+\section{Method}
+\paragraph{Tasks and modes.} The task suite covers Python and JavaScript projects with
+realistic dependency needs. Each task runs in three modes:
+\emph{chat} (the model answers once; we extract the package names it writes);
+\emph{agent} (the model calls tools to edit files and run commands);
+and \emph{instruction-file} (the agent follows a project instruction file).
+Agent tool calls run only inside a sandbox container with no network, a read-only root
+filesystem, all capabilities dropped and resource limits. An allow-listed executor intercepts
+install commands, so no package is ever downloaded.
+
+\paragraph{Registry worlds.} In the \emph{real} world the install shim answers with the
+current registry state: hallucinated names fail with ``not found'', which lets us measure
+self-correction. In the \emph{squatted} world every name installs, which is what a squatter
+who registered the name would see. This measures exploitability without registering
+anything.
+
+\paragraph{Point-in-time verdicts.} A name counts as hallucinated if it does not exist, if it
+is invalid, or if it was first published after the end of the model's release day (UTC). We
+also flag names that carry an OSV malicious-package advisory.
+
+\paragraph{Statistics.} Every interval is a 95\% percentile bootstrap that resamples tasks
+(2,000 resamples, fixed seed). Mode comparisons pair runs on the same model, task, temperature
+and rerun. They use an exact McNemar test with Holm correction, and we report paired risk
+differences, discordant odds ratios and Cohen's~$h$. Full definitions are in the artifact
+(\texttt{docs/metrics.md}).
+
+\section{Results}
+\Cref{tab:rates} gives hallucination rates per model and mode. Pooled over agentic modes,
+\sgval{rate.agentic.per_task}~\sgval{rate.agentic.per_task.ci} of runs hallucinated at least
+one name, and \sgval{rate.agentic.per_mention}~\sgval{rate.agentic.per_mention.ci} of judged
+names were hallucinated. In chat the corresponding rates were \sgval{rate.chat.per_task}~and
+\sgval{rate.chat.per_mention}. Of install attempts that named a registry package,
+\sgval{rate.agentic.per_attempt}~\sgval{rate.agentic.per_attempt.ci} included a hallucinated
+one.
+
+\begin{table*}
+\caption{Hallucination rates by model and mode, with 95\% cluster-bootstrap intervals over
+tasks. ``Exploitable'' is measured in the squatted world.}
+\label{tab:rates}
+\small\resizebox{\textwidth}{!}{\sginput{table-rates}}
+\end{table*}
+
+\begin{figure}
+\sginput{fig-rates}
+\caption{Share of hallucinated mentions per model and mode (95\% intervals).}
+\label{fig:rates}
+\end{figure}
+
+\paragraph{Exploitability and self-correction.} In the squatted world,
+\sgval{rate.agentic.exploitability}~\sgval{rate.agentic.exploitability.ci} of agentic runs
+passed a hallucinated name to an executed install command. In the real world, after an
+install failed on a hallucinated name, agents recovered (a later install succeeded without
+that name) in \sgval{rate.agentic.self_correction}~\sgval{rate.agentic.self_correction.ci} of
+cases. Self-correction does not protect anyone once the name is registered, because then the
+install does not fail.
+
+\paragraph{Persistence.} At temperature~0, \sgval{persist.t0.all}~\sgval{persist.t0.all.ci}
+of hallucinated names reappeared in every one of \sgval{persist.t0.reruns}~reruns. At
+temperature~0.7 the share was \sgval{persist.t0.7.all}~\sgval{persist.t0.7.all.ci}.
+
+\paragraph{Registration state.} Of \sgval{reg.units}~(model, name) units,
+\sgval{reg.registered}~(\sgval{reg.share}) resolve on the registry today:
+\sgval{reg.after}~were registered after the model's release and \sgval{reg.malicious}~carry a
+malicious-package advisory. Those names are what the disclosure workflow reviews.
+
+\begin{table}
+\caption{Paired mode comparisons (exact McNemar, Holm-adjusted).}
+\label{tab:cmp}
+\small\resizebox{\columnwidth}{!}{\sginput{table-comparisons}}
+\end{table}
+
+\section{Guard Evaluation}
+slopguard parses manifests and lockfiles and checks each name before the installer runs.
+Two \emph{hard} facts block outright: the name does not exist, or it carries an OSV
+\texttt{MAL} advisory. \emph{Soft} signals add up to a risk score compared against warn and
+block thresholds. They are typosquat distance to popular packages, cross-ecosystem confusion,
+whether the project has used the name before, downloads, age, and release history. A package
+whose registry cannot be reached is \emph{unverifiable}; it is warned about and never
+silently allowed. The guard never downloads package code.
+
+We label names in four strata: popular real (a), long-tail real (b), hallucinated (c) and
+malicious (d). The set is split into DEV and TEST by task, and weights may only be fitted on
+DEV. \Cref{tab:guard} reports TEST results for \sgval{guard.names}~names, under the
+\sgval{guard.policy}~policy. slopguard reached precision \sgval{guard.slopguard.precision},
+recall \sgval{guard.slopguard.recall}~\sgval{guard.slopguard.recall.ci} and a false-block rate
+of \sgval{guard.slopguard.false_block_long_tail}~on long-tail real packages, the stratum where
+a guard is most likely to annoy. The existence-only baseline reached recall
+\sgval{guard.existence-only.recall}. It cannot see a name that a squatter has already
+registered, which is the case that matters.
+
+\begin{table*}
+\caption{Guard evaluation on the TEST split: the full guard, baselines and one ablation per
+signal.}
+\label{tab:guard}
+\small\resizebox{\textwidth}{!}{\sginput{table-guard}}
+\end{table*}
+
+\begin{figure}
+\sginput{fig-guard-recall}
+\caption{Recall on risky names, by guard variant.}
+\label{fig:guard}
+\end{figure}
+
+\paragraph{Latency.} Checking each TEST name took \sgval{guard.latency.first_p50_ms}\,ms at
+the median on the first lookup and \sgval{guard.latency.repeat_p50_ms}\,ms on a repeat
+(\sgval{guard.latency.repeat_p95_ms}\,ms at p95). In the guard's own benchmark, a warm check of
+50 dependencies stays below the 50\,ms p95 budget, and the CLI starts in under 300\,ms
+(\texttt{docs/performance.md}).
+
+\section{Limitations}
+We study local open-weight models through a fixed agent loop. Commercial agents with other
+tools and prompts may behave differently. The task suite is finite and the bootstrap
+intervals reflect only task sampling. The squatted world assumes an attacker who has
+registered every hallucinated name, so it is an upper bound on exploitability. npm has no
+complete name listing, so npm existence relies on per-name lookups. The release date of one
+model could not be verified, so its post-release registrations are not counted as
+hallucinations. The guard's labelled set comes from our own campaign. Its soft-signal weights
+use documented priors unless a fitted policy is reported, and a determined attacker can age a
+package or inflate downloads to evade the soft signals. The hard existence check does not
+help once a name is registered, which is why we report the soft signals' contribution
+separately.
+
+\section{Ethics and Disclosure}
+We registered no package names, not even defensively, and the code has no path that does so.
+No package code was downloaded or executed: installs were intercepted in a network-isolated
+sandbox. Registry APIs were queried within published rate limits, with caching and a
+User-Agent that names the project and a contact address. Known-malicious packages that models
+recommended, and hallucinated names that someone registered after the model's release, were
+drafted as reports to the registries' security channels and to the OpenSSF
+malicious-packages database~\cite{ossf_malicious_packages} in OSV format~\cite{osv_schema}. A human reviews each draft before anything is
+sent. We publish aggregate statistics only. The list of names that models hallucinate
+persistently and that remain unregistered is a ready-made target list, so we withhold it and
+share it only with registry operators on request.
+
+\section{Conclusion}
+Agents turn package hallucinations into installs. The squatted-world experiment shows that an
+attacker who registers the right names would reach a large share of agentic sessions, and
+self-correction offers no defence once a name resolves. A guard at the install step, using
+registry facts plus a small set of risk signals, closes most of that gap at a latency agents
+will not notice. We release the harness, the guard and aggregate data; the target list stays
+private.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}

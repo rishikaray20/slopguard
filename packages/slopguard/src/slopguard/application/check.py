@@ -17,6 +17,7 @@ from slopguard.ports.guard import Assessment, PackageAssessor
 from slopguard.ports.parsing import ManifestParser, ParseIssue
 from slopguard.ports.report import CheckReport, Finding, FindingKind, Location
 
+ALLOW_LISTED_REASON = "allow-listed by policy"
 DIRECT_REFERENCE_REASON = "direct reference (URL, VCS or path): not checked against a registry"
 
 
@@ -103,7 +104,9 @@ class CheckService:
             direct = (DIRECT_REFERENCE_REASON,)
             return Finding(requirement, Decision.WARN, direct, locations, FindingKind.DIRECT)
         assessment = assessed[requirement.name]
-        reasons = assessment.reasons or ("no risk signals",)
+        reasons = assessment.reasons or (
+            (ALLOW_LISTED_REASON,) if assessment.allow_listed else ("no risk signals",)
+        )
         kind = kind_of(assessment)
         return Finding(
             requirement, assessment.decision, reasons, locations, kind, assessment.score.value

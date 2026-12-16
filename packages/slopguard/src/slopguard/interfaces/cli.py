@@ -82,6 +82,9 @@ def _parser() -> argparse.ArgumentParser:
         wrapper.add_argument("args", nargs=argparse.REMAINDER)
     commands.add_parser("refresh-popularity", help="download popularity lists (network)")
     commands.add_parser("refresh-snapshot", help="download the PyPI name list (network)")
+    export = commands.add_parser("export-snapshot", help="write the stored name list to a file")
+    export.add_argument("--ecosystem", choices=("pypi", "npm"), default="pypi")
+    export.add_argument("--dest", type=Path, default=Path("snapshots"))
     return parser
 
 
@@ -193,11 +196,26 @@ def _refresh(command: str) -> int:
     return 0
 
 
+def _export_snapshot(args: argparse.Namespace) -> int:
+    from slopguard.bootstrap.cli import export_snapshot  # noqa: PLC0415
+    from slopguard.ports.registry import SourceUnavailableError  # noqa: PLC0415
+
+    try:
+        written = export_snapshot(args.ecosystem, args.dest)
+    except SourceUnavailableError as exc:  # nothing stored yet: run refresh-snapshot first
+        sys.stderr.write(f"slopguard: {exc}\n")
+        return ERROR
+    sys.stdout.write(json.dumps({"file": str(written)}) + "\n")
+    return 0
+
+
 def _dispatch(args: argparse.Namespace) -> int:
     if args.command == "check":
         return _check(args)
     if args.command in WRAPPED:
         return _guard_install(args) or run_real_installer([args.command, *args.args])
+    if args.command == "export-snapshot":
+        return _export_snapshot(args)
     return _refresh(args.command)
 
 

@@ -17,5 +17,5 @@ The JSON API's `releases` key is deprecated upstream. If it disappears, the PyPI
 TTL 24 h for found documents (revalidated with ETag; PyPI ETags vary by encoding, so the client always sends `Accept-Encoding: gzip`), 1 h for not-found answers, 6 h for OSV. All lookups go through `HttpFetcher`, which de-duplicates concurrent identical requests.
 
 ## Snapshot policy
-- A snapshot is dated (`taken_at`, UTC) and tagged with its source and completeness. `slopguard snapshot export` writes `snapshot-<eco>-<date>.txt.gz` (sorted, gzip `mtime=0` for reproducible bytes) plus a manifest with the sha256. Snapshots are public registry data and ship with the dataset (ADR 0007).
+- A snapshot is dated (`taken_at`, UTC) and tagged with its source and completeness. `slopguard export-snapshot` writes `snapshot-<eco>-<date>.txt.gz` (sorted, gzip `mtime=0` for reproducible bytes) plus a manifest with the sha256. Snapshots are public registry data and ship with the dataset (ADR 0007).
 - Point-in-time features: classification and evaluation use `PackageHistory.as_of(t)`, which drops releases and creation times after `t`. Labels use the model release date from verified config. Nothing from after the snapshot is used.

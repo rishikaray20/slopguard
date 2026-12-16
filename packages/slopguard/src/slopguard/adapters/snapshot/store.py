@@ -6,8 +6,8 @@ npm: no single-request listing exists, so the npm snapshot is partial (``complet
 absence from it is never treated as non-existence.
 
 Point lookups go through the primary key, so the CLI does not pay to load about a million
-names at start-up. ``preload`` loads an ecosystem into an in-memory set for bulk work
-(campaign, evaluation).
+names at start-up. ``export`` writes the dated, reproducible name list that ships with the
+dataset (``slopguard export-snapshot``).
 """
 
 import gzip
@@ -58,12 +58,8 @@ class SqliteNameSnapshot:
     def __init__(self, connection: sqlite3.Connection) -> None:
         self._db = connection
         self._db.executescript(_SCHEMA)
-        self._loaded: dict[EcosystemId, frozenset[str]] = {}
 
     def contains(self, name: PackageName) -> bool:
-        preloaded = self._loaded.get(name.ecosystem)
-        if preloaded is not None:
-            return name.value in preloaded
         row = self._db.execute(
             "SELECT 1 FROM names WHERE ecosystem = ? AND name = ?",
             (str(name.ecosystem), name.value),
@@ -75,10 +71,6 @@ class SqliteNameSnapshot:
             "SELECT complete FROM snapshots WHERE ecosystem = ?", (str(ecosystem),)
         ).fetchone()
         return bool(row and row[0])
-
-    def preload(self, ecosystem: EcosystemId) -> None:
-        rows = self._db.execute("SELECT name FROM names WHERE ecosystem = ?", (str(ecosystem),))
-        self._loaded[ecosystem] = frozenset(row[0] for row in rows)
 
     def metadata(self, ecosystem: EcosystemId) -> RegistrySnapshot | None:
         row = self._db.execute(
@@ -104,7 +96,6 @@ class SqliteNameSnapshot:
                 "INSERT OR REPLACE INTO snapshots VALUES (?, ?, ?, ?, ?)",
                 (eco, snapshot.taken_at.isoformat(), snapshot.source, total, int(complete)),
             )
-        self._loaded.pop(snapshot.ecosystem, None)
 
     def export(self, ecosystem: EcosystemId, directory: Path) -> Path:
         """Write a dated, gzip-compressed, sorted name list plus a manifest with its sha256."""

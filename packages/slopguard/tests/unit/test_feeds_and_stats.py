@@ -95,7 +95,7 @@ async def test_npm_downloads_errors(
 
 
 @respx.mock
-async def test_snapshot_refresh_preload_and_export(
+async def test_snapshot_refresh_and_export(
     fetcher: HttpFetcher, clock: FixedClock, tmp_path: Path
 ) -> None:
     respx.get("https://pypi.org/simple/").respond(
@@ -109,7 +109,6 @@ async def test_snapshot_refresh_preload_and_export(
     assert snapshot.covers(PYPI)
     assert not snapshot.covers(NPM)
     assert snapshot.contains(names[0])
-    snapshot.preload(PYPI)
     assert snapshot.contains(names[-1])
     assert not snapshot.contains(PY.name("definitely-not-in-head"))
     exported = snapshot.export(PYPI, tmp_path)

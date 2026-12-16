@@ -37,6 +37,8 @@ dev = [
     "jsonschema>=4.25",
     "types-jsonschema>=4.25",
 ]
+# SBOM generation in the release workflow only (docs/verification/release.md R5).
+release = ["cyclonedx-bom==9.0.2"]
 
 # ---------------------------------------------------------------- ruff
 [tool.ruff]

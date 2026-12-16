@@ -189,6 +189,8 @@ and checks every file against the manifest. Policy: ADR 0007.
 | `docs/verification/` | every external fact, with source, date and fixture |
 | `docs/metrics.md`, `docs/performance.md` | metric definitions; latency budgets and measurements |
 | `paper/` | acmart paper; `paper/generated/` comes from `make report` |
+| `docs/blog/draft.md` | blog draft (placeholders until the live campaign) |
+| `.github/workflows/` | CI gates; tag-triggered release (trusted publishing, SBOM, attestations; never run) |
 | `PLAN.md`, `PROGRESS.md`, `DEFERRED.md` | milestones, log, deferred live steps |
 
 ## Licence

@@ -4,6 +4,8 @@ Checked on 2026-12-17 with live probes (curl, `User-Agent: slopguard-verificatio
 
 This table covers the files `pypi.md`, `npm.md`, `osv.md`, `popularity.md` and `installers.md`: 86 claims, 68 VERIFIED, 18 UNVERIFIED.
 
+Topic files outside this table: `prior-work.md`, `ollama.md`, `container-image.md`, `github-actions.md`, `tool-versions.md`, `disclosure.md` and `release.md` (release workflow, trusted publishing, SBOM, attestations and Marketplace; R7 and R8 are UNVERIFIED).
+
 UNVERIFIED means one of three things: the claim was tested and found false, it could not be tested, or it could not be confirmed exactly. The Notes column and the topic file explain which.
 
 | ID | Claim | Verdict | Notes | File |

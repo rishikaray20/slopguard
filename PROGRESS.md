@@ -85,3 +85,18 @@
 - Root README with the research question, quick start, architecture (Mermaid), threat model, guardrails and the coordinated-disclosure section.
 - New test: an AST scan of both source trees for pickle/marshal/archive imports, eval/exec/compile, `yaml.load` and any `shell=` argument (section 2 rule 3).
 - Next: M13 paper, docs and release preparation.
+
+### M13 (2026-12-17)
+- Paper (`paper/main.tex`, acmart): every section the spec lists. Prior-work numbers come from docs/verification/prior-work.md. Every result is read through `\sgval{key}`, and tables and figures are `\input` from `paper/generated/`. A test checks that every key used in the paper and the blog draft is produced by the renderer. `references.bib` carries VERIFY notes. The paper cannot be built here (no TeX, D17).
+- `slopbench headline` writes the README headline between markers from `metrics.json`. It refuses synthetic data unless `--allow-synthetic` is given, so fake runs never touch the README (D18).
+- Blog draft (`docs/blog/draft.md`) with `[[key]]` placeholders. It gives no example package names on purpose.
+- Release (`.github/workflows/release.yml`, tag-triggered and never run):
+  - jobs: gates, then `uv build --no-sources`; CycloneDX SBOM via `cyclonedx-py` 9.0.2 (locked in a `release` dependency group); build-provenance attestation; PyPI trusted publishing in a `pypi` environment (PEP 740 attestations on by default); GitHub release with the SBOM;
+  - permissions: workflow-level `{}`, with scopes granted per job;
+  - verified in docs/verification/release.md;
+  - a new test validates all workflows and `action.yml` against recorded SchemaStore schemas and checks SHA pins, the absence of `pull_request_target`, and the release job scopes.
+- Marketplace metadata: `action.yml` name, description and branding (`shield`, `orange`) verified as valid values. Name availability and the single-purpose-repository guidance are UNVERIFIED (D16).
+- Vulture's pending section is now empty:
+  - snapshot `export` is wired to `slopguard export-snapshot` (ADR 0004);
+  - `preload` and `InstallRequest.reads_manifest` are removed;
+  - `Assessment.allow_listed` now gives findings the reason "allow-listed by policy".

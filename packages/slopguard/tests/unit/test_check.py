@@ -1,7 +1,8 @@
-from check_world import REQUIREMENTS, run_check
+from check_world import ECOSYSTEMS, REQUIREMENTS, check_service, run_check
 from guard_world import PY
 
-from slopguard.application.check import collect, line_of
+from slopguard.adapters.config.policy_yaml import parse_policy
+from slopguard.application.check import ALLOW_LISTED_REASON, collect, line_of
 from slopguard.bootstrap.parsing import manifest_parsers
 from slopguard.domain.ecosystem import EcosystemRegistry, builtin_ecosystems
 from slopguard.domain.risk import Decision
@@ -63,3 +64,18 @@ def test_same_package_in_two_files_is_one_requirement_with_two_locations() -> No
 def test_line_of_defaults_to_first_line() -> None:
     assert line_of("a\nB\n", "b") == 2
     assert line_of("a\n", "zzz") == 1
+
+
+async def test_allow_listed_packages_say_why_they_pass() -> None:
+    policy = parse_policy(
+        "version: 1\nweights: {age: 1}\nthresholds: {warn: 0.3, block: 0.6}\n"
+        "allow_list: [{ecosystem: pypi, name: fresh-squat}]\n",
+        ECOSYSTEMS,
+    )
+    collected = collect({"requirements.txt": "fresh-squat\n"}, PARSERS)
+    report = await check_service(policy).check(
+        collected.by_requirement, collected.issues, None, ("requirements.txt",)
+    )
+    (finding,) = report.findings
+    assert finding.decision is Decision.ALLOW
+    assert finding.reasons == (ALLOW_LISTED_REASON,)

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from slopbench.adapters.config.campaign_config import CampaignConfig
 from slopbench.adapters.reporting.files import read_document, write_document, write_texts
+from slopbench.adapters.reporting.headline import render_headline, replace_headline
 from slopbench.adapters.reporting.latex import render_figures, render_macros, render_tables
 from slopbench.adapters.reporting.markdown import render_markdown
 from slopbench.adapters.store.duckdb_store import DuckDbResultsStore
@@ -107,3 +108,13 @@ def render_report(config: CampaignConfig) -> RenderReport:
     }
     written = write_texts(config.paper_generated_dir, outputs)
     return RenderReport(str(metrics_path(config)), str(markdown), [str(p) for p in written])
+
+
+def update_headline(config: CampaignConfig, readme: Path, *, allow_synthetic: bool) -> None:
+    """Rewrite the README headline from ``metrics.json``; synthetic data needs an explicit flag."""
+    doc = read_document(metrics_path(config))
+    if doc["meta"]["synthetic"] and not allow_synthetic:
+        msg = "metrics are SYNTHETIC; refusing to put them in the README (--allow-synthetic)"
+        raise ValueError(msg)
+    text = replace_headline(readme.read_text(encoding="utf-8"), render_headline(doc))
+    readme.write_text(text, encoding="utf-8", newline="\n")

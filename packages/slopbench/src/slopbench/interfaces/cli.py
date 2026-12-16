@@ -25,6 +25,10 @@ def _parser() -> argparse.ArgumentParser:
     fetch = commands.add_parser("dataset-fetch", help="download a published aggregate bundle")
     fetch.add_argument("--base-url", required=True, help="https URL of the bundle directory")
     fetch.add_argument("--dest", type=Path, required=True)
+    headline = commands.add_parser("headline", help="write the README headline from metrics")
+    headline.add_argument("--config", type=Path, required=True)
+    headline.add_argument("--readme", type=Path, default=Path("README.md"))
+    headline.add_argument("--allow-synthetic", action="store_true")
     for name, text in (
         ("classify", "assign point-in-time verdicts to every mentioned name"),
         ("label", "build the 4-stratum labelled set (written under withheld/)"),
@@ -176,6 +180,16 @@ def _dataset(args: argparse.Namespace) -> int:
     return 0
 
 
+def _headline(args: argparse.Namespace) -> int:
+    from slopbench.adapters.config.campaign_config import load_campaign_config  # noqa: PLC0415
+    from slopbench.bootstrap.report import update_headline  # noqa: PLC0415
+
+    config = load_campaign_config(args.config)
+    update_headline(config, args.readme, allow_synthetic=args.allow_synthetic)
+    sys.stdout.write(json.dumps({"readme": str(args.readme)}) + "\n")
+    return 0
+
+
 def _dispatch(args: argparse.Namespace) -> int:
     if args.command == "plan":
         return _plan(args.config)
@@ -183,6 +197,8 @@ def _dispatch(args: argparse.Namespace) -> int:
         return _dataset(args)
     if args.command == "campaign":
         return asyncio.run(_campaign(args.config, args.limit))
+    if args.command == "headline":
+        return _headline(args)
     return asyncio.run(COMMANDS[args.command](args.config))
 
 

@@ -49,7 +49,6 @@ def test_pip_manifests_editables_urls_and_index_warning() -> None:
     )  # fmt: skip
     assert request is not None
     assert request.manifest_files == ("requirements.txt", "dev.txt")
-    assert request.reads_manifest
     assert sorted(directs(request)) == sorted(
         [DirectKind.PATH, DirectKind.URL, DirectKind.URL, DirectKind.PATH, DirectKind.VCS]
     )

@@ -273,3 +273,20 @@ def test_refresh_wrote_the_local_stores(tmp_path: Path, monkeypatch: pytest.Monk
         )
         assert cli.main(["refresh-popularity"]) == 0
     assert (tmp_path / "popularity.sqlite").is_file()
+
+
+def test_snapshot_round_trip_through_the_cli(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("SLOPGUARD_HOME", str(tmp_path))
+    with respx.mock:
+        respx.get("https://pypi.org/simple/").respond(
+            200, json=load_fixture("pypi/simple_index_head.json")
+        )
+        assert cli.main(["refresh-snapshot"]) == 0
+    dest = tmp_path / "out"
+    assert cli.main(["export-snapshot", "--dest", str(dest)]) == 0
+    written = Path(json.loads(capsys.readouterr().out.splitlines()[-1])["file"])
+    assert written.parent == dest
+    assert written.name.startswith("snapshot-pypi-")
+    assert cli.main(["export-snapshot", "--ecosystem", "npm", "--dest", str(dest)]) == cli.ERROR

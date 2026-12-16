@@ -5,12 +5,14 @@ Regenerate goldens with SLOPBENCH_UPDATE_GOLDEN=1.
 
 import json
 import os
+import re
 from pathlib import Path
 
 import pytest
 
 from slopbench.adapters.reporting.files import read_document, write_document, write_texts
 from slopbench.adapters.reporting.formatting import coordinate, latex_text, p_value, percent
+from slopbench.adapters.reporting.headline import END, START, render_headline, replace_headline
 from slopbench.adapters.reporting.latex import render_figures, render_macros, render_tables
 from slopbench.adapters.reporting.markdown import render_markdown
 from slopbench.ports.report import EstimateDoc, ReportDoc
@@ -78,6 +80,7 @@ def outputs() -> dict[str, str]:
     doc = document()
     return {
         "report.md": render_markdown(doc), "macros.tex": render_macros(doc),
+        "headline.md": render_headline(doc) + "\n",
         **render_tables(doc), **render_figures(doc),
     }  # fmt: skip
 
@@ -120,3 +123,37 @@ def test_document_round_trip_and_schema_check(tmp_path: Path) -> None:
 def test_texts_are_written_by_base_name_only(tmp_path: Path) -> None:
     (written,) = write_texts(tmp_path, {"../escape.tex": "x"})
     assert written == tmp_path / "escape.tex"
+
+
+def test_headline_names_the_main_guard_and_replaces_only_the_marked_block() -> None:
+    doc = document()
+    assert doc["guard"] is not None
+    doc["guard"]["rows"][0]["variant"] = "slopguard"
+    block = render_headline(doc)
+    assert "slopguard caught 100.0%" in block
+    assert "SYNTHETIC" in block
+    readme = f"# t\n\n{START}\nold\n{END}\n\nrest\n"
+    assert replace_headline(readme, block) == f"# t\n\n{block}\n\nrest\n"
+    for broken in ("no markers", f"{END}\n{START}", f"{START}{END}{START}{END}"):
+        with pytest.raises(ValueError, match="marker"):
+            replace_headline(broken, block)
+
+
+def test_every_value_the_paper_reads_is_generated() -> None:
+    r"""The paper (\sgval{key}) and blog draft ([[key]]) only use values the report produces."""
+    doc = document()
+    measurement, guard = doc["measurement"], doc["guard"]
+    assert guard is not None
+    (warm,) = measurement["persistence"]
+    measurement["persistence"] = [{**warm, "temperature": 0.0}, warm]
+    (row,) = guard["rows"]
+    guard["rows"] = [{**row, "variant": "slopguard"}, {**row, "variant": "existence-only"}]
+    source = (Path(__file__).resolve().parents[4] / "paper" / "main.tex").read_text("utf-8")
+    paper = re.sub(r"(?<!\\)%.*", "", source)  # drop comments
+    used = set(re.findall(r"\\sgval\{([^}]+)\}", paper))
+    blog = (Path(__file__).resolve().parents[4] / "docs" / "blog" / "draft.md").read_text("utf-8")
+    blog = re.sub(r"<!--.*?-->", "", blog, flags=re.DOTALL)
+    used |= set(re.findall(r"\[\[([^\]]+)\]\]", blog))
+    defined = set(re.findall(r"\\@namedef\{sg@([^}]+)\}", render_macros(doc)))
+    assert used
+    assert used - defined == set()

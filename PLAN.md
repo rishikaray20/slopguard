@@ -20,5 +20,5 @@ Status legend: ☐ todo · ◐ in progress · ☑ done (with commit) · ⏸ live
 | M13 | Paper, docs, release prep | acmart paper with generated macros and figures; blog draft; README; release workflows (trusted publishing, CycloneDX SBOM, attestations), Marketplace metadata; independent review fixed | ☐ |
 
 ## Carried checklist
-- [ ] Empty section 2 of `tools/vulture_allowlist.py` (pending building blocks: snapshot preload/export, `Assessment.allow_listed`, `InstallRequest.reads_manifest`); must be empty before M13 ends.
+- [x] Empty section 2 of `tools/vulture_allowlist.py` (pending building blocks: snapshot preload/export, `Assessment.allow_listed`, `InstallRequest.reads_manifest`); must be empty before M13 ends.
 - [x] M10 adds `slopguard refresh-popularity` (DEFERRED D11) and `refresh-snapshot`.

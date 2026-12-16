@@ -46,10 +46,5 @@ registry_mode  # unused variable (packages/slopbench/src/slopbench/ports/report.
 policy_fitted  # unused variable (packages/slopbench/src/slopbench/ports/report.py:111)
 schema_version  # unused variable (packages/slopbench/src/slopbench/ports/report.py:115)
 
-# Section 2 (pending): building blocks for M11 (ablations, metrics), M12 (dataset export)
-# and M13. Each entry must disappear as soon as it gets a production caller; this section
-# must be empty before the final release (tracked in PLAN.md, M13 checklist).
-_.preload  # unused method (packages/slopguard/src/slopguard/adapters/snapshot/store.py:79)
-_.export  # unused method (packages/slopguard/src/slopguard/adapters/snapshot/store.py:109)
-allow_listed  # unused variable (packages/slopguard/src/slopguard/ports/guard.py:26)
-_.reads_manifest  # unused property (packages/slopguard/src/slopguard/ports/parsing.py:58)
+# Section 2 (pending building blocks) is empty: every entry got a production caller or was
+# removed in M13.

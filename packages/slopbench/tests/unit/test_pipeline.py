@@ -7,6 +7,7 @@ import pytest
 from sb_support import fake_config
 
 from slopbench.adapters.config.campaign_config import CampaignConfig
+from slopbench.adapters.reporting.headline import END, START
 from slopbench.adapters.store.duckdb_store import DuckDbResultsStore
 from slopbench.interfaces import cli
 from slopguard.domain.verdict import HallucinationVerdict as V
@@ -94,3 +95,14 @@ def test_disclose_and_export_after_the_pipeline(
     store.close()
     report.write_text(report.read_text("utf-8") + f"\n{withheld.value}\n", encoding="utf-8")
     assert cli.main(["dataset-export", "--config", str(path), "--dest", str(bundle_root)]) == 2
+    assert_headline_guarded(path, config)
+
+
+def assert_headline_guarded(path: Path, config: CampaignConfig) -> None:
+    readme = config.results_dir.parent / "README.md"
+    readme.write_text(f"# x\n{START}\npending\n{END}\n", encoding="utf-8")
+    assert cli.main(["headline", "--config", str(path), "--readme", str(readme)]) == 2
+    assert "pending" in readme.read_text("utf-8")  # synthetic data never reaches the README
+    flags = ["--readme", str(readme), "--allow-synthetic"]
+    assert cli.main(["headline", "--config", str(path), *flags]) == 0
+    assert "SYNTHETIC" in readme.read_text("utf-8")

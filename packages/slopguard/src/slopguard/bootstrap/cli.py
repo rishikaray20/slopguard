@@ -28,7 +28,7 @@ from slopguard.bootstrap.guard import GuardSources, build_guard
 from slopguard.bootstrap.parsing import install_parsers, manifest_parsers
 from slopguard.bootstrap.registries import LiveRegistries, live_registries, user_agent
 from slopguard.domain.ecosystem import EcosystemRegistry, builtin_ecosystems
-from slopguard.domain.names import NPM, PYPI
+from slopguard.domain.names import NPM, PYPI, EcosystemId
 from slopguard.domain.registry import RegistrySnapshot
 from slopguard.ports.parsing import InstallCommandParser, ManifestParser
 
@@ -121,6 +121,12 @@ async def refresh_popularity() -> dict[str, int]:
     store.replace(PYPI, pypi, TOP_PYPI_PERIOD_DAYS)
     store.replace(NPM, npm, NPM_WEEKLY_PERIOD_DAYS)
     return {"pypi": len(pypi), "npm": len(npm)}
+
+
+def export_snapshot(ecosystem: str, directory: Path) -> Path:
+    """Write the stored snapshot as a dated, reproducible name list (ADR 0004)."""
+    store = SqliteNameSnapshot(connect(data_dir() / "snapshot.sqlite"))
+    return store.export(EcosystemId(ecosystem), directory)
 
 
 async def refresh_snapshot() -> dict[str, int]:

@@ -129,3 +129,14 @@ Source: https://raw.githubusercontent.com/astral-sh/setup-uv/36300bab3f61b84e19f
 - `enable-cache` defaults to `"auto"`: "enables caching on GitHub-hosted runners except for release, tag push, pull_request_target, and workflow_run events".
 - `cache-dependency-glob` patterns are relative to the working directory. Other inputs used: `cache-suffix`, `python-version`.
 - The slopguard composite action keeps `enable-cache: auto` and sets `cache-suffix: slopguard`. The cache only holds uv's wheel cache for the action's own locked dependencies, and the `auto` rule already turns it off for release-like events, where cache poisoning matters.
+
+## 8. Workflow and action schemas (validation in tests)
+
+Fetched 2026-12-16 21:22 UTC from SchemaStore. `json.schemastore.org` now redirects to `www.schemastore.org`. Both files are draft-07 and their `$id` values still name `json.schemastore.org`.
+
+| File | URL | sha256 |
+|---|---|---|
+| `fixtures/github-actions/github-workflow.schema.json` | https://www.schemastore.org/github-workflow.json | `dc7058e3ec7d8bd25530d63120544f2b0b8331c0ca34db0ec0850fe8e8aa5560` |
+| `fixtures/github-actions/github-action.schema.json` | https://www.schemastore.org/github-action.json | `e090fca7c184d19acf5823b5e58a9a6c06f8eab447f8c754781dd00b0c8c6b6d` |
+
+`packages/slopguard/tests/unit/test_workflows.py` validates every workflow, the example workflow and `action.yml` against these schemas. It also checks that every `uses:` is pinned by a 40-character SHA, that no workflow uses `pull_request_target`, that workflow-level permissions are at most `contents: read`, and that the release jobs carry exactly the scopes in release.md. VERIFIED (the tests pass).

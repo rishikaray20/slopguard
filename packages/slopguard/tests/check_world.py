@@ -13,6 +13,7 @@ from slopguard.bootstrap.guard import build_guard
 from slopguard.bootstrap.parsing import manifest_parsers
 from slopguard.domain.ecosystem import EcosystemRegistry, builtin_ecosystems
 from slopguard.domain.names import PackageName
+from slopguard.domain.policy import Policy
 from slopguard.ports.report import CheckReport
 
 ECOSYSTEMS = EcosystemRegistry(builtin_ecosystems())
@@ -28,8 +29,9 @@ mypkg @ https://example.invalid/mypkg-1.0.tar.gz
 """
 
 
-def check_service() -> CheckService:
-    guard = build_guard(guard_sources(), load_policy(None, ECOSYSTEMS), ECOSYSTEMS, FixedClock(NOW))
+def check_service(policy: Policy | None = None) -> CheckService:
+    chosen = policy or load_policy(None, ECOSYSTEMS)
+    guard = build_guard(guard_sources(), chosen, ECOSYSTEMS, FixedClock(NOW))
     return CheckService(guard)
 
 
