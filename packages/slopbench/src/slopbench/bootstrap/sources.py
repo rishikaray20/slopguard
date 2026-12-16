@@ -69,7 +69,11 @@ async def open_fact_sources(
 
 
 def guard_sources(sources: FactSources, ecosystems: EcosystemRegistry) -> GuardSources:
-    """Guard inputs for research evaluation: no project context, so no lockfile history."""
+    """Guard inputs for research evaluation.
+
+    There is no project context, so lockfile history is *unavailable* (left out of the score)
+    rather than "new to this project" for every name, which would add a constant.
+    """
     similar = RapidfuzzSimilarity(sources.popularity, [e.id for e in ecosystems])
     return GuardSources(
         existence=sources.existence,

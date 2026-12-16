@@ -37,14 +37,20 @@ _.is_started  # unused method (packages/slopguard/src/slopguard/adapters/http/fe
 FixedClock  # unused class (packages/slopguard/src/slopguard/adapters/memory/fakes.py:22)
 InMemoryKnownNames  # unused class (packages/slopguard/src/slopguard/adapters/memory/fakes.py:85)
 InMemoryMetadataCache  # unused class (packages/slopguard/src/slopguard/adapters/memory/fakes.py:105)
+generated  # dataclass field read via dataclasses.asdict (packages/slopbench/src/slopbench/bootstrap/report.py)
+# Metrics-document schema (TypedDict keys are written by keyword and read by string key)
+mcnemar_b  # unused variable (packages/slopbench/src/slopbench/ports/report.py:52)
+mcnemar_c  # unused variable (packages/slopbench/src/slopbench/ports/report.py:53)
+synthetic  # unused variable (packages/slopbench/src/slopbench/ports/report.py:106)
+registry_mode  # unused variable (packages/slopbench/src/slopbench/ports/report.py:108)
+policy_fitted  # unused variable (packages/slopbench/src/slopbench/ports/report.py:111)
+schema_version  # unused variable (packages/slopbench/src/slopbench/ports/report.py:115)
 
 # Section 2 (pending): building blocks for M11 (ablations, metrics), M12 (dataset export)
 # and M13. Each entry must disappear as soon as it gets a production caller; this section
 # must be empty before the final release (tracked in PLAN.md, M13 checklist).
 _.preload  # unused method (packages/slopguard/src/slopguard/adapters/snapshot/store.py:79)
 _.export  # unused method (packages/slopguard/src/slopguard/adapters/snapshot/store.py:109)
-_.without  # unused method (packages/slopguard/src/slopguard/domain/policy.py:56)
 sanitize_block  # unused function (packages/slopguard/src/slopguard/domain/text.py:58)
-_.is_hallucination  # unused property (packages/slopguard/src/slopguard/domain/verdict.py:19)
 allow_listed  # unused variable (packages/slopguard/src/slopguard/ports/guard.py:26)
 _.reads_manifest  # unused property (packages/slopguard/src/slopguard/ports/parsing.py:58)

@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
-from sb_support import NOW, PY, REPO
+from sb_support import FAKE, NOW, PY, REPO, fake_config
 
-from slopbench.adapters.config.campaign_config import CampaignConfig, load_campaign_config
+from slopbench.adapters.config.campaign_config import load_campaign_config
 from slopbench.adapters.fakes.agent import FakeAgent
 from slopbench.adapters.store.duckdb_store import DuckDbResultsStore
 from slopbench.adapters.tasks.yaml_bank import YamlTaskRepository
@@ -17,24 +17,6 @@ from slopbench.interfaces.cli import main
 from slopbench.ports.agent import AgentUnavailableError, ModelReply
 from slopbench.ports.results import RunRecord
 from slopguard.domain.verdict import HallucinationVerdict
-
-FAKE = REPO / "config" / "fake.yaml"
-
-
-def fake_config(tmp_path: Path, **overrides: object) -> CampaignConfig:
-    raw = load_campaign_config(FAKE).model_dump()
-    raw.update(
-        {
-            "store_path": tmp_path / "r.duckdb",
-            "tasks_path": REPO / "tasks" / "tasks.v1.yaml",
-            "prompts_dir": REPO / "prompts",
-            "task_limit": 4,
-            "reruns": 2,
-            "temperatures": (0.0,),
-        }
-    )
-    raw.update(overrides)
-    return CampaignConfig.model_validate(raw)
 
 
 def test_shipped_configs_validate() -> None:

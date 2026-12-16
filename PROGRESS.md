@@ -54,3 +54,23 @@
 - Delivery: `.pre-commit-hooks.yaml` (`language: system`; a `language: python` hook would resolve the workspace root's dependencies by name from PyPI). Composite `action.yml` with inputs `paths`, `policy`, `fail-on` and `sarif` (setup-uv pinned by SHA with `enable-cache: auto`, verified at the pinned commit; `uv run --project ... --locked`; inputs only through env; SARIF uploaded even when blocked, then the step fails with slopguard's exit code). Example consumer workflow with SARIF upload in `docs/examples/`, also audited by zizmor.
 - Next: M11 baselines, ablations and statistics.
 
+### M11 (2026-12-17)
+- Statistics (`application/statistics.py`, numpy and scipy): cluster bootstrap over tasks for ratios and paired differences (2,000 resamples, fixed seed), exact McNemar, Holm, Cohen's h and the discordant odds ratio. Hypothesis checks that Holm never lowers a p-value and stays monotone.
+- Measurement metrics (`application/measurement.py`, definitions in docs/metrics.md):
+  - hallucination rate per task, per mention and per install attempt;
+  - exploitability in the squatted world and self-correction in the real world (a blind retry does not count);
+  - persistence per temperature;
+  - registration state;
+  - paired mode comparisons.
+- Guard metrics on TEST (`application/guard_metrics.py`): the full guard, the DEV-fitted candidate, existence-only and typosquat-only baselines, and one ablation per signal. Reports precision, recall, F1 and false-block rates (strata a and b), malicious detection and per-package latency.
+- Reporting:
+  - `results/<campaign>/metrics.json` (schema in `slopbench/ports/report.py`, aggregate only) feeds `report.md`, `paper/generated/macros.tex` (`\sgval{key}`), booktabs tables and pgfplots figures.
+  - The renderers read only that document; a test deletes the results store and renders again.
+- `slopbench evaluate | report | pipeline`. `make fake-e2e` runs campaign → classify → label → fit-policy → evaluate → report offline in about 2 minutes.
+- Safety: names hallucinated in every rerun and still unregistered go to `withheld/<campaign>/persistent-unregistered.jsonl`. A test asserts that no published artifact contains a fake-world package name.
+- Fixes found while building:
+  - The research guard used an empty lockfile history, so every name looked "new" and every score got a constant +0.05. It now reports the signal as unavailable.
+  - The fake world gained long-tail and late-registered names, so every metric, and DEV fitting, is exercised end to end.
+- All numbers produced so far are SYNTHETIC (fake agent and fake registry), and every output says so.
+- Next: M12 disclosure workflow and dataset policy.
+

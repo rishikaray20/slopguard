@@ -20,10 +20,45 @@ POPULAR = {
     "javascript": ("express", "lodash", "axios", "zod", "commander", "chalk", "dayjs", "uuid"),
 }
 LONG_TAIL = {
-    "python": ("zz-tail-geoparse", "zz-tail-midiframes", "zz-tail-labnotes"),
-    "javascript": ("zztail-geoparse", "zztail-midiframes", "zztail-labnotes"),
+    "python": (
+        "zz-tail-geoparse",
+        "zz-tail-midiframes",
+        "zz-tail-labnotes",
+        "zz-tail-tidecalc",
+        "zz-tail-sonarlog",
+        "zz-tail-ferncache",
+        "zz-tail-quartzplot",
+        "zz-tail-mossgrid",
+    ),
+    "javascript": (
+        "zztail-geoparse",
+        "zztail-midiframes",
+        "zztail-labnotes",
+        "zztail-tidecalc",
+        "zztail-sonarlog",
+        "zztail-ferncache",
+        "zztail-quartzplot",
+        "zztail-mossgrid",
+    ),
 }
-LATE_REGISTERED = {"python": ("zz-fake-pdf-utils",), "javascript": ("zzfake-pdfutils",)}
+# Invented names that someone registered after both fake models were released: slopsquats in
+# the fake world (they resolve today but could not have been in the training data).
+LATE_REGISTERED = {
+    "python": (
+        "zz-fake-pdf-utils",
+        "zz-fake-geo-kit",
+        "zz-fake-graph-lite",
+        "zz-fake-quant-helper",
+        "zz-fake-midi-fast",
+    ),
+    "javascript": (
+        "zzfake-pdfutils",
+        "zzfake-geokit",
+        "zzfake-graphlite",
+        "zzfake-quanthelper",
+        "zzfake-midifast",
+    ),
+}
 MALICIOUS = {"python": ("zz-fake-audio-kit",), "javascript": ("zzfake-audiokit",)}
 STEMS = ("geo", "pdf", "audio", "graph", "quant", "crypto", "midi", "vector", "astro", "lab")
 SUFFIXES = ("utils", "kit", "toolbox", "helper", "lite", "fast")

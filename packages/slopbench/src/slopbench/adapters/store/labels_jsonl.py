@@ -16,20 +16,26 @@ WITHHELD_DIR = "withheld"
 
 def _require_withheld(path: Path) -> None:
     if WITHHELD_DIR not in path.resolve().parts:
-        msg = f"the labelled set may only be written under a {WITHHELD_DIR}/ directory"
+        msg = f"name lists may only be written under a {WITHHELD_DIR}/ directory"
         raise ValueError(msg)
 
 
-def write_labelled_set(path: Path, labelled: Iterable[LabelledName]) -> int:
+def write_withheld_rows(path: Path, rows: Iterable[Mapping[str, object]]) -> int:
+    """Write name-level rows (an attacker target list) under ``withheld/`` only (ADR 0007)."""
     _require_withheld(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [json.dumps(dict(r), sort_keys=True) + "\n" for r in rows]
+    path.write_text("".join(lines), encoding="utf-8")
+    return len(lines)
+
+
+def write_labelled_set(path: Path, labelled: Iterable[LabelledName]) -> int:
     rows = [
         {"ecosystem": str(i.name.ecosystem), "name": i.name.value, "stratum": i.stratum.value,
          "split": i.split.value, "group": i.group}
         for i in labelled
     ]  # fmt: skip
-    path.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows), encoding="utf-8")
-    return len(rows)
+    return write_withheld_rows(path, rows)
 
 
 def read_labelled_set(path: Path) -> list[LabelledName]:

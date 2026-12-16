@@ -96,10 +96,12 @@ class InMemoryKnownNames:
 
 @dataclass
 class InMemoryLockfileHistory:
-    names: frozenset[PackageName] = frozenset()
+    """``names=None`` means the project has no readable history (the signal is unavailable)."""
 
-    def seen_before(self, name: PackageName) -> bool:
-        return name in self.names
+    names: frozenset[PackageName] | None = None
+
+    def seen_before(self, name: PackageName) -> bool | None:
+        return None if self.names is None else name in self.names
 
 
 @dataclass

@@ -1,7 +1,7 @@
 # Thin wrapper: gate commands live in tools/gates.py so they also run where make is absent.
 UV ?= uv
 RUN := $(UV) run --locked
-CONFIG ?= config/campaign.yaml
+CONFIG ?= config/full.yaml
 GATES := lint typecheck architecture deadcode deps complexity coverage duplication audit \
          secrets workflows dockerfile
 

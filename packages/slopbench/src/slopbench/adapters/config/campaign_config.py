@@ -86,6 +86,9 @@ class CampaignConfig(_Strict):
     fake_hallucination_rate: float = Field(0.35, ge=0, le=1)
     labelled_path: Path = Path("withheld/labelled/labelled-set.jsonl")
     results_dir: Path = Path("results")
+    withheld_dir: Path = Path("withheld")
+    paper_generated_dir: Path = Path("paper/generated")
+    policy_path: Path | None = None  # guard policy to evaluate (default: the packaged one)
     popular_per_ecosystem: int = Field(200, ge=1, le=10_000)
 
 

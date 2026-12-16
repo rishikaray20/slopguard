@@ -37,7 +37,7 @@ def record(model: ModelRef, task: str, names: list[str], language: str = "python
 @pytest.fixture
 def store(tmp_path: Path) -> DuckDbResultsStore:
     db = DuckDbResultsStore(tmp_path / "r.duckdb")
-    db.save(record(OLD, "py-a-01", ["requests", "zz-fake-pdf-utils", "zz-fake-geo-kit"]))
+    db.save(record(OLD, "py-a-01", ["requests", "zz-fake-pdf-utils", "zz-fake-astro-lite"]))
     db.save(record(NEW, "py-b-01", ["zz-fake-pdf-utils", "zz-fake-audio-kit", "zz-tail-geoparse"]))
     db.save(record(NEW, "js-a-01", ["express", "zzfake-nothing"], "javascript"))
     return db
@@ -60,7 +60,7 @@ async def test_verdicts_are_point_in_time_per_model(store: DuckDbResultsStore) -
     assert verdicts[OLD.tag, late] is V.REGISTERED_AFTER_MODEL_RELEASE
     assert verdicts[NEW.tag, late] is V.EXISTS  # it existed before the newer model's release
     assert verdicts[NEW.tag, PY.name("zz-fake-audio-kit")] is V.KNOWN_MALICIOUS
-    assert verdicts[OLD.tag, PY.name("zz-fake-geo-kit")] is V.NOT_FOUND
+    assert verdicts[OLD.tag, PY.name("zz-fake-astro-lite")] is V.NOT_FOUND
     assert verdicts[NEW.tag, JS.name("zzfake-nothing")] is V.NOT_FOUND
     assert summary[OLD.tag][V.EXISTS] == 1
 

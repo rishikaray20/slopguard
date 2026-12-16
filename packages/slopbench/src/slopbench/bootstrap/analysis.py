@@ -3,6 +3,7 @@
 from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time
+from pathlib import Path
 
 from slopbench.adapters.config.campaign_config import CampaignConfig
 from slopbench.adapters.store.duckdb_store import DuckDbResultsStore
@@ -22,6 +23,10 @@ from slopguard.adapters.system.clock import SystemClock
 from slopguard.bootstrap.guard import build_guard
 from slopguard.domain.ecosystem import EcosystemRegistry, builtin_ecosystems
 from slopguard.domain.verdict import HallucinationVerdict
+
+
+def fitted_policy_path(config: CampaignConfig) -> Path:
+    return config.results_dir / config.name / "fitted-policy.yaml"
 
 
 def release_cutoff(released: date | None) -> datetime | None:
@@ -85,7 +90,7 @@ async def run_fit_policy(config: CampaignConfig, settings: FitSettings | None = 
     signals = sorted(base.weights)
     examples = soft_examples(pairs, Split.DEV, signals)
     fitted = fit_policy(examples, signals, settings or FitSettings(), base.failure_modes)
-    path = config.results_dir / config.name / "fitted-policy.yaml"
+    path = fitted_policy_path(config)
     path.parent.mkdir(parents=True, exist_ok=True)
     header = (
         f"Fitted on the DEV split of campaign '{config.name}' ({len(examples)} examples, "

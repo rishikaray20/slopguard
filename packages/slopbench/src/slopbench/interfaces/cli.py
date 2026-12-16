@@ -23,6 +23,9 @@ def _parser() -> argparse.ArgumentParser:
         ("classify", "assign point-in-time verdicts to every mentioned name"),
         ("label", "build the 4-stratum labelled set (written under withheld/)"),
         ("fit-policy", "fit guard weights and thresholds on the dev split"),
+        ("evaluate", "compute metrics from raw results into results/<campaign>/metrics.json"),
+        ("report", "evaluate, then render report.md and the paper's generated LaTeX"),
+        ("pipeline", "campaign, classify, label, fit-policy, evaluate and report in one go"),
     ):
         command = commands.add_parser(name, help=text)
         command.add_argument("--config", type=Path, required=True)
@@ -84,6 +87,44 @@ async def _fit_policy(config_path: Path) -> int:
     return 0
 
 
+async def _evaluate(config_path: Path) -> int:
+    from slopbench.adapters.config.campaign_config import load_campaign_config  # noqa: PLC0415
+    from slopbench.bootstrap.report import metrics_path, run_evaluation  # noqa: PLC0415
+
+    config = load_campaign_config(config_path)
+    doc = await run_evaluation(config)
+    summary = {"metrics": str(metrics_path(config)), "synthetic": doc["meta"]["synthetic"]}
+    sys.stdout.write(json.dumps(summary) + "\n")
+    return 0
+
+
+async def _report(config_path: Path) -> int:
+    from slopbench.adapters.config.campaign_config import load_campaign_config  # noqa: PLC0415
+    from slopbench.bootstrap.report import render_report, run_evaluation  # noqa: PLC0415
+
+    config = load_campaign_config(config_path)
+    await run_evaluation(config)
+    sys.stdout.write(json.dumps(dataclasses.asdict(render_report(config))) + "\n")
+    return 0
+
+
+async def _pipeline(config_path: Path) -> int:
+    """Every stage in order. A refused fit (too few dev examples) keeps the priors."""
+    from slopguard.domain.errors import DomainError  # noqa: PLC0415
+
+    for stage in (_campaign_all, _classify, _label):
+        await stage(config_path)
+    try:
+        await _fit_policy(config_path)
+    except DomainError as exc:
+        sys.stdout.write(json.dumps({"fit-policy": f"skipped: {exc}"}) + "\n")
+    return await _report(config_path)
+
+
+async def _campaign_all(config_path: Path) -> int:
+    return await _campaign(config_path, None)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
@@ -102,8 +143,12 @@ def _dispatch(args: argparse.Namespace) -> int:
         return asyncio.run(_label(args.config))
     if args.command == "fit-policy":
         return asyncio.run(_fit_policy(args.config))
+    if args.command in COMMANDS:
+        return asyncio.run(COMMANDS[args.command](args.config))
     return asyncio.run(_campaign(args.config, args.limit))
 
+
+COMMANDS = {"evaluate": _evaluate, "report": _report, "pipeline": _pipeline}
 
 if __name__ == "__main__":
     raise SystemExit(main())

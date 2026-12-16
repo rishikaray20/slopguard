@@ -42,6 +42,7 @@ secrets/
 config/local*.yaml
 
 # Paper build
+paper/generated/
 paper/*.aux
 paper/*.log
 paper/*.out
