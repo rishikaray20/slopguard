@@ -55,6 +55,7 @@ class DockerConfig(_Strict):
 class RegistryConfig(_Strict):
     mode: Literal["fake", "live"] = "fake"
     cache_path: Path = Path("data/cache/registry.sqlite")
+    popularity_path: Path = Path("data/cache/popularity.sqlite")
     contact: str = CONTACT_PLACEHOLDER
 
     @property
@@ -83,6 +84,9 @@ class CampaignConfig(_Strict):
     concurrency: int = Field(1, ge=1, le=16)
     task_limit: int | None = Field(None, ge=1)
     fake_hallucination_rate: float = Field(0.35, ge=0, le=1)
+    labelled_path: Path = Path("withheld/labelled/labelled-set.jsonl")
+    results_dir: Path = Path("results")
+    popular_per_ecosystem: int = Field(200, ge=1, le=10_000)
 
 
 def load_campaign_config(path: Path) -> CampaignConfig:

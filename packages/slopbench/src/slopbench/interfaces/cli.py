@@ -19,16 +19,23 @@ def _parser() -> argparse.ArgumentParser:
     campaign = commands.add_parser("campaign", help="run (or resume) a measurement campaign")
     campaign.add_argument("--config", type=Path, required=True)
     campaign.add_argument("--limit", type=int, default=None, help="run at most N pending runs")
+    for name, text in (
+        ("classify", "assign point-in-time verdicts to every mentioned name"),
+        ("label", "build the 4-stratum labelled set (written under withheld/)"),
+    ):
+        command = commands.add_parser(name, help=text)
+        command.add_argument("--config", type=Path, required=True)
     return parser
 
 
 def _plan(config_path: Path) -> int:
     from slopbench.adapters.config.campaign_config import load_campaign_config  # noqa: PLC0415
     from slopbench.adapters.tasks.yaml_bank import YamlTaskRepository  # noqa: PLC0415
+    from slopbench.application.campaign import sample_tasks  # noqa: PLC0415
     from slopbench.bootstrap.campaign import model_ref, plan_for  # noqa: PLC0415
 
     config = load_campaign_config(config_path)
-    tasks = list(YamlTaskRepository(config.tasks_path).tasks())[: config.task_limit]
+    tasks = sample_tasks(YamlTaskRepository(config.tasks_path).tasks(), config.task_limit)
     plan = plan_for(config, [model_ref(m) for m in config.models], tasks)
     sys.stdout.write(
         json.dumps({"campaign": config.name, "runs": sum(1 for _ in plan.run_keys())}) + "\n"
@@ -48,10 +55,33 @@ async def _campaign(config_path: Path, limit: int | None) -> int:
     return 0
 
 
+async def _classify(config_path: Path) -> int:
+    from slopbench.adapters.config.campaign_config import load_campaign_config  # noqa: PLC0415
+    from slopbench.bootstrap.analysis import run_classification  # noqa: PLC0415
+
+    summary = await run_classification(load_campaign_config(config_path))
+    report = {tag: {v.value: n for v, n in sorted(c.items())} for tag, c in summary.items()}
+    sys.stdout.write(json.dumps(report, sort_keys=True) + "\n")
+    return 0
+
+
+async def _label(config_path: Path) -> int:
+    from slopbench.adapters.config.campaign_config import load_campaign_config  # noqa: PLC0415
+    from slopbench.bootstrap.analysis import run_labelling  # noqa: PLC0415
+
+    report = await run_labelling(load_campaign_config(config_path))
+    sys.stdout.write(json.dumps(dataclasses.asdict(report), sort_keys=True) + "\n")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "plan":
         return _plan(args.config)
+    if args.command == "classify":
+        return asyncio.run(_classify(args.config))
+    if args.command == "label":
+        return asyncio.run(_label(args.config))
     return asyncio.run(_campaign(args.config, args.limit))
 
 

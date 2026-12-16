@@ -100,7 +100,12 @@ async def test_fake_campaign_runs_resumes_and_is_idempotent(tmp_path: Path) -> N
 
 def test_cli_plan_and_campaign(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     config = fake_config(
-        tmp_path, task_limit=1, reruns=1, models=[load_campaign_config(FAKE).models[0]]
+        tmp_path,
+        task_limit=1,
+        reruns=1,
+        models=[load_campaign_config(FAKE).models[0]],
+        labelled_path=tmp_path / "withheld" / "labels.jsonl",
+        results_dir=tmp_path / "results",
     )
     path = tmp_path / "c.yaml"
     path.write_text(config.model_dump_json(), encoding="utf-8")
@@ -108,6 +113,12 @@ def test_cli_plan_and_campaign(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert '"runs": 5' in capsys.readouterr().out
     assert main(["campaign", "--config", str(path)]) == 0
     assert '"executed": 5' in capsys.readouterr().out
+    assert main(["classify", "--config", str(path)]) == 0
+    assert '"exists"' in capsys.readouterr().out
+    assert main(["label", "--config", str(path)]) == 0
+    assert '"written"' in capsys.readouterr().out
+    assert (tmp_path / "withheld" / "labels.jsonl").exists()
+    assert (tmp_path / "results" / "fake" / "labelled-summary.json").exists()
 
 
 async def test_timeouts_and_backend_failures_are_recorded(tmp_path: Path) -> None:

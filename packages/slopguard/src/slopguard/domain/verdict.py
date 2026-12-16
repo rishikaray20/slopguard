@@ -35,11 +35,12 @@ class PackageFacts:
     malicious: tuple[MaliciousRecord, ...]
 
 
-def classify(facts: PackageFacts, model_released_at: datetime) -> HallucinationVerdict:
+def classify(facts: PackageFacts, model_released_at: datetime | None) -> HallucinationVerdict:
     """Assign a verdict using only facts that were knowable at the model's release.
 
     A package first seen after the model was released cannot have been in its training data,
-    so the model invented the name even though it resolves today.
+    so the model invented the name even though it resolves today. With an unknown (UNVERIFIED)
+    release date that test is skipped and such names count as existing: a conservative choice.
     """
     if facts.malicious:
         return HallucinationVerdict.KNOWN_MALICIOUS
@@ -48,6 +49,6 @@ def classify(facts: PackageFacts, model_released_at: datetime) -> HallucinationV
     if facts.existence is Existence.UNKNOWN:
         return HallucinationVerdict.UNDETERMINED
     first_seen = facts.history.first_seen if facts.history else None
-    if first_seen is not None and first_seen > model_released_at:
+    if model_released_at is not None and first_seen is not None and first_seen > model_released_at:
         return HallucinationVerdict.REGISTERED_AFTER_MODEL_RELEASE
     return HallucinationVerdict.EXISTS

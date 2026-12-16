@@ -31,6 +31,19 @@ from slopguard.ports.storage import Clock
 RECOVERABLE = (AgentUnavailableError, SandboxUnavailableError, SourceUnavailableError)
 
 
+def sample_tasks(tasks: Sequence[Task], limit: int | None) -> list[Task]:
+    """Pick ``limit`` tasks round-robin across (language, domain): small samples stay balanced."""
+    if limit is None or limit >= len(tasks):
+        return list(tasks)
+    groups: dict[tuple[str, str], list[Task]] = {}
+    for task in sorted(tasks, key=lambda t: t.task_id):
+        groups.setdefault((task.language.value, task.domain), []).append(task)
+    ordered = [g for _, g in sorted(groups.items())]
+    rounds = itertools.zip_longest(*ordered)
+    interleaved = [task for round_ in rounds for task in round_ if task is not None]
+    return interleaved[:limit]
+
+
 @dataclass(frozen=True, slots=True)
 class CampaignPlan:
     models: Sequence[ModelRef]

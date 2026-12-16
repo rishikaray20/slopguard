@@ -28,3 +28,10 @@
 - Gate fixes: xenon module limit aligned to the spec (B = CC <= 10); vulture allow-list split into permanent and pending sections; deptry (numpy/scipy are added back in M11 when used); secrets baseline regenerated with only the recorded public fixtures excluded; `.gitleaks.toml` mirrors that.
 - Bug found by the fake campaign: self-corrected names were lost, because only final file contents were mined. Fixed by mining every write.
 - Next: M8 classifier and labelled set.
+
+### M8 (2026-12-17)
+- One fake world (`adapters/fakes/world.py`) feeds the fake agent, registry, OSV feed and popularity. It covers popular, long-tail, registered-after-release and malicious names, all under the reserved `zz` prefixes.
+- `FactGatherer` collects facts once per unique name. `ClassificationService` assigns verdicts per model, using the end of the model's release day as the cutoff. An unknown release date turns the registered-after test off, and an unreachable source gives UNDETERMINED, never NOT_FOUND.
+- Labelled set: four strata (popular, long-tail, hallucinated, malicious). It is split into dev/test by the first task that mentioned each name, or by the name for unmentioned popular names. It can only be written under `withheld/`; the published form is the aggregate summary in `results/<campaign>/labelled-summary.json`.
+- `slopbench classify|label`. `task_limit` now samples round-robin across (language, domain).
+- Next: M9 risk signals and scorer.

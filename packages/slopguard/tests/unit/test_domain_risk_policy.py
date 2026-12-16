@@ -91,6 +91,11 @@ def test_classify(given: PackageFacts, expected: HallucinationVerdict) -> None:
     assert classify(given, RELEASE) is expected
 
 
+def test_unknown_release_date_never_claims_registered_after() -> None:
+    late = facts(Existence.EXISTS, RELEASE + timedelta(days=9))
+    assert classify(late, None) is HallucinationVerdict.EXISTS
+
+
 def test_hallucination_flags() -> None:
     assert HallucinationVerdict.NOT_FOUND.is_hallucination
     assert not HallucinationVerdict.EXISTS.is_hallucination

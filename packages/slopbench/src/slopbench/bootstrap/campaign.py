@@ -3,38 +3,36 @@
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
-from importlib.metadata import version
 
 import httpx
 
 from slopbench.adapters.config.campaign_config import CampaignConfig, ModelConfig
-from slopbench.adapters.fakes.agent import FakeAgent, fake_registry_names
+from slopbench.adapters.fakes.agent import FakeAgent
 from slopbench.adapters.ollama.agent import OllamaAgent
 from slopbench.adapters.prompts.templates import FilePromptRepository
 from slopbench.adapters.sandbox.docker import DockerSandbox, DockerSettings
 from slopbench.adapters.store.duckdb_store import DuckDbResultsStore
 from slopbench.adapters.tasks.yaml_bank import YamlTaskRepository
 from slopbench.application.agent_loop import AgentLoop
-from slopbench.application.campaign import CampaignDeps, CampaignPlan, MeasurementCampaign
+from slopbench.application.campaign import (
+    CampaignDeps,
+    CampaignPlan,
+    MeasurementCampaign,
+    sample_tasks,
+)
 from slopbench.application.mentions import MentionExtractor
 from slopbench.application.modes import ChatMode, RunMode, ToolLoopMode
 from slopbench.application.sandboxing import ResolvingSession
 from slopbench.bootstrap.shim import build_fake_sandbox
+from slopbench.bootstrap.sources import open_fact_sources
 from slopbench.domain.experiment import Language, ModeId, ModelRef, RegistryWorld, Task
 from slopbench.ports.agent import CodingAgent
 from slopbench.ports.sandbox import OracleSession, Sandbox, SandboxSession
-from slopguard.adapters.http.fetcher import HttpSettings
-from slopguard.adapters.memory.fakes import InMemoryRegistry
 from slopguard.adapters.system.clock import SystemClock
 from slopguard.bootstrap.parsing import install_parsers, manifest_parsers
-from slopguard.bootstrap.registries import live_registries, user_agent
 from slopguard.domain.ecosystem import EcosystemRegistry, builtin_ecosystems
-from slopguard.domain.names import NPM, PYPI, PackageName
-from slopguard.domain.registry import PackageHistory, Release
-from slopguard.ports.registry import NameExistence
+from slopguard.domain.names import NPM, PYPI
 
-FAKE_EPOCH = datetime(2015, 1, 1, tzinfo=UTC)
 LANGUAGE_ECOSYSTEM = {Language.PYTHON: PYPI, Language.JAVASCRIPT: NPM}
 
 
@@ -53,17 +51,6 @@ def build_modes(step_budget: int) -> dict[ModeId, RunMode]:
         ToolLoopMode(ModeId("instruction-file"), "instruction-file", loop, step_budget),
     ]
     return {mode.id: mode for mode in modes}
-
-
-def fake_existence(ecosystems: EcosystemRegistry) -> InMemoryRegistry:
-    """Build the fake world, where exactly the names FakeAgent treats as real exist."""
-    histories: dict[PackageName, PackageHistory] = {}
-    for language, names in fake_registry_names().items():
-        ecosystem = ecosystems.get(LANGUAGE_ECOSYSTEM[Language(language)])
-        for raw in names:
-            name = ecosystem.name(raw)
-            histories[name] = PackageHistory(name, (Release(FAKE_EPOCH, "1.0.0"),), 1, FAKE_EPOCH)
-    return InMemoryRegistry(histories)
 
 
 def model_ref(model: ModelConfig) -> ModelRef:
@@ -89,22 +76,6 @@ async def _agents(config: CampaignConfig, stack: AsyncExitStack) -> dict[str, Co
             await agent.verify_digest()
         agents[model.tag] = agent
     return agents
-
-
-def _existence(
-    config: CampaignConfig, ecosystems: EcosystemRegistry, stack: AsyncExitStack
-) -> NameExistence:
-    if config.registry.mode == "fake":
-        return fake_existence(ecosystems)
-    if not config.registry.contact_configured:
-        msg = (
-            "registry.contact must be a real address before querying live registries (DEFERRED.md)"
-        )
-        raise ValueError(msg)
-    settings = HttpSettings(user_agent(version("slopguard"), config.registry.contact))
-    live = live_registries(config.registry.cache_path, settings, SystemClock())
-    stack.push_async_callback(live.aclose)
-    return live.router()
 
 
 def _sandbox(config: CampaignConfig) -> Sandbox:
@@ -136,9 +107,10 @@ def plan_for(config: CampaignConfig, models: list[ModelRef], tasks: list[Task]) 
 async def open_campaign(config: CampaignConfig) -> AsyncIterator[Campaign]:
     ecosystems = EcosystemRegistry(builtin_ecosystems())
     parsers, manifests = install_parsers(ecosystems), manifest_parsers(ecosystems)
-    tasks = list(YamlTaskRepository(config.tasks_path).tasks())[: config.task_limit]
+    tasks = sample_tasks(YamlTaskRepository(config.tasks_path).tasks(), config.task_limit)
     async with AsyncExitStack() as stack:
-        existence = _existence(config, ecosystems, stack)
+        sources = await stack.enter_async_context(open_fact_sources(config.registry, ecosystems))
+        existence = sources.existence
 
         def guard(session: OracleSession) -> SandboxSession:
             return ResolvingSession(session, parsers, manifests, existence, session)
