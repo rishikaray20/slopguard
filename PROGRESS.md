@@ -45,12 +45,12 @@
 - Next: M10 delivery surfaces.
 
 ### M10 (2026-12-17)
-- `slopguard` CLI: `check` (text, JSON, SARIF; `--diff REV`; `--fail-on`; `--offline`; `--policy`), install wrappers for pip/pip3/uv/npm/npx/yarn/pnpm, `refresh-popularity` and `refresh-snapshot`. Exit codes 0/1/2/3 (ADR 0008).
+- `slopguard` CLI: `check` (text, JSON, SARIF; `--diff REV`; `--strict`; `--offline`; `--policy`), install wrappers for pip/pip3/uv/npm/npx/yarn/pnpm, `refresh-popularity` and `refresh-snapshot`. Exit codes follow the spec: 0 allow, 1 block, 2 warn (only with `--strict`), 3 error; argparse usage errors are remapped from 2 to 3 (ADR 0008).
 - The report types (`ports/report.py`) are the contract between the check use case and the presenters, which keeps output adapters independent of the application layer (import-linter).
 - SARIF 2.1.0 with rules SG001–SG005 and stable `partialFingerprints`. Golden tests cover all three formats, and the SARIF output is validated against the recorded SchemaStore schema. Hostile file names are sanitised in every format.
 - Diff mode and project history read `git show REV:path` through a fixed argv, with validated revisions and paths. Outside a git repository the `lockfile_history` signal is unavailable, so packages are not all marked "new" (the port now returns `bool | None`).
 - `--offline` uses a refusing transport with no retries, so unverifiable packages warn and are never allowed silently. The library logger has a `NullHandler`, so offline runs print no log noise.
 - Cold start: importing `asyncio` (about 180 ms) and `importlib.metadata` (about 70 ms) is now deferred. Median `--version` time is 190–241 ms including interpreter start-up (budget 300 ms). A unit test asserts that the entry module imports no runtime dependencies.
-- Delivery: `.pre-commit-hooks.yaml` (`language: system`; a `language: python` hook would resolve the workspace root's dependencies by name from PyPI). Composite `action.yml` (setup-uv pinned by SHA, `uv run --project ... --locked`, inputs only through env). Example consumer workflow with SARIF upload in `docs/examples/`, also audited by zizmor.
+- Delivery: `.pre-commit-hooks.yaml` (`language: system`; a `language: python` hook would resolve the workspace root's dependencies by name from PyPI). Composite `action.yml` with inputs `paths`, `policy`, `fail-on` and `sarif` (setup-uv pinned by SHA with `enable-cache: auto`, verified at the pinned commit; `uv run --project ... --locked`; inputs only through env; SARIF uploaded even when blocked, then the step fails with slopguard's exit code). Example consumer workflow with SARIF upload in `docs/examples/`, also audited by zizmor.
 - Next: M11 baselines, ablations and statistics.
 

@@ -18,7 +18,7 @@ async def test_check_reports_every_requirement_with_its_kind() -> None:
     assert kinds["mypkg"] is FindingKind.DIRECT
     assert kinds["requests"] is FindingKind.OK
     assert report.findings[0].decision is Decision.BLOCK  # most severe first
-    assert report.exit_code() is ExitCode.BLOCKED
+    assert report.exit_code() is ExitCode.BLOCK
     assert report.count(Decision.BLOCK) >= 2
 
 
@@ -40,8 +40,8 @@ async def test_diff_mode_skips_names_the_base_already_had() -> None:
 
 async def test_warnings_fail_only_when_asked() -> None:
     report = await run_check({"requirements.txt": "requests\nmypkg @ ./local\n"})
-    assert report.exit_code() is ExitCode.OK
-    assert report.exit_code(Decision.WARN) is ExitCode.BLOCKED
+    assert report.exit_code() is ExitCode.ALLOW
+    assert report.exit_code(strict=True) is ExitCode.WARN
 
 
 def test_unrecognised_files_become_issues() -> None:

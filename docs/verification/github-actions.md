@@ -121,3 +121,11 @@ Required fields:
 | `results[].level` | no; enum `none/note/warning/error` | optional |
 
 Verdict on the claimed "minimal required fields (version, runs[].tool.driver.name, results[].ruleId/message/locations)": **partially verified.** `version`, `runs`, `tool.driver.name` and `message` are schema-required. `ruleId` and `locations` are NOT schema-required. `locations` is required by GitHub to display a result. `ruleId` is optional even for GitHub but should be emitted. GitHub's "minimum required properties" example is in `ghdocs/sarif-support-for-code-scanning.clean.md`.
+
+## 7. setup-uv inputs (caching) at the pinned commit
+
+Source: https://raw.githubusercontent.com/astral-sh/setup-uv/36300bab3f61b84e19f32b6bd26b7897f3c7e951/action.yml, fetched 2026-12-17 (fixture `setup-uv-action-36300bab.yml`). VERIFIED.
+
+- `enable-cache` defaults to `"auto"`: "enables caching on GitHub-hosted runners except for release, tag push, pull_request_target, and workflow_run events".
+- `cache-dependency-glob` patterns are relative to the working directory. Other inputs used: `cache-suffix`, `python-version`.
+- The slopguard composite action keeps `enable-cache: auto` and sets `cache-suffix: slopguard`. The cache only holds uv's wheel cache for the action's own locked dependencies, and the `auto` rule already turns it off for release-like events, where cache poisoning matters.

@@ -11,10 +11,10 @@ from slopguard.ports.parsing import ParseIssue
 class ExitCode(IntEnum):
     """Documented exit codes (README, ``slopguard --help``)."""
 
-    OK = 0  # nothing blocked (warnings allowed unless --fail-on warn)
-    BLOCKED = 1  # at least one package blocked (or warned, with --fail-on warn)
-    USAGE = 2  # bad arguments, unreadable input or invalid policy
-    INTERNAL = 3  # unexpected failure: the check did not complete
+    ALLOW = 0  # nothing blocked (and, with --strict, nothing warned)
+    BLOCK = 1  # at least one package blocked
+    WARN = 2  # with --strict only: nothing blocked, at least one warning
+    ERROR = 3  # bad arguments, unreadable input, invalid policy or an internal failure
 
 
 class FindingKind(StrEnum):
@@ -61,6 +61,8 @@ class CheckReport:
     def count(self, decision: Decision) -> int:
         return sum(1 for f in self.findings if f.decision is decision)
 
-    def exit_code(self, fail_on: Decision = Decision.BLOCK) -> ExitCode:
+    def exit_code(self, *, strict: bool = False) -> ExitCode:
         worst = Decision.strictest(f.decision for f in self.findings)
-        return ExitCode.BLOCKED if worst.severity >= fail_on.severity else ExitCode.OK
+        if worst is Decision.BLOCK:
+            return ExitCode.BLOCK
+        return ExitCode.WARN if strict and worst is Decision.WARN else ExitCode.ALLOW

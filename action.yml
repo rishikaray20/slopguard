@@ -1,5 +1,7 @@
 # Composite action (ADR 0008): check dependency manifests before anything installs them.
 # Pins: docs/verification/github-actions.md. Inputs reach the shell only through env vars.
+# Permissions the calling job needs: contents: read, plus security-events: write when sarif is
+# "true" (the default).
 name: slopguard
 description: Block hallucinated, squatted and known-malicious packages in dependency manifests.
 author: slopguard
@@ -7,32 +9,28 @@ branding:
   icon: shield
   color: orange
 inputs:
-  files:
+  paths:
     description: Space-separated manifest or lock files (default - known manifests at the repository root).
-    required: false
-    default: ""
-  format:
-    description: text, json or sarif.
-    required: false
-    default: sarif
-  output:
-    description: Report path.
-    required: false
-    default: slopguard.sarif
-  fail-on:
-    description: block or warn.
-    required: false
-    default: block
-  diff-base:
-    description: Only check dependencies added since this git revision (for example origin/main).
     required: false
     default: ""
   policy:
     description: Path to a policy YAML (default - the packaged policy).
     required: false
     default: ""
+  fail-on:
+    description: block (fail only on blocked packages) or warn (also fail on warnings).
+    required: false
+    default: block
+  sarif:
+    description: '"true" to write SARIF and upload it to code scanning (needs security-events: write).'
+    required: false
+    default: "true"
+  diff-base:
+    description: Only check dependencies added since this git revision (for example origin/main).
+    required: false
+    default: ""
   offline:
-    description: "true to use cached data only (no network; unverifiable packages warn)."
+    description: '"true" to use cached data only (no network; unverifiable packages warn).'
     required: false
     default: "false"
   contact:
@@ -40,37 +38,54 @@ inputs:
     required: false
     default: ""
 outputs:
-  report:
-    description: Path of the written report.
-    value: ${{ steps.check.outputs.report }}
+  exit-code:
+    description: slopguard's exit code (0 allow, 1 block, 2 warn with fail-on warn, 3 error).
+    value: ${{ steps.check.outputs.exit-code }}
 runs:
   using: composite
   steps:
     - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
-        enable-cache: false
+        enable-cache: auto
+        cache-suffix: slopguard
     - id: check
       shell: bash
       env:
         SG_PROJECT: ${{ github.action_path }}
-        SG_FILES: ${{ inputs.files }}
-        SG_FORMAT: ${{ inputs.format }}
-        SG_OUTPUT: ${{ inputs.output }}
-        SG_FAIL_ON: ${{ inputs.fail-on }}
-        SG_DIFF: ${{ inputs.diff-base }}
+        SG_PATHS: ${{ inputs.paths }}
         SG_POLICY: ${{ inputs.policy }}
+        SG_FAIL_ON: ${{ inputs.fail-on }}
+        SG_SARIF: ${{ inputs.sarif }}
+        SG_DIFF: ${{ inputs.diff-base }}
         SG_OFFLINE: ${{ inputs.offline }}
         SLOPGUARD_CONTACT: ${{ inputs.contact }}
         SLOPGUARD_HOME: ${{ runner.temp }}/slopguard
         UV_LOCKED: "1"
       run: |
-        set -euo pipefail
-        args=(--fail-on "$SG_FAIL_ON")
-        if [ -n "$SG_POLICY" ]; then args+=(--policy "$SG_POLICY"); fi
-        if [ "$SG_OFFLINE" = "true" ]; then args+=(--offline); fi
-        args+=(check --format "$SG_FORMAT" --output "$SG_OUTPUT")
-        if [ -n "$SG_DIFF" ]; then args+=(--diff "$SG_DIFF"); fi
-        read -r -a files <<< "$SG_FILES"
-        echo "report=$SG_OUTPUT" >> "$GITHUB_OUTPUT"
-        uv run --project "$SG_PROJECT" --package slopguard --locked --python 3.12 \
-          slopguard "${args[@]}" -- "${files[@]}"
+        set -uo pipefail
+        global=()
+        if [ "$SG_FAIL_ON" = "warn" ]; then global+=(--strict); fi
+        if [ "$SG_OFFLINE" = "true" ]; then global+=(--offline); fi
+        if [ -n "$SG_POLICY" ]; then global+=(--policy "$SG_POLICY"); fi
+        check=()
+        if [ -n "$SG_DIFF" ]; then check+=(--diff "$SG_DIFF"); fi
+        read -r -a paths <<< "$SG_PATHS"
+        sg() {
+          uv run --project "$SG_PROJECT" --package slopguard --locked --python 3.12 \
+            slopguard "${global[@]}" check "${check[@]}" "$@" -- "${paths[@]}"
+        }
+        sg --format text
+        code=$?
+        if [ "$SG_SARIF" = "true" ] && [ "$code" -ne 3 ]; then
+          sg --format sarif --output slopguard.sarif || true
+        fi
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+    - if: ${{ inputs.sarif == 'true' && hashFiles('slopguard.sarif') != '' }}
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: slopguard.sarif
+        category: slopguard
+    - shell: bash
+      env:
+        SG_CODE: ${{ steps.check.outputs.exit-code }}
+      run: exit "$SG_CODE"

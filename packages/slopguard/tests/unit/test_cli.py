@@ -61,11 +61,24 @@ def test_usage_errors_exit_two(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    assert cli.main(["check"]) == cli.USAGE  # no manifest here
-    assert cli.main(["check", "missing.txt"]) == cli.USAGE
+    assert cli.main(["check"]) == cli.ERROR  # no manifest here
+    assert cli.main(["check", "missing.txt"]) == cli.ERROR
     (tmp_path / "requirements.txt").write_text("requests\n", encoding="utf-8")
-    assert cli.main(["check", "--diff=-p"]) == cli.USAGE
+    assert cli.main(["check", "--diff=-p"]) == cli.ERROR
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["check", "--format", "xml"])
+    assert exit_info.value.code == cli.ERROR  # argparse errors are 3, not 2
     assert "slopguard:" in capsys.readouterr().err
+
+
+def test_strict_turns_warnings_into_exit_two(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(composition, "open_check_service", fake_open_check_service)
+    (tmp_path / "requirements.txt").write_text("requests\nmypkg @ ./local\n", encoding="utf-8")
+    assert cli.main(["check"]) == 0
+    assert cli.main(["--strict", "check"]) == 2
 
 
 def test_unexpected_errors_exit_three(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -74,7 +87,7 @@ def test_unexpected_errors_exit_three(project: Path, monkeypatch: pytest.MonkeyP
 
     assert project.is_dir()
     monkeypatch.setattr(composition, "open_check_service", boom)
-    assert cli.main(["check"]) == cli.INTERNAL
+    assert cli.main(["check"]) == cli.ERROR
 
 
 def _recorder(ran: list[list[str]]) -> Callable[[Sequence[str]], int]:
@@ -117,7 +130,7 @@ def test_install_wrapper_checks_referenced_manifests(
 
 def test_missing_installer_is_a_usage_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shutil, "which", lambda _: None)
-    assert cli.run_real_installer(["pip", "install", "x"]) == cli.USAGE
+    assert cli.run_real_installer(["pip", "install", "x"]) == cli.ERROR
 
 
 def test_refresh_commands_print_counts(

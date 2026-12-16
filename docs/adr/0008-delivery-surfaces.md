@@ -13,8 +13,9 @@ surprises such as network access when the user asked for none.
 ## Decision
 
 1. **One CLI, `slopguard`**, with lazy imports so a fresh process starts in under 300 ms
-   (docs/performance.md). Exit codes are documented in `--help`: 0 nothing blocked, 1 blocked (or
-   warned with `--fail-on warn`), 2 usage or input error, 3 internal error.
+   (docs/performance.md). Exit codes are documented in `--help`: 0 allow, 1 block, 2 warn (only with
+   `--strict`), 3 error. argparse's own usage errors are remapped from 2 to 3, so 2 always means
+   "warned".
 2. **`slopguard check [files]`** reads manifests and lock files (default: the known names in the
    current directory) and reports in `text`, `json` (schema_version 1) or `sarif` (2.1.0, rules
    SG001 to SG005, validated in tests against the recorded schema). Every string that came from a
@@ -39,14 +40,24 @@ surprises such as network access when the user asked for none.
    uv workspace whose dependencies would then be resolved *by name from PyPI*. For a
    package-hallucination guard, that is the wrong default. Users install slopguard first
    (`uv tool install slopguard`), which also pins the version they reviewed.
-8. **Composite GitHub Action** (`action.yml`) pins `astral-sh/setup-uv` by full commit SHA and runs
-   `uv run --project "$GITHUB_ACTION_PATH" --package slopguard --locked`, so the action's own
-   dependencies come from the committed `uv.lock` with hashes. `--project` keeps the caller's
-   working directory (observed with uv 0.13.16). Inputs reach the shell only through environment
-   variables (no `${{ }}` inside `run:`), which is the injection pattern zizmor checks for. The
-   example consumer workflow (`docs/examples/slopguard-workflow.yml`) grants `security-events:
-   write` only to the job that uploads SARIF, and uploads with `if: ${{ !cancelled() }}`, so
-   blocked results still reach code scanning.
+8. **Composite GitHub Action** (`action.yml`; composite, because it starts faster than a container
+   action). Inputs `paths`, `policy`, `fail-on`, `sarif` (plus `diff-base`, `offline`,
+   `contact`). It pins `astral-sh/setup-uv` by full commit SHA with `enable-cache: auto` (uv's
+   cache; `auto` turns it off for release-like events) and runs `uv run --project
+   "$GITHUB_ACTION_PATH" --package slopguard --locked`, so the action's own dependencies come from
+   the committed `uv.lock` with hashes. `--project` keeps the caller's working directory (observed
+   with uv 0.13.16). Inputs reach the shell only through environment variables (no `${{ }}` inside
+   `run:`), which is the injection pattern zizmor checks for. When `sarif` is `"true"`, the action
+   writes SARIF and uploads it with the SHA-pinned `codeql-action/upload-sarif`, even when packages
+   are blocked, then fails the step with slopguard's exit code. The calling job needs `contents:
+   read`, plus `security-events: write` only when SARIF upload is on
+   (`docs/examples/slopguard-workflow.yml`).
+9. **npm users** are served by the same Python CLI and action; there is no JavaScript
+   re-implementation to drift out of sync.
+10. **Exec.** On POSIX the wrapper `os.execv`s the resolved installer with the original argv, so
+    signals and exit codes are the installer's own. Windows has no true exec (`os.exec*` spawns a
+    new process and exits immediately, which breaks the console), so there it runs a child process
+    and returns its exit code.
 
 ## Consequences
 
