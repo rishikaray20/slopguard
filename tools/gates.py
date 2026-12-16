@@ -104,7 +104,8 @@ def audit() -> int:
 
 def secrets() -> int:
     listed = subprocess.run(
-        ["git", "ls-files"],  # noqa: S607 - git resolved from PATH on purpose
+        # tracked plus untracked-but-not-ignored files, so new files are scanned before commit
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],  # noqa: S607
         cwd=ROOT,
         capture_output=True,
         text=True,
