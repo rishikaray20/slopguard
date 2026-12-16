@@ -1,0 +1,8 @@
+# Send only what the sandbox image needs.
+*
+!sandbox/requirements.txt
+!sandbox/pipmodule/
+!sandbox/shims/
+!packages/slopguard/src/
+!packages/slopbench/src/
+**/__pycache__

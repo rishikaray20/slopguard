@@ -1,0 +1,3 @@
+#!/bin/sh
+# Slopbench install shim: never downloads or installs anything (ADR 0003).
+exec /usr/local/bin/python -P -m slopbench.interfaces.shim npm "$@"
