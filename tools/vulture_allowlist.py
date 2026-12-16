@@ -20,7 +20,6 @@ _.duration_seconds  # unused property (packages/slopbench/src/slopbench/domain/o
 TaskRepository  # unused class (packages/slopbench/src/slopbench/ports/content.py:24)
 refused  # unused variable (packages/slopbench/src/slopbench/ports/sandbox.py:22)
 model_config  # unused variable (packages/slopguard/src/slopguard/adapters/http/history_codec.py:19)
-TOP_PYPI_PERIOD_DAYS  # unused variable (packages/slopguard/src/slopguard/adapters/popularity/sources.py:24)
 on_not_found  # unused variable (packages/slopguard/src/slopguard/domain/policy.py:16)
 on_malicious  # unused variable (packages/slopguard/src/slopguard/domain/policy.py:17)
 on_unavailable  # unused variable (packages/slopguard/src/slopguard/domain/policy.py:18)
@@ -34,23 +33,18 @@ edit_distance  # unused variable (packages/slopguard/src/slopguard/ports/similar
 _._loopback_only  # unused method (packages/slopbench/src/slopbench/adapters/config/campaign_config.py:32)
 summary_path  # unused variable (packages/slopbench/src/slopbench/bootstrap/analysis.py:37)
 policy_path  # unused variable (packages/slopbench/src/slopbench/bootstrap/analysis.py:74)
-_.is_started  # unused method (packages/slopguard/src/slopguard/adapters/http/fetcher.py:146)
+_.is_started  # unused method (packages/slopguard/src/slopguard/adapters/http/fetcher.py:159)
 FixedClock  # unused class (packages/slopguard/src/slopguard/adapters/memory/fakes.py:22)
 InMemoryKnownNames  # unused class (packages/slopguard/src/slopguard/adapters/memory/fakes.py:85)
 InMemoryMetadataCache  # unused class (packages/slopguard/src/slopguard/adapters/memory/fakes.py:105)
 
-# Section 2 (pending): building blocks for M8 (classifier), M9 (guard signals) and
-# M10 (CLI). Each entry must disappear as soon as it gets a production caller; this
-# section must be empty before the final release (tracked in PLAN.md, M13 checklist).
-fetch_top_pypi  # unused function (packages/slopguard/src/slopguard/adapters/popularity/sources.py:85)
-fetch_npm_popular  # unused function (packages/slopguard/src/slopguard/adapters/popularity/sources.py:91)
-SqliteNameSnapshot  # unused class (packages/slopguard/src/slopguard/adapters/snapshot/store.py:55)
+# Section 2 (pending): building blocks for M11 (ablations, metrics), M12 (dataset export)
+# and M13. Each entry must disappear as soon as it gets a production caller; this section
+# must be empty before the final release (tracked in PLAN.md, M13 checklist).
 _.preload  # unused method (packages/slopguard/src/slopguard/adapters/snapshot/store.py:79)
 _.export  # unused method (packages/slopguard/src/slopguard/adapters/snapshot/store.py:109)
-fetch_pypi_names  # unused function (packages/slopguard/src/slopguard/adapters/snapshot/store.py:140)
 _.without  # unused method (packages/slopguard/src/slopguard/domain/policy.py:56)
 sanitize_block  # unused function (packages/slopguard/src/slopguard/domain/text.py:58)
 _.is_hallucination  # unused property (packages/slopguard/src/slopguard/domain/verdict.py:19)
-decision  # unused variable (packages/slopguard/src/slopguard/ports/guard.py:22)
 allow_listed  # unused variable (packages/slopguard/src/slopguard/ports/guard.py:26)
 _.reads_manifest  # unused property (packages/slopguard/src/slopguard/ports/parsing.py:58)

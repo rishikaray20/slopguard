@@ -24,6 +24,7 @@ import httpx
 from slopguard.ports.registry import SourceUnavailableError
 
 LOG = logging.getLogger(__name__)
+LOG.addHandler(logging.NullHandler())  # library: the application decides what is shown
 RETRYABLE = frozenset({429, 500, 502, 503, 504})
 REDIRECTS = frozenset({301, 302, 303, 307, 308})
 MAX_REDIRECTS = 3
@@ -70,9 +71,20 @@ class ResponseTooLargeError(SourceUnavailableError):
     pass
 
 
-def build_client(settings: HttpSettings) -> httpx.AsyncClient:
-    """Return the one shared client: verified TLS, HTTP/2, no automatic redirects."""
+def _refuse(request: httpx.Request) -> httpx.Response:
+    msg = "offline mode: no network requests are made"
+    raise httpx.ConnectError(msg, request=request)
+
+
+def build_client(settings: HttpSettings, *, offline: bool = False) -> httpx.AsyncClient:
+    """Return the one shared client: verified TLS, HTTP/2, no automatic redirects.
+
+    ``offline`` swaps the transport for one that refuses every request, so only cached
+    answers are used and anything else becomes "unavailable".
+    """
+    transport = httpx.MockTransport(_refuse) if offline else None
     return httpx.AsyncClient(
+        transport=transport,
         http2=True,
         verify=True,
         follow_redirects=False,
@@ -134,13 +146,14 @@ class _Outcome:
 class LazyClient:
     """Builds the shared client on first use, so a fully cached run never loads the CA bundle."""
 
-    def __init__(self, settings: HttpSettings) -> None:
+    def __init__(self, settings: HttpSettings, *, offline: bool = False) -> None:
         self._settings = settings
+        self._offline = offline
         self._client: httpx.AsyncClient | None = None
 
     def get(self) -> httpx.AsyncClient:
         if self._client is None:
-            self._client = build_client(self._settings)
+            self._client = build_client(self._settings, offline=self._offline)
         return self._client
 
     def is_started(self) -> bool:

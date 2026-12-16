@@ -13,7 +13,13 @@ from slopguard.adapters.config.policy_yaml import load_policy, parse_policy
 from slopguard.adapters.memory.fakes import FixedClock, InMemoryKnownNames, InMemoryRegistry
 from slopguard.application.guard import GuardService
 from slopguard.application.routing import DownloadRouter
-from slopguard.application.signals import AGE, CROSS_ECOSYSTEM, DOWNLOADS, TYPOSQUAT
+from slopguard.application.signals import (
+    AGE,
+    CROSS_ECOSYSTEM,
+    DOWNLOADS,
+    LOCKFILE_HISTORY,
+    TYPOSQUAT,
+)
 from slopguard.bootstrap.guard import build_guard
 from slopguard.domain.ecosystem import EcosystemRegistry, builtin_ecosystems
 from slopguard.domain.names import PackageName
@@ -223,3 +229,17 @@ async def test_a_failing_signal_is_unavailable_not_fatal() -> None:
     found = await GuardService([], [BrokenSignal()], policy, CLOCK).assess([ref(TAIL)])
     assert found[0].decision is Decision.ALLOW
     assert found[0].results[0].status.value == "unavailable"
+
+
+async def test_missing_project_history_makes_the_lockfile_signal_unavailable() -> None:
+    sources = replace(guard_sources(), lockfile=_NoHistory())
+    guard = build_guard(sources, DEFAULT, ECOSYSTEMS, CLOCK)
+    (assessment,) = await guard.assess([ref(POPULAR[0])], Mode.EXHAUSTIVE)
+    lockfile = next(r for r in assessment.results if r.signal == LOCKFILE_HISTORY)
+    assert lockfile.reason == "no project history"
+
+
+class _NoHistory:
+    def seen_before(self, name: PackageName) -> bool | None:
+        assert name.value
+        return None

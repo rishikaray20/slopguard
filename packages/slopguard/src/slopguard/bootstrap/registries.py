@@ -34,9 +34,14 @@ class LiveRegistries:
 
 
 def live_registries(
-    cache_path: Path, settings: HttpSettings, clock: Clock, policy: CachePolicy | None = None
+    cache_path: Path,
+    settings: HttpSettings,
+    clock: Clock,
+    policy: CachePolicy | None = None,
+    *,
+    offline: bool = False,
 ) -> LiveRegistries:
-    client = LazyClient(settings)
+    client = LazyClient(settings, offline=offline)
     fetcher = HttpFetcher(client, settings)
     cache = SqliteMetadataCache(connect(cache_path))
     pypi = pypi_registry(CachedDocumentSource(fetcher, cache, clock, "pypi", policy))

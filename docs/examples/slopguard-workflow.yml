@@ -1,0 +1,41 @@
+# Example consumer workflow: copy to .github/workflows/ in your repository.
+# Replace OWNER and the slopguard SHA with a reviewed release commit.
+name: slopguard
+
+on:
+  pull_request:
+    paths:
+      - "**/requirements*.txt"
+      - "**/pyproject.toml"
+      - "**/uv.lock"
+      - "**/poetry.lock"
+      - "**/package.json"
+      - "**/package-lock.json"
+      - "**/pnpm-lock.yaml"
+      - "**/yarn.lock"
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write # upload SARIF to code scanning
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # diff mode reads the base revision
+      - id: slopguard
+        uses: OWNER/slopguard@0000000000000000000000000000000000000000 # replace with a release SHA
+        with:
+          diff-base: origin/${{ github.base_ref }}
+          contact: security@example.invalid
+      - if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: slopguard.sarif
+          category: slopguard

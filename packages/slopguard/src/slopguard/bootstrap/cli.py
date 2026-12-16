@@ -1,0 +1,137 @@
+"""Composition root for the ``slopguard`` command line."""
+
+import os
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from importlib.metadata import version
+from pathlib import Path
+
+from slopguard.adapters.cache.sqlite_cache import connect
+from slopguard.adapters.config.policy_yaml import load_policy
+from slopguard.adapters.http.fetcher import HttpSettings
+from slopguard.adapters.npm.downloads import NpmDownloadStats
+from slopguard.adapters.osv.feed import OsvMaliciousFeed
+from slopguard.adapters.popularity.similarity import RapidfuzzSimilarity
+from slopguard.adapters.popularity.sources import (
+    TOP_PYPI_PERIOD_DAYS,
+    SqlitePopularityStore,
+    fetch_npm_popular,
+    fetch_top_pypi,
+)
+from slopguard.adapters.snapshot.store import SqliteNameSnapshot, fetch_pypi_names
+from slopguard.adapters.system.clock import SystemClock
+from slopguard.adapters.vcs.git import GitLockfileHistory, names_at, revision_exists
+from slopguard.application.check import CheckService
+from slopguard.application.routing import DownloadRouter
+from slopguard.bootstrap.guard import GuardSources, build_guard
+from slopguard.bootstrap.parsing import install_parsers, manifest_parsers
+from slopguard.bootstrap.registries import LiveRegistries, live_registries, user_agent
+from slopguard.domain.ecosystem import EcosystemRegistry, builtin_ecosystems
+from slopguard.domain.names import NPM, PYPI
+from slopguard.domain.registry import RegistrySnapshot
+from slopguard.ports.parsing import InstallCommandParser, ManifestParser
+
+NPM_SEED_QUERIES = (
+    "keywords:framework", "keywords:cli", "keywords:react", "keywords:utility", "keywords:http",
+    "keywords:test", "keywords:parser", "keywords:typescript", "keywords:database", "keywords:node",
+)  # fmt: skip
+NO_CONTACT = "contact not configured"
+NPM_WEEKLY_PERIOD_DAYS = 7  # npm search reports weekly downloads
+
+
+def data_dir() -> Path:
+    configured = os.environ.get("SLOPGUARD_HOME")
+    return Path(configured) if configured else Path.home() / ".cache" / "slopguard"
+
+
+def contact() -> str:
+    """Return the User-Agent contact address (section 2 rule 5) from ``SLOPGUARD_CONTACT``."""
+    return os.environ.get("SLOPGUARD_CONTACT", "").strip() or NO_CONTACT
+
+
+@dataclass(frozen=True, slots=True)
+class CliOptions:
+    policy: Path | None = None
+    offline: bool = False
+    history_revision: str = "HEAD"
+
+
+@dataclass(frozen=True, slots=True)
+class Parsers:
+    ecosystems: EcosystemRegistry
+    manifests: Sequence[ManifestParser]
+    commands: Sequence[InstallCommandParser]
+
+
+def parsers() -> Parsers:
+    ecosystems = EcosystemRegistry(builtin_ecosystems())
+    return Parsers(ecosystems, manifest_parsers(ecosystems), install_parsers(ecosystems))
+
+
+def _registries(offline: bool) -> LiveRegistries:  # noqa: FBT001 - internal helper
+    agent = user_agent(version("slopguard"), contact())
+    settings = HttpSettings(agent, max_retries=0) if offline else HttpSettings(agent)
+    return live_registries(data_dir() / "registry.sqlite", settings, SystemClock(), offline=offline)
+
+
+@asynccontextmanager
+async def open_check_service(
+    options: CliOptions, project_files: Sequence[str], repo: Path
+) -> AsyncIterator[CheckService]:
+    p = parsers()
+    policy = load_policy(options.policy, p.ecosystems)
+    live = _registries(options.offline)
+    clock = SystemClock()
+    popularity = SqlitePopularityStore(connect(data_dir() / "popularity.sqlite")).load()
+    snapshot_path = data_dir() / "snapshot.sqlite"
+    sources = GuardSources(
+        existence=live.router(),
+        histories=live.router(),
+        feed=OsvMaliciousFeed(
+            live.fetcher, live.cache, clock, {e.id: e.osv_name for e in p.ecosystems}
+        ),
+        downloads=DownloadRouter(
+            {NPM: NpmDownloadStats(live.fetcher, live.cache, clock), PYPI: popularity}
+        ),
+        popularity=popularity,
+        similar=RapidfuzzSimilarity(popularity, [e.id for e in p.ecosystems]),
+        lockfile=GitLockfileHistory(
+            names_at(repo, options.history_revision, project_files, p.manifests)
+            if revision_exists(repo, options.history_revision)
+            else None
+        ),
+        known=SqliteNameSnapshot(connect(snapshot_path)) if snapshot_path.exists() else None,
+    )
+    try:
+        yield CheckService(build_guard(sources, policy, p.ecosystems, clock))
+    finally:
+        await live.aclose()
+
+
+async def refresh_popularity() -> dict[str, int]:
+    """Download the popularity lists (network; uses the contact User-Agent)."""
+    p, live = parsers(), _registries(offline=False)
+    try:
+        pypi = await fetch_top_pypi(live.fetcher, p.ecosystems.get(PYPI))
+        npm = await fetch_npm_popular(live.fetcher, p.ecosystems.get(NPM), NPM_SEED_QUERIES)
+    finally:
+        await live.aclose()
+    store = SqlitePopularityStore(connect(data_dir() / "popularity.sqlite"))
+    store.replace(PYPI, pypi, TOP_PYPI_PERIOD_DAYS)
+    store.replace(NPM, npm, NPM_WEEKLY_PERIOD_DAYS)
+    return {"pypi": len(pypi), "npm": len(npm)}
+
+
+async def refresh_snapshot() -> dict[str, int]:
+    """Download the full PyPI name list (one request, about 1M names) for offline existence."""
+    p, live = parsers(), _registries(offline=False)
+    try:
+        names = await fetch_pypi_names(live.fetcher, p.ecosystems.get(PYPI))
+    finally:
+        await live.aclose()
+    snapshot = RegistrySnapshot(PYPI, SystemClock().now(), "pypi simple index", len(names))
+    SqliteNameSnapshot(connect(data_dir() / "snapshot.sqlite")).replace(
+        snapshot, names, complete=True
+    )
+    return {"pypi": len(names)}

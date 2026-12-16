@@ -117,6 +117,9 @@ def workflows() -> int:
     targets = [str(p.relative_to(ROOT)) for p in (ROOT / ".github/workflows").glob("*.yml")]
     if (ROOT / "action.yml").exists():
         targets.append("action.yml")
+    targets.extend(
+        str(p.relative_to(ROOT)) for p in sorted((ROOT / "docs" / "examples").glob("*.yml"))
+    )
     return run(["zizmor", "--offline", "--min-severity", "low", *targets])
 
 

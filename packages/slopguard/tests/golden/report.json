@@ -1,0 +1,129 @@
+{
+  "findings": [
+    {
+      "decision": "block",
+      "ecosystem": "pypi",
+      "kind": "known-malicious",
+      "locations": [
+        {
+          "line": 5,
+          "path": "requirements.txt"
+        }
+      ],
+      "name": "evil-pkg",
+      "reasons": [
+        "known malicious (MAL-2026-1)"
+      ],
+      "score": 0.0
+    },
+    {
+      "decision": "block",
+      "ecosystem": "pypi",
+      "kind": "risky-metadata",
+      "locations": [
+        {
+          "line": 4,
+          "path": "requirements.txt"
+        }
+      ],
+      "name": "fresh-squat",
+      "reasons": [
+        "2 downloads/week",
+        "first published 3 days ago",
+        "1 release(s), 1 maintainer(s)",
+        "new to this project"
+      ],
+      "score": 0.6111
+    },
+    {
+      "decision": "block",
+      "ecosystem": "pypi",
+      "kind": "not-found",
+      "locations": [
+        {
+          "line": 6,
+          "path": "requirements.txt"
+        }
+      ],
+      "name": "reqeusts-helper-made-up",
+      "reasons": [
+        "does not exist on the registry"
+      ],
+      "score": 0.0
+    },
+    {
+      "decision": "warn",
+      "ecosystem": "pypi",
+      "kind": "direct-reference",
+      "locations": [
+        {
+          "line": 7,
+          "path": "requirements.txt"
+        }
+      ],
+      "name": "mypkg",
+      "reasons": [
+        "direct reference (URL, VCS or path): not checked against a registry"
+      ],
+      "score": 0.0
+    },
+    {
+      "decision": "allow",
+      "ecosystem": "pypi",
+      "kind": "ok",
+      "locations": [
+        {
+          "line": 2,
+          "path": "requirements.txt"
+        }
+      ],
+      "name": "numpy",
+      "reasons": [
+        "no risk signals"
+      ],
+      "score": 0.0
+    },
+    {
+      "decision": "allow",
+      "ecosystem": "pypi",
+      "kind": "ok",
+      "locations": [
+        {
+          "line": 1,
+          "path": "requirements.txt"
+        }
+      ],
+      "name": "requests",
+      "reasons": [
+        "new to this project"
+      ],
+      "score": 0.05
+    },
+    {
+      "decision": "allow",
+      "ecosystem": "pypi",
+      "kind": "ok",
+      "locations": [
+        {
+          "line": 3,
+          "path": "requirements.txt"
+        }
+      ],
+      "name": "tiny-geo-parse",
+      "reasons": [
+        "800 downloads/week",
+        "new to this project"
+      ],
+      "score": 0.1548
+    }
+  ],
+  "issues": [],
+  "schema_version": 1,
+  "summary": {
+    "allowed": 3,
+    "blocked": 3,
+    "issues": 0,
+    "unchanged": 0,
+    "warned": 1
+  }
+}

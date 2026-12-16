@@ -1,0 +1,19 @@
+slopguard: 3 blocked, 1 warned, 3 allowed
+BLOCK  pypi  evil-pkg  (requirements.txt:5)
+       - known malicious (MAL-2026-1)
+BLOCK  pypi  fresh-squat  (requirements.txt:4)
+       - 2 downloads/week
+       - first published 3 days ago
+       - 1 release(s), 1 maintainer(s)
+       - new to this project
+BLOCK  pypi  reqeusts-helper-made-up  (requirements.txt:6)
+       - does not exist on the registry
+WARN   pypi  mypkg  (requirements.txt:7)
+       - direct reference (URL, VCS or path): not checked against a registry
+ALLOW  pypi  numpy  (requirements.txt:2)
+       - no risk signals
+ALLOW  pypi  requests  (requirements.txt:1)
+       - new to this project
+ALLOW  pypi  tiny-geo-parse  (requirements.txt:3)
+       - 800 downloads/week
+       - new to this project

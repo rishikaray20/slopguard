@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 
 from slopguard.application.signals import CROSS_ECOSYSTEM, LOCKFILE_HISTORY, TYPOSQUAT
-from slopguard.application.signals.results import scored
+from slopguard.application.signals.results import scored, unavailable
 from slopguard.domain.ecosystem import EcosystemRegistry
 from slopguard.domain.package import PackageRef
 from slopguard.domain.risk import Cost, RiskSignalResult, SignalId
@@ -83,6 +83,9 @@ class LockfileHistorySignal(_LocalSignal):
         self._history = history
 
     def judge(self, ref: PackageRef) -> RiskSignalResult:
-        if self._history.seen_before(ref.name):
+        seen = self._history.seen_before(ref.name)
+        if seen is None:
+            return unavailable(LOCKFILE_HISTORY, "no project history")
+        if seen:
             return scored(LOCKFILE_HISTORY, 0.0, "already used by this project")
         return scored(LOCKFILE_HISTORY, 1.0, "new to this project")

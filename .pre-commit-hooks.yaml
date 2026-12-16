@@ -1,0 +1,13 @@
+# pre-commit hook (schema: docs/verification/github-actions.md section 5).
+# language: system - slopguard must be installed (for example `uv tool install slopguard`).
+# A `language: python` hook would pip-install this repository's root, which is a virtual uv
+# workspace whose dependencies would then be resolved by name from PyPI (ADR 0008).
+- id: slopguard
+  name: slopguard (hallucinated and malicious dependency check)
+  description: Blocks commits that add non-existent, squatted or known-malicious packages.
+  entry: slopguard check
+  language: system
+  files: (^|/)(requirements[^/]*\.txt|pyproject\.toml|uv\.lock|poetry\.lock|package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$
+  pass_filenames: true
+  require_serial: true
+  minimum_pre_commit_version: "2.5.0"

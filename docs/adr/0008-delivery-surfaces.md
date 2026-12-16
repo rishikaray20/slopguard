@@ -1,0 +1,58 @@
+# ADR 0008: Delivery surfaces (CLI, install wrappers, pre-commit, GitHub Action)
+
+- Status: accepted
+- Date: 2026-12-17
+
+## Context
+
+The guard is only useful if it runs before an install happens: when a developer or an agent types
+`pip install`, when a manifest is committed, and when a pull request changes dependencies. Each of
+those places needs a predictable contract: exit codes, a stable machine-readable report, and no
+surprises such as network access when the user asked for none.
+
+## Decision
+
+1. **One CLI, `slopguard`**, with lazy imports so a fresh process starts in under 300 ms
+   (docs/performance.md). Exit codes are documented in `--help`: 0 nothing blocked, 1 blocked (or
+   warned with `--fail-on warn`), 2 usage or input error, 3 internal error.
+2. **`slopguard check [files]`** reads manifests and lock files (default: the known names in the
+   current directory) and reports in `text`, `json` (schema_version 1) or `sarif` (2.1.0, rules
+   SG001 to SG005, validated in tests against the recorded schema). Every string that came from a
+   registry, a model or a file name is sanitised before output (section 2 rule 6).
+3. **Diff mode** (`--diff REV`) checks only names that are new since a git revision; the
+   revision must exist (`git rev-parse --verify`) and must not look like an option. Files are read
+   with `git show REV:path` through a fixed argv (no shell), with paths that cannot escape the
+   repository.
+4. **Install wrappers** (`slopguard pip install ...`, also `uv`, `npm`, `yarn`, `pnpm`) parse the
+   command with the same parsers the research harness uses, read any manifest it references, and
+   run the real installer only when nothing is blocked. The wrapper never downloads package code
+   itself. On POSIX it `exec`s the installer; on Windows it runs it as a child process and
+   returns its exit code.
+5. **Project history.** The `lockfile_history` signal reads the names the project's manifests had
+   at `HEAD`. Outside a git repository the signal is *unavailable* (left out of the score), rather
+   than marking every package as new.
+6. **`--offline`** swaps the HTTP transport for one that refuses every request and disables
+   retries, so only cached answers are used. Unverifiable packages fall under
+   `failure_modes.on_unavailable` (warn by default). They are never allowed silently.
+7. **pre-commit hook** (`.pre-commit-hooks.yaml`) uses `language: system` with `entry: slopguard
+   check`. A `language: python` hook would pip-install this repository's root, which is a virtual
+   uv workspace whose dependencies would then be resolved *by name from PyPI*. For a
+   package-hallucination guard, that is the wrong default. Users install slopguard first
+   (`uv tool install slopguard`), which also pins the version they reviewed.
+8. **Composite GitHub Action** (`action.yml`) pins `astral-sh/setup-uv` by full commit SHA and runs
+   `uv run --project "$GITHUB_ACTION_PATH" --package slopguard --locked`, so the action's own
+   dependencies come from the committed `uv.lock` with hashes. `--project` keeps the caller's
+   working directory (observed with uv 0.13.16). Inputs reach the shell only through environment
+   variables (no `${{ }}` inside `run:`), which is the injection pattern zizmor checks for. The
+   example consumer workflow (`docs/examples/slopguard-workflow.yml`) grants `security-events:
+   write` only to the job that uploads SARIF, and uploads with `if: ${{ !cancelled() }}`, so
+   blocked results still reach code scanning.
+
+## Consequences
+
+- A blocked install leaves nothing installed and explains why on stderr.
+- SARIF fingerprints (`slopguardFinding/v1`) are stable across runs, so code scanning tracks
+  alerts instead of reopening them.
+- The pre-commit hook needs slopguard on PATH; this is documented in the README.
+- Live behaviour of the action on GitHub is not tested here (no credentials or runner): see
+  DEFERRED.md.

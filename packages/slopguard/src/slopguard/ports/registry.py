@@ -62,4 +62,6 @@ class KnownNames(Protocol):
 class LockfileHistory(Protocol):
     """Names the project has installed before (from current and previous lockfiles)."""
 
-    def seen_before(self, name: PackageName) -> bool: ...
+    def seen_before(self, name: PackageName) -> bool | None:
+        """Return None when the project has no readable history (not a repository)."""
+        ...
