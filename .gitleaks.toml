@@ -7,3 +7,7 @@ useDefault = true
 [[allowlists]]
 description = "Recorded public fixtures (hashes and digests, not secrets)"
 paths = ['''^docs/verification/fixtures/''']
+
+[[allowlists]]
+description = "Golden SARIF reports: partialFingerprints are SHA-256 of rule/ecosystem/test package name"
+paths = ['''^packages/slopguard/tests/golden/[^/]+\.sarif$''']
