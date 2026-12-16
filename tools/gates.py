@@ -98,7 +98,9 @@ def secrets() -> int:
 
 def workflows() -> int:
     targets = [str(p.relative_to(ROOT)) for p in (ROOT / ".github/workflows").glob("*.yml")]
-    return run(["zizmor", "--min-severity", "low", *targets, "action.yml"])
+    if (ROOT / "action.yml").exists():
+        targets.append("action.yml")
+    return run(["zizmor", "--offline", "--min-severity", "low", *targets])
 
 
 def dockerfile() -> int:
