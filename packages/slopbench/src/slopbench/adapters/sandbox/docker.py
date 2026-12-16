@@ -17,7 +17,7 @@ from pathlib import Path
 from slopbench.adapters.sandbox.shim_io import JsonlInstallLog, encode_answer
 from slopbench.domain.experiment import RegistryWorld
 from slopbench.domain.observations import InstallAttempt
-from slopbench.ports.sandbox import CommandResult
+from slopbench.ports.sandbox import CommandResult, SandboxUnavailableError
 from slopguard.domain.names import PackageName
 from slopguard.domain.registry import Existence
 
@@ -146,5 +146,5 @@ class DockerSandbox:
         started = await _exec(run_args(self._settings, name, host_dir, run_id, world), None, 120)
         if started.exit_code != 0:
             msg = f"sandbox failed to start: {json.dumps(started.stderr[:500])}"
-            raise RuntimeError(msg)
+            raise SandboxUnavailableError(msg)
         return DockerSession(self._settings, name, host_dir)

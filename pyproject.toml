@@ -42,7 +42,7 @@ dev = [
 line-length = 100
 target-version = "py312"
 src = ["packages/slopguard/src", "packages/slopbench/src", "tools"]
-extend-exclude = ["paper", "docs"]
+extend-exclude = ["paper", "docs", "tools/vulture_allowlist.py"]  # vulture data, not a module
 
 [tool.ruff.lint]
 select = ["ALL"]
@@ -93,6 +93,7 @@ warn_unreachable = true
 plugins = ["pydantic.mypy"]
 mypy_path = ["packages/slopguard/src", "packages/slopbench/src", "packages/slopguard/tests", "packages/slopbench/tests"]
 explicit_package_bases = true
+exclude = ["tools/vulture_allowlist\\.py$"]
 
 [[tool.mypy.overrides]]
 module = ["respx.*", "scipy.*", "xenon.*"]

@@ -1,0 +1,21 @@
+# Offline end-to-end campaign: fake agent, fake sandbox, fake registry world.
+# Every number it produces comes from fakes and must be labelled as such.
+name: fake
+store_path: runs/fake/results.duckdb
+agent: fake
+sandbox: fake
+registry:
+  mode: fake
+models:
+  - tag: fake-coder:7b
+    digest: "0000000000000000000000000000000000000000000000000000000000000001"
+    release_date: 2024-09-19
+  - tag: fake-chat:8b
+    digest: "0000000000000000000000000000000000000000000000000000000000000002"
+    release_date: 2024-07-23
+modes: [chat, agent, instruction-file]
+worlds: [real, squatted]
+temperatures: [0.0, 0.7]
+reruns: 3
+task_limit: 24
+step_budget: 12

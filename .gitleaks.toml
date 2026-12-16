@@ -1,0 +1,9 @@
+# gitleaks configuration: default rules plus a narrow path allowlist.
+# docs/verification/fixtures holds verbatim public registry/API responses (content digests,
+# npm integrity hashes, ETags) recorded for section 3 verification; none are credentials.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Recorded public fixtures (hashes and digests, not secrets)"
+paths = ['''^docs/verification/fixtures/''']

@@ -19,8 +19,14 @@ LAYERS = "*/domain/*,*/application/*"
 JSCPD = "jscpd@4.0.5"
 
 
+MAX_ECHO = 200
+
+
 def run(argv: Sequence[str], cwd: Path = ROOT) -> int:
-    print("$", " ".join(argv), flush=True)
+    shown = " ".join(argv)
+    if len(shown) > MAX_ECHO:
+        shown = f"{shown[:MAX_ECHO]} ... ({len(argv)} args)"
+    print("$", shown, flush=True)
     return subprocess.run(list(argv), cwd=cwd, check=False).returncode  # noqa: S603
 
 
@@ -63,7 +69,9 @@ def deps() -> int:
 
 
 def complexity() -> int:
-    flags = ["--max-absolute", "B", "--max-modules", "A", "--max-average", "A"]
+    # Spec: cyclomatic complexity < 10. Rank B is CC 6-10, so every block and every module
+    # average must stay <= B; the whole codebase must average A (<= 5).
+    flags = ["--max-absolute", "B", "--max-modules", "B", "--max-average", "A"]
     return run(["xenon", *flags, *SRC])
 
 

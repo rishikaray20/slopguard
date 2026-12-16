@@ -36,24 +36,24 @@ Probed endpoints:
 ### 1. Full packument `GET https://registry.npmjs.org/<name>`
 
 - `200`, `Content-Type: application/json`, 22,573 bytes, served by Cloudflare (`Server: cloudflare`, `CF-Cache-Status: HIT`, `Age`).
-- `Cache-Control: public, max-age=300`, `ETag: "0d84c3c4bfeeed96237c043e23fbfaea"`, `Last-Modified: Wed, 18 Nov 2026 13:37:04 GMT`, `Vary: accept-encoding, accept`.
+- `Cache-Control: public, max-age=300`, `ETag: "0d84c3c4bfeeed96237c043e23fbfaea"`, `Last-Modified: Wed, 18 Nov 2026 13:37:04 GMT`, `Vary: accept-encoding, accept`. <!-- pragma: allowlist secret -->
 - Top-level keys: `_id, _rev, name, dist-tags, versions, time, bugs, author, license, homepage, keywords, repository, description, maintainers, readme, readmeFilename, users`.
 - `time` is an object: `time.created` (`"2014-03-14T09:09:20.762Z"`), `time.modified` (`"2026-11-18T13:37:02.787Z"`), plus one key per version (`time["1.3.0"]`). ISO 8601 with `Z`.
 - `maintainers`: array of `{"name", "email"}`.
 - `dist-tags`: `{"latest": "1.3.0"}`.
 - `versions["<v>"]` keys include `name, version, dist, maintainers, _npmUser, deprecated, scripts, ...`. `versions["1.3.0"].deprecated = "use String.prototype.padStart()"` (deprecation is a per-version string field).
-- With `Accept-Encoding: gzip`: `Content-Encoding: gzip` and a **weak** ETag `W/"0d84c3c4bfeeed96237c043e23fbfaea"` (same hash).
+- With `Accept-Encoding: gzip`: `Content-Encoding: gzip` and a **weak** ETag `W/"0d84c3c4bfeeed96237c043e23fbfaea"` (same hash). <!-- pragma: allowlist secret -->
 
 ### 2. Abbreviated packument (`Accept: application/vnd.npm.install-v1+json`)
 
-- `200`, `Content-Type: application/vnd.npm.install-v1+json`, 8,488 bytes, `ETag: "fe103285a83c723a70a356e83b097c1e"` (differs from full doc), same `Last-Modified`/`Cache-Control`.
+- `200`, `Content-Type: application/vnd.npm.install-v1+json`, 8,488 bytes, `ETag: "fe103285a83c723a70a356e83b097c1e"` (differs from full doc), same `Last-Modified`/`Cache-Control`. <!-- pragma: allowlist secret -->
 - **Top-level keys are exactly `name`, `dist-tags`, `versions`, `modified`.** There is NO `time` object and NO `created` field. Only the top-level `modified` string (`"2026-11-18T13:37:02.787Z"`) is present. There is also no `maintainers` key.
 - Per-version keys (left-pad 1.3.0): `name, version, devDependencies, dist, deprecated`.
 - Consequence: package age (`time.created`) needs the FULL packument.
 
 ### 3. Scoped package URL encoding
 
-All three forms returned `200` with identical body/ETag (`"92ae2e2053e54557b77f1ba5ddd28dc1"`, 202,184 bytes):
+All three forms returned `200` with identical body/ETag (`"92ae2e2053e54557b77f1ba5ddd28dc1"`, 202,184 bytes): <!-- pragma: allowlist secret -->
 - `https://registry.npmjs.org/@sindresorhus%2fis`
 - `https://registry.npmjs.org/@sindresorhus/is`
 - `https://registry.npmjs.org/%40sindresorhus%2Fis`

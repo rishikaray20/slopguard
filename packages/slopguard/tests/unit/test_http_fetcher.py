@@ -112,7 +112,12 @@ async def test_post_json(fetcher: HttpFetcher) -> None:
 
 
 @pytest.mark.parametrize(
-    "url", ["http://registry.example/x", "https://user:pw@registry.example/x", "file:///etc/passwd"]
+    "url",
+    [
+        "http://registry.example/x",
+        "https://user:pw@registry.example/x",  # pragma: allowlist secret
+        "file:///etc/passwd",
+    ],
 )
 def test_only_credential_free_https_is_allowed(url: str) -> None:
     with pytest.raises(SourceUnavailableError):

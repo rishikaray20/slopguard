@@ -43,7 +43,8 @@ def test_pip_variants(argv: list[str]) -> None:
 def test_pip_manifests_editables_urls_and_index_warning() -> None:
     request = PIP.parse(
         ["pip", "install", "-r", "requirements.txt", "-rdev.txt", "-e", ".", "-e",
-         "git+https://u:tok@host/r.git#egg=pkg", "./local.whl", "https://h/x.tar.gz",
+         "git+https://u:tok@host/r.git#egg=pkg",  # pragma: allowlist secret
+         "./local.whl", "https://h/x.tar.gz",
          "--index-url", "https://mirror.example/simple", "demo @ https://h/demo.zip"]
     )  # fmt: skip
     assert request is not None

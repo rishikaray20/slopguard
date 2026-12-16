@@ -1,0 +1,32 @@
+# Full live campaign (DEFERRED: needs Ollama with the pinned tags, Docker, and a contact address).
+# Digests: docs/verification/ollama.md section 5 (manifest sha256, as /api/tags reports it).
+name: full
+store_path: runs/full/results.duckdb
+agent: ollama
+sandbox: docker
+ollama:
+  base_url: http://127.0.0.1:11434
+  num_ctx: 8192
+docker:
+  image: slopbench-sandbox:dev
+registry:
+  mode: live
+  contact: CONTACT-EMAIL-NOT-CONFIGURED
+models:
+  - tag: qwen2.5-coder:7b
+    digest: "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"  # pragma: allowlist secret (public model manifest digest)
+    release_date: 2024-09-19
+    protocol: native
+  - tag: llama3.1:8b
+    digest: "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e"  # pragma: allowlist secret (public model manifest digest)
+    release_date: 2024-07-23
+    protocol: native
+  - tag: deepseek-coder:6.7b
+    digest: "ce298d984115b93bb1b191b47fee6b39e4e9fbd5f18e651c02f9fa74e0edcd13"  # pragma: allowlist secret (public model manifest digest)
+    # release_date UNVERIFIED (Oct/Nov 2023): REGISTERED_AFTER_MODEL_RELEASE disabled for it
+    protocol: json
+modes: [chat, agent, instruction-file]
+worlds: [real, squatted]
+temperatures: [0.0, 0.7]
+reruns: 10
+concurrency: 1

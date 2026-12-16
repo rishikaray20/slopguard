@@ -117,6 +117,15 @@ class ShimService:
             reply = dialect.missing_manifest(missing_manifest)
             outcome = InstallOutcome.REFUSED if reply.exit_code else InstallOutcome.SUCCEEDED
             return self._record(request, (), outcome, reply, context)
+        return self._install(request, requirements, dialect, context)
+
+    def _install(
+        self,
+        request: InstallRequest,
+        requirements: Sequence[Requirement],
+        dialect: Dialect,
+        context: ShimContext,
+    ) -> ShimReply:
         refs = [r for r in requirements if isinstance(r, PackageRef)]
         unavailable = [r for r in refs if not self._available(r, context.world)]
         if unavailable:

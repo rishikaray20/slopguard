@@ -20,3 +20,11 @@
 - Decisions: CLI uses indexed SQLite lookups instead of loading 969k names (ADR 0002); npm snapshot is partial (ADR 0004); `adapters/http` and `adapters/parsing` are the only shared adapter toolkits (ADR 0001).
 - Lesson: the file-writing tool turns `\uXXXX` escapes into literal characters, so write code points or `\N{...}` names instead.
 - Next: M6 task bank and prompts.
+
+### M6-M7 (2026-12-17)
+- M6: 208 tasks (`tasks/tasks.v1.yaml`, docs/tasks.md) and prompt templates chat/agent/agent-system/instruction-file v1.
+- M7: `CodingAgent` port; `AgentLoop` (4 tools, allow-listed commands, path checks, step budget, protocol errors as data); modes registry; `MentionExtractor` (every written file version, install commands, imports via `ast`); DuckDB results store; `MeasurementCampaign` (deterministic run ids, resume, timeout, concurrency); `OllamaAgent` (native tools + JSON-action fallback, digest check, loopback-only); `FakeAgent`; configs `config/{fake,smoke,full}.yaml`; `slopbench plan|campaign`; ADR 0005.
+- The fake campaign (1,440 runs) completes in about 90 s and a rerun skips everything. All numbers from it are fake.
+- Gate fixes: xenon module limit aligned to the spec (B = CC <= 10); vulture allow-list split into permanent and pending sections; deptry (numpy/scipy are added back in M11 when used); secrets baseline regenerated with only the recorded public fixtures excluded; `.gitleaks.toml` mirrors that.
+- Bug found by the fake campaign: self-corrected names were lost, because only final file contents were mined. Fixed by mining every write.
+- Next: M8 classifier and labelled set.

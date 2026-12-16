@@ -8,13 +8,10 @@ requires-python = ">=3.12"
 dependencies = [
     "slopguard",
     "duckdb>=1.4,<2",
-    "numpy>=2.3,<3",
-    "scipy>=1.16,<2",
     "jinja2>=3.1.6,<4",
     "httpx>=0.28,<1",
     "pydantic>=2.12,<3",
     "pyyaml>=6.0.3,<7",
-    "packaging>=25.0",
 ]
 
 [project.scripts]
@@ -29,4 +26,4 @@ build-backend = "uv_build"
 slopguard = { workspace = true }
 
 [tool.deptry]
-known_first_party = ["slopbench", "slopguard"]
+known_first_party = ["slopbench"]

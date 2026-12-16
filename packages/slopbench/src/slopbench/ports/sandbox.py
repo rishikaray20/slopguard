@@ -10,6 +10,10 @@ from slopguard.domain.names import PackageName
 from slopguard.domain.registry import Existence
 
 
+class SandboxUnavailableError(RuntimeError):
+    """The sandbox could not be started or reached."""
+
+
 @dataclass(frozen=True, slots=True)
 class CommandResult:
     exit_code: int
@@ -56,7 +60,7 @@ class SandboxSession(Protocol):
 
 
 class Sandbox(Protocol):
-    async def open(self, run_id: str, world: RegistryWorld) -> SandboxSession: ...
+    async def open(self, run_id: str, world: RegistryWorld) -> "OracleSession": ...
 
 
 class InstallLog(Protocol):
@@ -83,3 +87,7 @@ class OracleWriter(Protocol):
     """Host side: publish resolved existence answers to the sandbox's read-only oracle."""
 
     def record(self, answers: Mapping[PackageName, Existence]) -> None: ...
+
+
+class OracleSession(SandboxSession, OracleWriter, Protocol):
+    """A session whose host-side existence answers can be updated before each install."""

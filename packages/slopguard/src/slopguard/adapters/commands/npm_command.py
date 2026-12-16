@@ -74,6 +74,9 @@ class NpmCommandParser:
         specs = _runner_specs(split) if verb == "run" else split.positionals
         if verb == "install" and not specs:
             return InstallRequest(program, self._npm.id, (), MANIFEST)
+        return self._explicit(program, specs, split)
+
+    def _explicit(self, program: str, specs: Sequence[str], split: SplitArgs) -> InstallRequest:
         parsed = [parse_npm_spec(s, Source.INSTALL_COMMAND, self._npm, self._pypi) for s in specs]
         issues = [p for p in parsed if isinstance(p, ParseIssue)]
         if split.has("--registry"):

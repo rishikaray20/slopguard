@@ -37,7 +37,7 @@ def test_package_ref_exposes_ecosystem() -> None:
 
 
 def test_redact_url_removes_credentials() -> None:
-    assert redact_url("https://user:tok@host/x") == "https://***@host/x"
+    assert redact_url("https://user:tok@host/x") == "https://***@host/x"  # pragma: allowlist secret
     assert redact_url("https://host/x") == "https://host/x"
 
 
