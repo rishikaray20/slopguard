@@ -177,7 +177,7 @@ source_modules = ["slopguard.adapters", "slopbench.adapters"]
 forbidden_modules = ["slopguard.application", "slopbench.application"]
 
 [[tool.importlinter.contracts]]
-name = "slopguard adapters are independent (shared HTTP plumbing excepted)"
+name = "slopguard adapters are independent (shared http and parsing toolkits excepted)"
 type = "independence"
 modules = [
     "slopguard.adapters.pypi",
@@ -191,7 +191,6 @@ modules = [
     "slopguard.adapters.commands",
     "slopguard.adapters.output",
     "slopguard.adapters.config",
-    "slopguard.adapters.specs",
     "slopguard.adapters.vcs",
     "slopguard.adapters.system",
 ]
@@ -209,6 +208,12 @@ modules = [
     "slopbench.adapters.config",
     "slopbench.adapters.reporting",
 ]
+
+[[tool.importlinter.contracts]]
+name = "slopbench inner layers use only slopguard domain and ports"
+type = "forbidden"
+source_modules = ["slopbench.domain", "slopbench.ports", "slopbench.application"]
+forbidden_modules = ["slopguard.adapters", "slopguard.bootstrap", "slopguard.interfaces", "slopguard.application"]
 
 [[tool.importlinter.contracts]]
 name = "the shipped tool never imports the research harness"

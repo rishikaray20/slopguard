@@ -10,10 +10,10 @@ Slopguard is two things: a lean, installable pre-install guard and a research ha
   - `slopguard`: the shipped tool. Runtime dependencies: httpx[http2], rapidfuzz, pydantic, PyYAML (only `safe_load`), packaging.
   - `slopbench`: the research harness. Depends on `slopguard` and imports its domain, ports and adapters. DuckDB, NumPy, SciPy and Jinja2 live only here.
 - **Hexagonal layering** in each package: `domain` → `ports` → `application` → `adapters` → `bootstrap` → `interfaces`.
-  - `domain`: stdlib only. Frozen dataclasses with invariants.
+  - `domain`: stdlib only. Frozen dataclasses with invariants. Version specifiers are kept verbatim in the domain; semantic parsing through `packaging` happens in `adapters/parsing`, because the domain may not import third-party code.
   - `ports`: `typing.Protocol` classes, small and role-specific (ISP).
   - `application`: use cases; depends on domain and ports only.
-  - `adapters`: implement ports; adapters never import other adapter modules (shared HTTP plumbing sits in `adapters/http` as an independent module and is the only shared adapter infrastructure; this is an explicit import-linter exception).
+  - `adapters`: implement ports; adapters never import other adapter modules (two shared toolkits are explicit import-linter exceptions: `adapters/http` for polite HTTP, caching and payload models, and `adapters/parsing` for PEP 508, npm-spec and argv parsing; they depend on no other adapter).
   - `bootstrap`: one composition root per entry point; constructor injection only.
   - `interfaces`: CLI, shim and other entry points; they call bootstrap.
 - Layer rules are enforced by **import-linter** contracts in CI.

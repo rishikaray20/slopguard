@@ -1,0 +1,148 @@
+import pytest
+
+from slopguard.adapters.commands.npm_command import NpmCommandParser
+from slopguard.adapters.commands.pip_command import PipCommandParser
+from slopguard.adapters.parsing.argv import program_name, split_args
+from slopguard.domain.ecosystem import NpmEcosystem, PyPIEcosystem
+from slopguard.domain.names import NPM, PYPI
+from slopguard.domain.package import DirectKind, DirectReference, PackageRef
+from slopguard.ports.parsing import InstallRequest
+
+PY, JS = PyPIEcosystem(), NpmEcosystem()
+PIP = PipCommandParser(PY)
+NPMP = NpmCommandParser(JS, PY)
+
+
+def names(request: InstallRequest | None) -> list[str]:
+    assert request is not None
+    return [r.name.value for r in request.requirements if isinstance(r, PackageRef)]
+
+
+def directs(request: InstallRequest | None) -> list[DirectKind]:
+    assert request is not None
+    return [r.kind for r in request.requirements if isinstance(r, DirectReference)]
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["pip", "install", "Requests[socks]>=2", "numpy"],
+        ["pip3", "install", "-U", "requests", "numpy"],
+        ["pip3.12", "install", "--no-deps", "requests", "numpy"],
+        ["python", "-m", "pip", "install", "requests", "numpy"],
+        ["C:\\Py\\python.exe", "-m", "pip", "install", "requests", "numpy"],
+        ["uv", "pip", "install", "requests", "numpy"],
+        ["uv", "add", "--dev", "requests", "numpy==2.*"],
+        ["pip", "install", "requests; python_version>'3.8'", "numpy"],
+    ],
+)
+def test_pip_variants(argv: list[str]) -> None:
+    assert names(PIP.parse(argv)) == ["requests", "numpy"]
+
+
+def test_pip_manifests_editables_urls_and_index_warning() -> None:
+    request = PIP.parse(
+        ["pip", "install", "-r", "requirements.txt", "-rdev.txt", "-e", ".", "-e",
+         "git+https://u:tok@host/r.git#egg=pkg", "./local.whl", "https://h/x.tar.gz",
+         "--index-url", "https://mirror.example/simple", "demo @ https://h/demo.zip"]
+    )  # fmt: skip
+    assert request is not None
+    assert request.manifest_files == ("requirements.txt", "dev.txt")
+    assert request.reads_manifest
+    assert sorted(directs(request)) == sorted(
+        [DirectKind.PATH, DirectKind.URL, DirectKind.URL, DirectKind.PATH, DirectKind.VCS]
+    )
+    vcs = [
+        r
+        for r in request.requirements
+        if isinstance(r, DirectReference) and r.kind is DirectKind.VCS
+    ]
+    assert vcs[0].target == "git+https://***@host/r.git#egg=pkg"
+    assert vcs[0].name is not None
+    assert any("custom index" in i.message for i in request.issues)
+
+
+def test_pip_editable_bare_name_and_bad_requirements() -> None:
+    request = PIP.parse(["pip", "install", "-e", "notapath", "bad name!!", "ok\x1b[2J"])
+    assert request is not None
+    assert directs(request) == [DirectKind.PATH]
+    assert len(request.issues) == 2
+
+
+@pytest.mark.parametrize(
+    "argv", [[], ["pip"], ["pip", "list"], ["python", "script.py"], ["uv", "run", "x"], ["ls"]]
+)
+def test_pip_non_install_commands(argv: list[str]) -> None:
+    assert PIP.parse(argv) is None
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected"),
+    [
+        (["npm", "install", "left-pad", "@types/node@^20"], ["left-pad", "@types/node"]),
+        (["npm", "i", "-D", "left-pad", "lodash"], ["left-pad", "lodash"]),
+        (["npm", "isntall", "--save-exact", "left-pad"], ["left-pad"]),
+        (["npm", "add", "my-alias@npm:real-pkg@1"], ["real-pkg"]),
+        (["npm.cmd", "install", "--registry", "https://r.example", "x"], ["x"]),
+        (["yarn", "add", "react", "react-dom@18"], ["react", "react-dom"]),
+        (["pnpm", "add", "zod", "pypi:httpx"], ["zod", "httpx"]),
+        (["npx", "create-vite@latest", "my-app", "--template", "react"], ["create-vite"]),
+        (["npx", "-p", "typescript", "-p", "ts-node", "tsc", "--init"], ["typescript", "ts-node"]),
+        (["npm", "exec", "--", "cowsay", "hi"], ["cowsay"]),
+        (["pnpm", "dlx", "degit", "user/repo"], ["degit"]),
+    ],
+)
+def test_npm_variants(argv: list[str], expected: list[str]) -> None:
+    assert names(NPMP.parse(argv)) == expected
+
+
+def test_npm_ecosystems_are_routed() -> None:
+    request = NPMP.parse(["pnpm", "add", "zod", "pkg:pypi/httpx@0.28"])
+    assert request is not None
+    ecosystems = [r.name.ecosystem for r in request.requirements if isinstance(r, PackageRef)]
+    assert ecosystems == [NPM, PYPI]
+
+
+@pytest.mark.parametrize(
+    ("argv", "manifests"),
+    [
+        (["npm", "install"], ("package.json",)),
+        (["npm", "ci"], ("package-lock.json",)),
+        (["yarn"], ("package.json",)),
+        (["pnpm", "install", "--frozen-lockfile"], ("package.json",)),
+    ],
+)
+def test_npm_manifest_reads(argv: list[str], manifests: tuple[str, ...]) -> None:
+    request = NPMP.parse(argv)
+    assert request is not None
+    assert request.manifest_files == manifests
+
+
+def test_npm_direct_specs_and_issues() -> None:
+    request = NPMP.parse(
+        ["npm", "install", "github:user/repo", "user/repo", "https://h/x.tgz", "./local",
+         "file:../x", "pkg@git+https://h/r.git", "@bad scope/x", "--registry", "https://r"]
+    )  # fmt: skip
+    assert request is not None
+    assert len(directs(request)) == 6
+    assert len(request.issues) == 2
+
+
+@pytest.mark.parametrize(
+    "argv", [[], ["npm"], ["npm", "run", "build"], ["npm", "test"], ["node", "x"]]
+)
+def test_npm_non_install_commands(argv: list[str]) -> None:
+    assert NPMP.parse(argv) is None
+
+
+def test_argv_helpers() -> None:
+    assert program_name("/usr/bin/pip3") == "pip3"
+    assert program_name("C:\\tools\\NPM.CMD") == "npm"
+    split = split_args(
+        ["-rreq.txt", "--index-url=https://x", "-q", "pkg", "-i"],
+        frozenset({"-r", "-i", "--index-url"}),
+    )
+    assert split.values("-r") == ("req.txt",)
+    assert split.values("--index-url") == ("https://x",)
+    assert split.positionals == ("pkg",)
+    assert split.has("-i")

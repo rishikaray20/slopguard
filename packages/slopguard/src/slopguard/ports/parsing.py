@@ -1,6 +1,6 @@
 """Parsing ports: manifests, lockfiles and install commands."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -20,6 +20,14 @@ class ParseIssue:
 class ParsedRequirements:
     requirements: tuple[Requirement, ...]
     issues: tuple[ParseIssue, ...] = field(default=())
+
+    @classmethod
+    def of(cls, items: Iterable[Requirement | ParseIssue]) -> "ParsedRequirements":
+        materialised = list(items)
+        return cls(
+            tuple(i for i in materialised if not isinstance(i, ParseIssue)),
+            tuple(i for i in materialised if isinstance(i, ParseIssue)),
+        )
 
 
 class ManifestParser(Protocol):
