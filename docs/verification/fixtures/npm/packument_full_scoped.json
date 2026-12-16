@@ -1,0 +1,406 @@
+{
+  "_id": "@sindresorhus/is",
+  "name": "@sindresorhus/is",
+  "dist-tags": {
+    "latest": "8.1.0"
+  },
+  "versions": {
+    "0.1.0": {
+      "name": "@sindresorhus/is",
+      "version": "0.1.0",
+      "keywords": [
+        "type",
+        "types",
+        "is",
+        "check",
+        "checking",
+        "validate",
+        "validation",
+        "utility",
+        "util",
+        "typeof",
+        "instanceof",
+        "object",
+        "assert",
+        "assertion",
+        "test",
+        "kind",
+        "primitive",
+        "verify",
+        "compare"
+      ],
+      "author": {
+        "url": "sindresorhus.com",
+        "name": "Sindre Sorhus",
+        "email": "<redacted-by-slopguard-verification>"
+      },
+      "license": "MIT",
+      "_id": "@sindresorhus/is@0.1.0",
+      "maintainers": [
+        {
+          "name": "sindresorhus",
+          "email": "<redacted-by-slopguard-verification>"
+        }
+      ],
+      "homepage": "https://github.com/sindresorhus/is#readme",
+      "bugs": {
+        "url": "https://github.com/sindresorhus/is/issues"
+      },
+      "dist": {
+        "shasum": "d0ff822b2b92e6476b7f52ca0f0289992f47061b",
+        "tarball": "https://registry.npmjs.org/@sindresorhus/is/-/is-0.1.0.tgz",
+        "integrity": "sha512-lMZXffjDR0kW2SSHJerK+e4r9g0sacKX2zswyDWy6Oi/Ejy8IayLyRyUl3ojPEXoDEwYnhaziRT5m6DkATWLAQ==",
+        "signatures": [
+          {
+            "sig": "MEUCIDZAPkHhUwG0JYIciDN9RkBrMreUIFgMo/hqtResQ5wcAiEA0HBs78GqrJKJfKnfydz8hIrkz6UpBqf0G3k4xkxFWtg=",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA"
+          }
+        ]
+      },
+      "_from": ".",
+      "files": [
+        "index.js"
+      ],
+      "_shasum": "d0ff822b2b92e6476b7f52ca0f0289992f47061b",
+      "engines": {
+        "node": ">=4"
+      },
+      "gitHead": "103c5afe6f20e68f64f448bbe4047862e3d565e5",
+      "scripts": {
+        "test": "xo && ava"
+      },
+      "_npmUser": {
+        "name": "sindresorhus",
+        "email": "<redacted-by-slopguard-verification>"
+      },
+      "repository": {
+        "url": "git+https://github.com/sindresorhus/is.git",
+        "type": "git"
+      },
+      "_npmVersion": "2.15.11",
+      "description": "Type check values: `is.string('\ud83e\udd84') //=> true`",
+      "directories": {},
+      "_nodeVersion": "4.8.3",
+      "publishConfig": {
+        "access": "public"
+      },
+      "devDependencies": {
+        "xo": "*",
+        "ava": "*"
+      },
+      "_npmOperationalInternal": {
+        "tmp": "tmp/is-0.1.0.tgz_1506016469568_0.5930651263333857",
+        "host": "s3://npm-registry-packages"
+      }
+    },
+    "4.1.0": {
+      "name": "@sindresorhus/is",
+      "version": "4.1.0",
+      "keywords": [
+        "type",
+        "types",
+        "is",
+        "check",
+        "checking",
+        "validate",
+        "validation",
+        "utility",
+        "util",
+        "typeof",
+        "instanceof",
+        "object",
+        "assert",
+        "assertion",
+        "test",
+        "kind",
+        "primitive",
+        "verify",
+        "compare",
+        "typescript",
+        "typeguards",
+        "types"
+      ],
+      "author": {
+        "url": "https://sindresorhus.com",
+        "name": "Sindre Sorhus",
+        "email": "<redacted-by-slopguard-verification>"
+      },
+      "license": "MIT",
+      "_id": "@sindresorhus/is@4.1.0",
+      "maintainers": [
+        {
+          "name": "sindresorhus",
+          "email": "<redacted-by-slopguard-verification>"
+        }
+      ],
+      "homepage": "https://github.com/sindresorhus/is#readme",
+      "bugs": {
+        "url": "https://github.com/sindresorhus/is/issues"
+      },
+      "xo": {
+        "rules": {
+          "@typescript-eslint/no-empty-function": "off",
+          "@typescript-eslint/promise-function-async": "off",
+          "@typescript-eslint/explicit-function-return-type": "off"
+        },
+        "extends": "xo-typescript",
+        "globals": [
+          "BigInt",
+          "BigInt64Array",
+          "BigUint64Array"
+        ],
+        "extensions": [
+          "ts"
+        ],
+        "parserOptions": {
+          "project": "./tsconfig.xo.json"
+        }
+      },
+      "ava": {
+        "require": [
+          "ts-node/register"
+        ],
+        "extensions": [
+          "ts"
+        ]
+      },
+      "dist": {
+        "shasum": "3853c0c48b47f0ebcdd3cd9a66fdd0d277173e78",
+        "tarball": "https://registry.npmjs.org/@sindresorhus/is/-/is-4.1.0.tgz",
+        "fileCount": 7,
+        "integrity": "sha512-Cgva8HxclecUCmAImsWsbZGUh6p5DSzQ8l2Uzxuj9ANiD7LVhLM1UJ2hX/R2Y+ILpvqgW9QjmTCaBkXtj8+UOg==",
+        "signatures": [
+          {
+            "sig": "MEUCIF4UzoX1KgU5IuNDLOaMhIzgt4WswsWQLyvnJ3yElCiSAiEAgKs4gaa5KHYbNlZ47GULxtPHif5T71DCBZ/PoaQSmQg=",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA"
+          }
+        ],
+        "unpackedSize": 53824,
+        "npm-signature": "-----BEGIN PGP SIGNATURE-----\r\nVersion: OpenPGP.js v3.0.13\r\nComment: https://openpgpjs.org\r\n\r\nwsFcBAEBCAAQBQJhOxgzCRA9TVsSAnZWagAAPx8P/ROGK7e80/syp1QkfcQx\n6gc4Weu4sNPhJdU/AdSwl9NYBjQ0SiIgdkZ6fQ1woe+6CB2qhUj+Y18PCVLC\nf6mm1/pk8Up5n5P3vu77QWixXCKbu3v/ZO8cFGHGc5EN3s2ifCxBTEVewzz8\nUS7js7DDJ9+nx5NW1gJMjjddw0hUIiP9Z1qNDT/bWhOYj6cjsBmeVmqYOObX\nH/+FL8OSNOcydOkwWGuSVMKHO/rwMFIv/eeth6tylCHlTcLMWEaixEfdd3qc\noRHKTNMqEEVNIWQ3MLOLFTXqRTDptvD/n3QgpTBgSAobudNTSz6VAZD5yp3i\nqj5HQUIkQDIub8EezhcoRRm0f6qvM+8+Qlrkmf9+jKJcSsgKh7Ah5dpTkkSH\nz+YYIjpWtRf58bAPAgBHQddKSL2yYE083eee0vBUPLh8104a8eCauKVrN0rZ\ncEGqyh+76izhYi9Ho348MH/X1bMmwv0qlWaljf/67ZLQebirDw8xYEIjEvf/\nRKgozGOcCwpDxko/wCPtr7KtKQy3I1uXHGchkUnbTO/Rp8MkeC7lduE+7mca\n4qSZI9Kua3wGA4l8OsPTM/pcUAJZGf+NOK2Bt9Vw4O6k6dXxzkO/uM/WzHUD\nSJBDHHKxHjl6ogRbhQGgnME6zrXvw0n1VbFwlzF8pqkEPxfdhEhxbAtM6i2j\n+911\r\n=TjWC\r\n-----END PGP SIGNATURE-----\r\n"
+      },
+      "main": "dist/index.js",
+      "types": "dist/index.d.ts",
+      "engines": {
+        "node": ">=10"
+      },
+      "funding": "https://github.com/sindresorhus/is?sponsor=1",
+      "gitHead": "b007935b4b436d93af7fbc5a603bf854534b83a8",
+      "scripts": {
+        "test": "xo && ava",
+        "build": "del dist && tsc",
+        "prepare": "npm run build"
+      },
+      "_npmUser": {
+        "name": "sindresorhus",
+        "email": "<redacted-by-slopguard-verification>"
+      },
+      "repository": {
+        "url": "git+https://github.com/sindresorhus/is.git",
+        "type": "git"
+      },
+      "_npmVersion": "7.20.3",
+      "description": "Type check values",
+      "directories": {},
+      "sideEffects": false,
+      "_nodeVersion": "14.17.5",
+      "_hasShrinkwrap": false,
+      "devDependencies": {
+        "xo": "^0.26.1",
+        "ava": "^3.3.0",
+        "rxjs": "^6.4.0",
+        "jsdom": "^16.0.1",
+        "tempy": "^0.4.0",
+        "del-cli": "^2.0.0",
+        "ts-node": "^8.3.0",
+        "typescript": "~3.8.2",
+        "@types/node": "^14.0.13",
+        "@types/jsdom": "^16.1.0",
+        "zen-observable": "^0.8.8",
+        "@types/zen-observable": "^0.8.0",
+        "@sindresorhus/tsconfig": "^0.7.0",
+        "@typescript-eslint/parser": "^2.20.0",
+        "eslint-config-xo-typescript": "^0.26.0",
+        "@typescript-eslint/eslint-plugin": "^2.20.0"
+      },
+      "_npmOperationalInternal": {
+        "tmp": "tmp/is_4.1.0_1631262770886_0.9722094574469",
+        "host": "s3://npm-registry-packages"
+      }
+    },
+    "8.1.0": {
+      "name": "@sindresorhus/is",
+      "version": "8.1.0",
+      "description": "Type check values",
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "git+https://github.com/sindresorhus/is.git"
+      },
+      "funding": "https://github.com/sindresorhus/is?sponsor=1",
+      "author": {
+        "name": "Sindre Sorhus",
+        "email": "<redacted-by-slopguard-verification>",
+        "url": "https://sindresorhus.com"
+      },
+      "type": "module",
+      "exports": {
+        "types": "./distribution/index.d.ts",
+        "default": "./distribution/index.js"
+      },
+      "sideEffects": false,
+      "engines": {
+        "node": ">=22"
+      },
+      "scripts": {
+        "build": "del distribution && tsc",
+        "test": "tsc --noEmit && tsc --project test/tsconfig.json --noEmit && xo && node --experimental-transform-types --test test/test.ts",
+        "prepare": "npm run build"
+      },
+      "keywords": [
+        "type",
+        "types",
+        "is",
+        "check",
+        "checking",
+        "validate",
+        "validation",
+        "utility",
+        "util",
+        "typeof",
+        "instanceof",
+        "object",
+        "assert",
+        "assertion",
+        "test",
+        "kind",
+        "primitive",
+        "verify",
+        "compare",
+        "typescript",
+        "typeguards",
+        "types"
+      ],
+      "xo": {
+        "rules": {
+          "@typescript-eslint/no-unsafe-enum-comparison": "off",
+          "@typescript-eslint/no-confusing-void-expression": "off",
+          "@typescript-eslint/no-unsafe-type-assertion": "off",
+          "@stylistic/operator-linebreak": "off"
+        }
+      },
+      "devDependencies": {
+        "@sindresorhus/tsconfig": "^8.1.0",
+        "@types/jsdom": "^28.0.1",
+        "@types/node": "^25.5.2",
+        "@types/zen-observable": "^0.8.7",
+        "del-cli": "^7.0.0",
+        "expect-type": "^1.3.0",
+        "jsdom": "^29.0.2",
+        "rxjs": "^7.8.2",
+        "tempy": "^3.2.0",
+        "typescript": "6.0.2",
+        "xo": "^2.0.2",
+        "zen-observable": "^0.10.0"
+      },
+      "gitHead": "a4393055546c2d90aa386dd6f6f9cde80b9e6338",
+      "_id": "@sindresorhus/is@8.1.0",
+      "bugs": {
+        "url": "https://github.com/sindresorhus/is/issues"
+      },
+      "homepage": "https://github.com/sindresorhus/is#readme",
+      "_nodeVersion": "25.8.0",
+      "_npmVersion": "11.12.0",
+      "dist": {
+        "integrity": "sha512-2SX/1jW6CIMAiebvVv5ZInoCEuWQmMyBoJXXGC6Vjakjp/fpxP5eHs7/V6WKuPEIbuK06+VpjH+vjLQhr98rDQ==",
+        "shasum": "00d7b9dc92664550fe933cdcfaa8665bc4111202",
+        "tarball": "https://registry.npmjs.org/@sindresorhus/is/-/is-8.1.0.tgz",
+        "fileCount": 9,
+        "unpackedSize": 123119,
+        "signatures": [
+          {
+            "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+            "sig": "MEYCIQCVm+0+mi7gVllsiwQdObBCDBS3mr5nS5ngLuZsev9u5QIhAIcMCgZlkXTIsI5RuUS3XBextimMl5gq7zZQgyOdbuLL"
+          }
+        ]
+      },
+      "_npmUser": {
+        "name": "sindresorhus",
+        "email": "<redacted-by-slopguard-verification>"
+      },
+      "directories": {},
+      "maintainers": [
+        {
+          "name": "sindresorhus",
+          "email": "<redacted-by-slopguard-verification>"
+        }
+      ],
+      "_npmOperationalInternal": {
+        "host": "s3://npm-registry-packages-npm-production",
+        "tmp": "tmp/is_8.1.0_1778498556104_0.2072856709559281"
+      },
+      "_hasShrinkwrap": false
+    }
+  },
+  "time": {
+    "created": "2017-09-21T17:54:29.643Z",
+    "modified": "2026-05-11T11:22:36.396Z",
+    "0.1.0": "2017-09-21T17:54:29.643Z",
+    "4.1.0": "2021-09-10T08:32:51.058Z",
+    "8.1.0": "2026-05-11T11:22:36.268Z"
+  },
+  "maintainers": [
+    {
+      "name": "sindresorhus",
+      "email": "<redacted-by-slopguard-verification>"
+    }
+  ],
+  "description": "Type check values",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sindresorhus/is.git"
+  },
+  "license": "MIT",
+  "_slopguard_note": {
+    "trimmed": true,
+    "source": "https://registry.npmjs.org/@sindresorhus%2fis",
+    "probed": "2026-12-17",
+    "original_top_level_keys": [
+      "_id",
+      "_rev",
+      "name",
+      "dist-tags",
+      "versions",
+      "time",
+      "bugs",
+      "author",
+      "license",
+      "homepage",
+      "keywords",
+      "repository",
+      "description",
+      "maintainers",
+      "readme",
+      "readmeFilename",
+      "users"
+    ],
+    "original_version_count": 63,
+    "kept_versions": [
+      "0.1.0",
+      "4.1.0",
+      "8.1.0"
+    ],
+    "time_trimmed": true,
+    "original_time_entry_count": 65,
+    "dropped_keys": [
+      "_rev",
+      "bugs",
+      "author",
+      "homepage",
+      "keywords",
+      "readme",
+      "readmeFilename",
+      "users"
+    ],
+    "emails_redacted": true
+  }
+}

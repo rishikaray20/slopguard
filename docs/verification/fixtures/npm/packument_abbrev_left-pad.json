@@ -1,0 +1,91 @@
+{
+  "name": "left-pad",
+  "dist-tags": {
+    "latest": "1.3.0"
+  },
+  "versions": {
+    "0.0.0": {
+      "name": "left-pad",
+      "version": "0.0.0",
+      "devDependencies": {
+        "tape": "*"
+      },
+      "dist": {
+        "shasum": "f184c611c3b39c892bb1f38c578615f1e8dfffe4",
+        "tarball": "https://registry.npmjs.org/left-pad/-/left-pad-0.0.0.tgz",
+        "integrity": "sha512-bpLjOUQlzM11PeWgY7V75ccKKa7IxcqKJo3DQAB71QxfvwhgStOQc8mp4xaevEX9hQuBlyByYOuUbqwSM4XCgg==",
+        "signatures": [
+          {
+            "sig": "MEYCIQCRebI4k549RPC1c/CB6+QWzq+XeKISTLe1vNeJONPc1QIhAJj+H1CUDjf5PSzVbaR8xxYNS/XpZwZcsocdHSJV80oU",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA"
+          }
+        ]
+      },
+      "deprecated": "use String.prototype.padStart()"
+    },
+    "1.0.1": {
+      "name": "left-pad",
+      "version": "1.0.1",
+      "devDependencies": {
+        "tape": "*"
+      },
+      "dist": {
+        "shasum": "d11b8e17e70e6ecb3b6bf2858fa99c40f819d13a",
+        "tarball": "https://registry.npmjs.org/left-pad/-/left-pad-1.0.1.tgz",
+        "integrity": "sha512-Q6Zx9Ntd6ORhdi3F0jYodrEU+Nrp/mRAOSnj6oHy+WEF67GiIIs/TjsQhY6+L67VVSwzl+qhqwHj7JfRrXV8dw==",
+        "signatures": [
+          {
+            "sig": "MEQCIAK3B6P8kJzictxNOgVPvrCNyQhTPY3/pCb8iY5EuDnhAiBXu8omXcyaxQX2HfH2iFCPEI/lOw7z7LBggTX1UHR7rA==",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA"
+          }
+        ]
+      },
+      "deprecated": "use String.prototype.padStart()"
+    },
+    "1.3.0": {
+      "name": "left-pad",
+      "version": "1.3.0",
+      "devDependencies": {
+        "tape": "*",
+        "benchmark": "^2.1.0",
+        "fast-check": "0.0.8"
+      },
+      "dist": {
+        "shasum": "5b8a3a7765dfe001261dde915589e782f8c94d1e",
+        "tarball": "https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz",
+        "fileCount": 10,
+        "integrity": "sha512-XI5MPzVNApjAyhQzphX8BkmKsKUxD4LdyK24iZeQGinBN9yTQT3bFlCBy/aVx2HrNcqQGsdot8ghrjyrvMCoEA==",
+        "signatures": [
+          {
+            "sig": "MEYCIQD6P3wA64go2fjiRW+yNvdi0x7Jtge3eAxAlwNaK2wyfQIhAKMCJXCFKygnFmsVuppuZIuNzTCYx2WlrJSg8B6wMqZk",
+            "keyid": "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA"
+          }
+        ],
+        "unpackedSize": 9752
+      },
+      "deprecated": "use String.prototype.padStart()"
+    }
+  },
+  "modified": "2026-11-18T13:37:02.787Z",
+  "_slopguard_note": {
+    "trimmed": true,
+    "source": "https://registry.npmjs.org/left-pad",
+    "accept": "application/vnd.npm.install-v1+json",
+    "probed": "2026-12-17",
+    "original_top_level_keys": [
+      "name",
+      "dist-tags",
+      "versions",
+      "modified"
+    ],
+    "original_version_count": 15,
+    "kept_versions": [
+      "0.0.0",
+      "1.0.1",
+      "1.3.0"
+    ],
+    "has_time": false,
+    "has_created": false,
+    "has_modified": true
+  }
+}

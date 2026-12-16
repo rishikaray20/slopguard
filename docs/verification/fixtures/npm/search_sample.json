@@ -1,0 +1,229 @@
+{
+ "objects": [
+  {
+   "downloads": {
+    "monthly": 1259841999,
+    "weekly": 317389986
+   },
+   "dependents": "7388",
+   "updated": "2026-12-16T11:45:34.176Z",
+   "searchScore": 55.170326,
+   "package": {
+    "name": "vite",
+    "keywords": [
+     "build-tool",
+     "dev-server",
+     "framework",
+     "frontend",
+     "hmr",
+     "vite"
+    ],
+    "version": "8.4.4",
+    "description": "Native-ESM powered web dev build tool",
+    "sanitized_name": "vite",
+    "publisher": {
+     "email": "redacted@example.invalid",
+     "actor": {
+      "name": "vitebot",
+      "type": "user",
+      "email": "redacted@example.invalid"
+     },
+     "trustedPublisher": {
+      "oidcConfigId": "a2e674b1-239b-4e35-a07f-7b43debc0a8c",
+      "id": "github"
+     },
+     "username": "GitHub Actions"
+    },
+    "maintainers": [
+     {
+      "email": "redacted@example.invalid",
+      "username": "sapphi-red"
+     },
+     {
+      "email": "redacted@example.invalid",
+      "username": "yyx990803"
+     },
+     {
+      "email": "redacted@example.invalid",
+      "username": "vitebot"
+     }
+    ],
+    "license": "MIT",
+    "date": "2026-12-15T11:32:38.322Z",
+    "links": {
+     "homepage": "https://vite.dev",
+     "repository": "git+https://github.com/vitejs/vite.git",
+     "bugs": "https://github.com/vitejs/vite/issues",
+     "npm": "https://www.npmjs.com/package/vite"
+    }
+   },
+   "score": {
+    "final": 55.170326,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   },
+   "flags": {
+    "insecure": 0
+   }
+  },
+  {
+   "downloads": {
+    "monthly": 908034092,
+    "weekly": 227455182
+   },
+   "dependents": "109391",
+   "updated": "2026-12-16T11:49:26.444Z",
+   "searchScore": 53.58976,
+   "package": {
+    "name": "express",
+    "keywords": [
+     "express",
+     "framework",
+     "sinatra",
+     "web",
+     "http",
+     "rest",
+     "restful",
+     "router",
+     "app",
+     "api"
+    ],
+    "version": "5.3.0",
+    "description": "Fast, unopinionated, minimalist web framework",
+    "sanitized_name": "express",
+    "publisher": {
+     "email": "redacted@example.invalid",
+     "approver": {
+      "name": "ulisesgascon",
+      "email": "redacted@example.invalid"
+     },
+     "trustedPublisher": {
+      "oidcConfigId": "99dba195-afaa-4d25-9fac-f714da8caf90",
+      "id": "github"
+     },
+     "username": "GitHub Actions"
+    },
+    "maintainers": [
+     {
+      "email": "redacted@example.invalid",
+      "username": "wesleytodd"
+     },
+     {
+      "email": "redacted@example.invalid",
+      "username": "jonchurch"
+     },
+     {
+      "email": "redacted@example.invalid",
+      "username": "ctcpip"
+     },
+     {
+      "email": "redacted@example.invalid",
+      "username": "ulisesgascon"
+     },
+     {
+      "email": "redacted@example.invalid",
+      "username": "sheplu"
+     }
+    ],
+    "license": "MIT",
+    "date": "2026-10-09T12:56:54.505Z",
+    "links": {
+     "homepage": "https://expressjs.com/",
+     "repository": "git+https://github.com/expressjs/express.git",
+     "bugs": "https://github.com/expressjs/express/issues",
+     "npm": "https://www.npmjs.com/package/express"
+    }
+   },
+   "score": {
+    "final": 53.58976,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   },
+   "flags": {
+    "insecure": 0
+   }
+  },
+  {
+   "downloads": {
+    "monthly": 500029069,
+    "weekly": 127590657
+   },
+   "dependents": "7091",
+   "updated": "2026-12-16T11:48:24.617Z",
+   "searchScore": 52.151566,
+   "package": {
+    "name": "hono",
+    "keywords": [
+     "hono",
+     "web",
+     "app",
+     "http",
+     "application",
+     "framework",
+     "router",
+     "cloudflare",
+     "workers",
+     "fastly",
+     "compute",
+     "deno",
+     "bun",
+     "lambda",
+     "nodejs"
+    ],
+    "version": "5.0.3",
+    "description": "Web framework built on Web Standards",
+    "sanitized_name": "hono",
+    "publisher": {
+     "email": "redacted@example.invalid",
+     "actor": {
+      "name": "yusukebe",
+      "type": "user",
+      "email": "redacted@example.invalid"
+     },
+     "trustedPublisher": {
+      "oidcConfigId": "4f58518f-c773-4172-885e-5ea4bad8c637",
+      "id": "github"
+     },
+     "approver": {
+      "name": "yusukebe",
+      "email": "redacted@example.invalid"
+     },
+     "username": "GitHub Actions"
+    },
+    "maintainers": [
+     {
+      "email": "redacted@example.invalid",
+      "username": "yusukebe"
+     }
+    ],
+    "license": "MIT",
+    "date": "2026-12-14T08:29:42.985Z",
+    "links": {
+     "homepage": "https://hono.dev",
+     "repository": "git+https://github.com/honojs/hono.git",
+     "bugs": "https://github.com/honojs/hono/issues",
+     "npm": "https://www.npmjs.com/package/hono"
+    }
+   },
+   "score": {
+    "final": 52.151566,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   },
+   "flags": {
+    "insecure": 0
+   }
+  }
+ ],
+ "total": 39183,
+ "time": "2026-12-16T19:00:53.530Z"
+}

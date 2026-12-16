@@ -1,0 +1,15 @@
+HTTP/1.1 200 OK
+Date: Wed, 16 Dec 2026 18:51:56 GMT
+Content-Type: application/vnd.oci.image.index.v1+json
+Content-Length: 6546
+Connection: keep-alive
+docker-content-digest: sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+docker-distribution-api-version: registry/2.0
+etag: "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64"
+docker-ratelimit-source: 2401:4900:1c5c:684a::
+x-ratelimit-limit: 100;w=3600
+ratelimit-limit: 100;w=3600
+x-ratelimit-remaining: 99;w=3600
+ratelimit-remaining: 99;w=3600
+strict-transport-security: max-age=31536000
+

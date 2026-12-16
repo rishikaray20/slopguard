@@ -1,0 +1,10 @@
+{
+  "status": 404,
+  "body": "{\"error\":\"Not found\"}",
+  "_slopguard_note": {
+    "url": "https://registry.npmjs.org/slopguard-verify-nonexistent-zq9x",
+    "content_type": "application/json",
+    "same_for_abbreviated_accept": true,
+    "probed": "2026-12-17"
+  }
+}

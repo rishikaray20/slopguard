@@ -1,0 +1,238 @@
+[
+ {
+  "file": "deepseek-coder-v2_16b.manifest.json",
+  "manifest_sha256": "63fb193b3a9b4322a18e8c6b250ca2e70a5ff531e962dbf95ba089b2566f2fa5",
+  "id12": "63fb193b3a9b",
+  "header_digest": [],
+  "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+  "config": "sha256:34488e453cfe3232810bac05c55d94a471228086fcac9e6b00ef3a671e21fa66",
+  "model_layer": "sha256:5ff0abeeac1d2dbdd5455c0b49ba3b29a9ce3c1fb181b2eef2e948689d55d046",
+  "model_size": 8905109984,
+  "total_size": 8905126121,
+  "layers": [
+   [
+    "model",
+    "sha256:5ff0abeeac1d",
+    8905109984
+   ],
+   [
+    "template",
+    "sha256:22091531faf0",
+    705
+   ],
+   [
+    "license",
+    "sha256:4bb71764481f",
+    13768
+   ],
+   [
+    "license",
+    "sha256:1c8f573e830c",
+    1064
+   ],
+   [
+    "params",
+    "sha256:19f2fb9e8bc6",
+    32
+   ]
+  ]
+ },
+ {
+  "file": "deepseek-coder_6.7b.manifest.json",
+  "manifest_sha256": "ce298d984115b93bb1b191b47fee6b39e4e9fbd5f18e651c02f9fa74e0edcd13",
+  "id12": "ce298d984115",
+  "header_digest": [],
+  "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+  "config": "sha256:772f510b95588aeb9fbd2298b2b647bceba48aceb05e3a26ff14812eb1f6dc14",
+  "model_layer": "sha256:59bb50d8116b6a1f9bfbb940d6bb946a05554e591e30c8c2429ed6c854867ecb",
+  "model_size": 3827819904,
+  "total_size": 3827834503,
+  "layers": [
+   [
+    "model",
+    "sha256:59bb50d8116b",
+    3827819904
+   ],
+   [
+    "license",
+    "sha256:a3a0e9449cb6",
+    13760
+   ],
+   [
+    "template",
+    "sha256:8893e08fa9f9",
+    59
+   ],
+   [
+    "system",
+    "sha256:8972a96b8ff1",
+    297
+   ]
+  ]
+ },
+ {
+  "file": "llama3.1_8b.manifest.json",
+  "manifest_sha256": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e",
+  "id12": "46e0c10c039e",
+  "header_digest": [],
+  "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+  "config": "sha256:455f34728c9b5dd3376378bfb809ee166c145b0b4c1f1a6feca069055066ef9a",
+  "model_layer": "sha256:667b0c1932bc6ffc593ed1d03f895bf2dc8dc6df21db3042284a6f4416b06a29",
+  "model_size": 4920738944,
+  "total_size": 4920753328,
+  "layers": [
+   [
+    "model",
+    "sha256:667b0c1932bc",
+    4920738944
+   ],
+   [
+    "template",
+    "sha256:948af2743fc7",
+    1481
+   ],
+   [
+    "license",
+    "sha256:0ba8f0e314b4",
+    12320
+   ],
+   [
+    "params",
+    "sha256:56bb8bd477a5",
+    96
+   ]
+  ]
+ },
+ {
+  "file": "llama3.2_3b.manifest.json",
+  "manifest_sha256": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+  "id12": "a80c4f17acd5",
+  "header_digest": [],
+  "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+  "config": "sha256:34bb5ab01051a11372a91f95f3fbbc51173eed8e7f13ec395b9ae9b8bd0e242b",
+  "model_layer": "sha256:dde5aa3fc5ffc17176b5e8bdc82f587b24b2678c6c66101bf7da77af9f7ccdff",
+  "model_size": 2019377376,
+  "total_size": 2019393189,
+  "layers": [
+   [
+    "model",
+    "sha256:dde5aa3fc5ff",
+    2019377376
+   ],
+   [
+    "template",
+    "sha256:966de95ca8a6",
+    1429
+   ],
+   [
+    "license",
+    "sha256:fcc5a6bec9da",
+    7711
+   ],
+   [
+    "license",
+    "sha256:a70ff7e570d9",
+    6016
+   ],
+   [
+    "params",
+    "sha256:56bb8bd477a5",
+    96
+   ]
+  ]
+ },
+ {
+  "file": "qwen2.5-coder_1.5b.manifest.json",
+  "manifest_sha256": "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668",
+  "id12": "d7372fd82851",
+  "header_digest": [],
+  "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+  "config": "sha256:152cb442202b836b5415fe4397169982b74dc3bdbb06b9777a126e0161c740da",
+  "model_layer": "sha256:29d8c98fa6b098e200069bfb88b9508dc3e85586d20cba59f8dda9a808165104",
+  "model_size": 986048576,
+  "total_size": 986062089,
+  "layers": [
+   [
+    "model",
+    "sha256:29d8c98fa6b0",
+    986048576
+   ],
+   [
+    "system",
+    "sha256:66b9ea09bd5b",
+    68
+   ],
+   [
+    "template",
+    "sha256:1e65450c3067",
+    1615
+   ],
+   [
+    "license",
+    "sha256:832dd9e00a68",
+    11343
+   ]
+  ]
+ },
+ {
+  "file": "qwen2.5-coder_7b.manifest.json",
+  "manifest_sha256": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+  "id12": "dae161e27b0e",
+  "header_digest": [],
+  "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+  "config": "sha256:d9bb33f2786931fea42f50936a2424818aa2f14500638af2f01861eb2c8fb446",
+  "model_layer": "sha256:60e05f2100071479f596b964f89f510f057ce397ea22f2833a0cfe029bfc2463",
+  "model_size": 4683074048,
+  "total_size": 4683087561,
+  "layers": [
+   [
+    "model",
+    "sha256:60e05f210007",
+    4683074048
+   ],
+   [
+    "system",
+    "sha256:66b9ea09bd5b",
+    68
+   ],
+   [
+    "template",
+    "sha256:1e65450c3067",
+    1615
+   ],
+   [
+    "license",
+    "sha256:832dd9e00a68",
+    11343
+   ]
+  ]
+ },
+ {
+  "file": "qwen3-coder_30b.manifest.json",
+  "manifest_sha256": "06c1097efce0431c2045fe7b2e5108366e43bee1b4603a7aded8f21689e90bca",
+  "id12": "06c1097efce0",
+  "header_digest": [],
+  "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+  "config": "sha256:24a94682582c6045f4950846fc7711479dcecb478b86759f0306a2ef8484d318",
+  "model_layer": "sha256:1194192cf2a187eb02722edcc3f77b11d21f537048ce04b67ccf8ba78863006a",
+  "model_size": 18556688736,
+  "total_size": 18556700761,
+  "layers": [
+   [
+    "model",
+    "sha256:1194192cf2a1",
+    18556688736
+   ],
+   [
+    "license",
+    "sha256:d18a5cc71b84",
+    11338
+   ],
+   [
+    "params",
+    "sha256:69aa441ea44f",
+    148
+   ]
+  ]
+ }
+]

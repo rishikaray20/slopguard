@@ -1,0 +1,7 @@
+{
+  "queries": [
+    {"package": {"name": "0requests", "ecosystem": "PyPI"}},
+    {"package": {"name": "000webhost-api", "ecosystem": "npm"}},
+    {"package": {"name": "idna", "ecosystem": "PyPI"}}
+  ]
+}

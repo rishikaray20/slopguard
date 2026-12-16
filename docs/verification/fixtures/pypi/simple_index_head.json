@@ -1,0 +1,217 @@
+{
+  "meta": {
+    "_last-serial": 45224454,
+    "api-version": "1.4"
+  },
+  "projects": [
+    {
+      "_last-serial": 3075854,
+      "name": "0"
+    },
+    {
+      "_last-serial": 1448421,
+      "name": "0-._.-._.-._.-._.-._.-._.-0"
+    },
+    {
+      "_last-serial": 13968553,
+      "name": "000"
+    },
+    {
+      "_last-serial": 3430659,
+      "name": "0.0.1"
+    },
+    {
+      "_last-serial": 17125113,
+      "name": "00101s"
+    },
+    {
+      "_last-serial": 29351819,
+      "name": "001-hello-uv"
+    },
+    {
+      "_last-serial": 29598241,
+      "name": "00-merlin-hu-mcpdemo-pipy"
+    },
+    {
+      "_last-serial": 4405030,
+      "name": "00print_lol"
+    },
+    {
+      "_last-serial": 37303789,
+      "name": "00-renjing-mcp-server-pypi"
+    },
+    {
+      "_last-serial": 1870151,
+      "name": "00SMALINUX"
+    },
+    {
+      "_last-serial": 13968885,
+      "name": "0101"
+    },
+    {
+      "_last-serial": 2080766,
+      "name": "01changer"
+    },
+    {
+      "_last-serial": 30748873,
+      "name": "01-cuda-pybind11"
+    },
+    {
+      "_last-serial": 5818001,
+      "name": "01d61084-d29e-11e9-96d1-7c5cf84ffe8e"
+    },
+    {
+      "_last-serial": 7779888,
+      "name": "01-distributions"
+    },
+    {
+      "_last-serial": 38253632,
+      "name": "01memories"
+    },
+    {
+      "_last-serial": 44035186,
+      "name": "01-modular-function"
+    },
+    {
+      "_last-serial": 24732978,
+      "name": "01OS"
+    },
+    {
+      "_last-serial": 3644458,
+      "name": "021"
+    },
+    {
+      "_last-serial": 27908852,
+      "name": "02122Group14"
+    },
+    {
+      "_last-serial": 35207046,
+      "name": "021-mcp"
+    },
+    {
+      "_last-serial": 43092257,
+      "name": "021-python-clients"
+    },
+    {
+      "_last-serial": 42941453,
+      "name": "021-python-observability"
+    },
+    {
+      "_last-serial": 9687083,
+      "name": "024travis-test024"
+    },
+    {
+      "_last-serial": 1162984,
+      "name": "02exercicio"
+    },
+    {
+      "_last-serial": 17654015,
+      "name": "0411-test"
+    },
+    {
+      "_last-serial": 14863648,
+      "name": "0.618"
+    },
+    {
+      "_last-serial": 25039676,
+      "name": "0.67.0"
+    },
+    {
+      "_last-serial": 18777525,
+      "name": "0706xiaoye"
+    },
+    {
+      "_last-serial": 1931736,
+      "name": "0805nexter"
+    },
+    {
+      "_last-serial": 4495687,
+      "name": "090807040506030201testpip"
+    },
+    {
+      "_last-serial": 34025053,
+      "name": "0b1-protocol"
+    },
+    {
+      "_last-serial": 34025039,
+      "name": "0b1-sdk"
+    },
+    {
+      "_last-serial": 37588353,
+      "name": "0bit-0gate"
+    },
+    {
+      "_last-serial": 37717850,
+      "name": "0bit-gate"
+    },
+    {
+      "_last-serial": 41204167,
+      "name": "0bull"
+    },
+    {
+      "_last-serial": 3242044,
+      "name": "0-core-client"
+    },
+    {
+      "_last-serial": 40374854,
+      "name": "0din-jef"
+    },
+    {
+      "_last-serial": 40374855,
+      "name": "0din-litellm-shield"
+    },
+    {
+      "_last-serial": 44065414,
+      "name": "0din-prompt-toolkit"
+    },
+    {
+      "_last-serial": 44065490,
+      "name": "0din-prompt-toolkit-native"
+    },
+    {
+      "_last-serial": 26360275,
+      "name": "0fdb5604"
+    },
+    {
+      "_last-serial": 30365691,
+      "name": "0fosdc"
+    },
+    {
+      "_last-serial": 38113101,
+      "name": "0g-inference-sdk"
+    },
+    {
+      "_last-serial": 44818888,
+      "name": "0gm-memory"
+    },
+    {
+      "_last-serial": 37172715,
+      "name": "0g-storage-sdk"
+    },
+    {
+      "_last-serial": 7458080,
+      "name": "0html"
+    },
+    {
+      "_last-serial": 7458010,
+      "name": "0imap"
+    },
+    {
+      "_last-serial": 36922213,
+      "name": "0latency-cli"
+    },
+    {
+      "_last-serial": 41058079,
+      "name": "0lever-so"
+    }
+  ],
+  "_slopguard_note": {
+    "trimmed": true,
+    "original_project_count": 969181,
+    "gzip_bytes_on_wire": 10553279,
+    "decompressed_bytes": 47592950,
+    "etag": "\"j0Du9CTZZJUbm1trL2X0RQ\"",
+    "content_encoding": "gzip",
+    "probed": "2026-12-17"
+  }
+}

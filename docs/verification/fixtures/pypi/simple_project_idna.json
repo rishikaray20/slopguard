@@ -1,0 +1,140 @@
+{
+  "files": [
+    {
+      "core-metadata": false,
+      "data-dist-info-metadata": false,
+      "filename": "idna-0.2.tar.gz",
+      "hashes": {
+        "sha256": "e28fdff4b1d47edd13e053399f642818d2f591cb9c215eb626bde6b14d6f4575"
+      },
+      "provenance": null,
+      "requires-python": null,
+      "size": 18236,
+      "upload-time": "2013-07-16T19:29:45.445020Z",
+      "url": "https://files.pythonhosted.org/packages/22/35/04dedec60e9366ba19ac7c147cd715c88a7e87d43cda47a75802190c0950/idna-0.2.tar.gz",
+      "yanked": false
+    },
+    {
+      "core-metadata": false,
+      "data-dist-info-metadata": false,
+      "filename": "idna-0.3.tar.gz",
+      "hashes": {
+        "sha256": "e092b7d8f5f8aeb751f841249b28ec9861da96328d4491febfb5df3f9c0e4f72"
+      },
+      "provenance": null,
+      "requires-python": null,
+      "size": 17842,
+      "upload-time": "2013-07-18T13:32:01.906254Z",
+      "url": "https://files.pythonhosted.org/packages/8e/52/8146be5f86bf668895e68e85d564572addae141a12a0344347c921002246/idna-0.3.tar.gz",
+      "yanked": false
+    },
+    {
+      "core-metadata": false,
+      "data-dist-info-metadata": false,
+      "filename": "idna-3.21.tar.gz",
+      "hashes": {
+        "sha256": "13c8b14853c5c336eaab526f3390817e9c8fcd8fa175abdd1a7480a5c94f99cb"
+      },
+      "provenance": "https://pypi.org/integrity/idna/3.21/idna-3.21.tar.gz/provenance",
+      "requires-python": ">=3.10",
+      "size": 225738,
+      "upload-time": "2026-12-04T01:41:56.416604Z",
+      "url": "https://files.pythonhosted.org/packages/7b/f2/49de8a3ad60ecb57466235a74f9446cf644604ae187b9d8bde736ba95a62/idna-3.21.tar.gz",
+      "yanked": false
+    },
+    {
+      "core-metadata": {
+        "sha256": "cd6f4b1f0b35d68da5da0e00fafbc5880c3624709bc4cf77759b34e3608e0416"
+      },
+      "data-dist-info-metadata": {
+        "sha256": "cd6f4b1f0b35d68da5da0e00fafbc5880c3624709bc4cf77759b34e3608e0416"
+      },
+      "filename": "idna-3.22-py3-none-any.whl",
+      "hashes": {
+        "sha256": "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4"
+      },
+      "provenance": "https://pypi.org/integrity/idna/3.22/idna-3.22-py3-none-any.whl/provenance",
+      "requires-python": ">=3.10",
+      "size": 70668,
+      "upload-time": "2026-12-10T23:00:31.536272Z",
+      "url": "https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl",
+      "yanked": false
+    },
+    {
+      "core-metadata": false,
+      "data-dist-info-metadata": false,
+      "filename": "idna-3.22.tar.gz",
+      "hashes": {
+        "sha256": "136575f565152762663bf6bd8c7f11b78fc2e31c9b7bc2305c5a7bc61b7788ed"
+      },
+      "provenance": "https://pypi.org/integrity/idna/3.22/idna-3.22.tar.gz/provenance",
+      "requires-python": ">=3.10",
+      "size": 227462,
+      "upload-time": "2026-12-10T23:00:32.737868Z",
+      "url": "https://files.pythonhosted.org/packages/f4/93/83426e4c44739bb1a111a50d9bbb4a6153da9626b0a662a5abf646d95a02/idna-3.22.tar.gz",
+      "yanked": false
+    }
+  ],
+  "meta": {
+    "_last-serial": 44917849,
+    "api-version": "1.4"
+  },
+  "name": "idna",
+  "project-status": {
+    "status": "active"
+  },
+  "versions": [
+    "0.2",
+    "0.3",
+    "0.4",
+    "0.5",
+    "0.6",
+    "0.7",
+    "0.8",
+    "0.9",
+    "1.0",
+    "1.1",
+    "2.0",
+    "2.1",
+    "2.2",
+    "2.3",
+    "2.4",
+    "2.5",
+    "2.6",
+    "2.7",
+    "2.8",
+    "2.9",
+    "2.10",
+    "3.0",
+    "3.1",
+    "3.2",
+    "3.3",
+    "3.4",
+    "3.5",
+    "3.6",
+    "3.7",
+    "3.8",
+    "3.9",
+    "3.10",
+    "3.11",
+    "3.12",
+    "3.13",
+    "3.14",
+    "3.15",
+    "3.16",
+    "3.17",
+    "3.18",
+    "3.19",
+    "3.20",
+    "3.21",
+    "3.22"
+  ],
+  "_slopguard_note": {
+    "trimmed": true,
+    "original_file_count": 79,
+    "versions_untrimmed": true,
+    "source": "https://pypi.org/simple/idna/",
+    "accept": "application/vnd.pypi.simple.v1+json",
+    "probed": "2026-12-17"
+  }
+}

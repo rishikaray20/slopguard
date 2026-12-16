@@ -1,0 +1,230 @@
+{
+  "last_update": "2026-12-01 06:58:41",
+  "source": "ClickHouse",
+  "meta": [
+    {
+      "name": "download_count",
+      "type": "Int64"
+    },
+    {
+      "name": "project",
+      "type": "String"
+    }
+  ],
+  "total_rows": 15000,
+  "rows_before_limit_at_least": 1072091,
+  "statistics": {
+    "elapsed": 0.059726333,
+    "rows_read": 3054876,
+    "bytes_read": 81423092
+  },
+  "rows": [
+    {
+      "download_count": 2441414355,
+      "project": "boto3"
+    },
+    {
+      "download_count": 1960895939,
+      "project": "packaging"
+    },
+    {
+      "download_count": 1796281977,
+      "project": "typing-extensions"
+    },
+    {
+      "download_count": 1718791262,
+      "project": "certifi"
+    },
+    {
+      "download_count": 1693170010,
+      "project": "idna"
+    },
+    {
+      "download_count": 1580136593,
+      "project": "urllib3"
+    },
+    {
+      "download_count": 1527784869,
+      "project": "charset-normalizer"
+    },
+    {
+      "download_count": 1475670244,
+      "project": "requests"
+    },
+    {
+      "download_count": 1361212430,
+      "project": "cryptography"
+    },
+    {
+      "download_count": 1324717329,
+      "project": "pyyaml"
+    },
+    {
+      "download_count": 1322867461,
+      "project": "pluggy"
+    },
+    {
+      "download_count": 1273720277,
+      "project": "cffi"
+    },
+    {
+      "download_count": 1225542934,
+      "project": "python-dateutil"
+    },
+    {
+      "download_count": 1209975803,
+      "project": "pycparser"
+    },
+    {
+      "download_count": 1205463114,
+      "project": "pygments"
+    },
+    {
+      "download_count": 1203961519,
+      "project": "pydantic"
+    },
+    {
+      "download_count": 1182786342,
+      "project": "pydantic-core"
+    },
+    {
+      "download_count": 1152163457,
+      "project": "numpy"
+    },
+    {
+      "download_count": 1135332681,
+      "project": "click"
+    },
+    {
+      "download_count": 1098034254,
+      "project": "setuptools"
+    },
+    {
+      "download_count": 1093549692,
+      "project": "anyio"
+    },
+    {
+      "download_count": 1051475552,
+      "project": "typing-inspection"
+    },
+    {
+      "download_count": 1044575753,
+      "project": "annotated-types"
+    },
+    {
+      "download_count": 1007568887,
+      "project": "pytest"
+    },
+    {
+      "download_count": 1001503910,
+      "project": "h11"
+    },
+    {
+      "download_count": 981149321,
+      "project": "iniconfig"
+    },
+    {
+      "download_count": 973554306,
+      "project": "botocore"
+    },
+    {
+      "download_count": 969905103,
+      "project": "six"
+    },
+    {
+      "download_count": 928806237,
+      "project": "attrs"
+    },
+    {
+      "download_count": 844835786,
+      "project": "markupsafe"
+    },
+    {
+      "download_count": 836336898,
+      "project": "httpx"
+    },
+    {
+      "download_count": 823069265,
+      "project": "httpcore"
+    },
+    {
+      "download_count": 787934693,
+      "project": "protobuf"
+    },
+    {
+      "download_count": 768887110,
+      "project": "python-dotenv"
+    },
+    {
+      "download_count": 752328611,
+      "project": "pyjwt"
+    },
+    {
+      "download_count": 747685283,
+      "project": "s3transfer"
+    },
+    {
+      "download_count": 735312907,
+      "project": "opentelemetry-api"
+    },
+    {
+      "download_count": 733952532,
+      "project": "tzdata"
+    },
+    {
+      "download_count": 721341273,
+      "project": "starlette"
+    },
+    {
+      "download_count": 714859920,
+      "project": "pandas"
+    },
+    {
+      "download_count": 714619152,
+      "project": "pillow"
+    },
+    {
+      "download_count": 702414073,
+      "project": "jinja2"
+    },
+    {
+      "download_count": 698214538,
+      "project": "uvicorn"
+    },
+    {
+      "download_count": 689485580,
+      "project": "rpds-py"
+    },
+    {
+      "download_count": 678388946,
+      "project": "jsonschema"
+    },
+    {
+      "download_count": 670447798,
+      "project": "platformdirs"
+    },
+    {
+      "download_count": 649095064,
+      "project": "referencing"
+    },
+    {
+      "download_count": 645716738,
+      "project": "jsonschema-specifications"
+    },
+    {
+      "download_count": 634532780,
+      "project": "pathspec"
+    },
+    {
+      "download_count": 628533301,
+      "project": "filelock"
+    }
+  ],
+  "_slopguard_note": {
+    "trimmed": true,
+    "source": "https://hugovk.dev/top-pypi-packages/top-pypi-packages.min.json",
+    "original_row_count": 15000,
+    "probed": "2026-12-17",
+    "last_modified": "Tue, 01 Dec 2026 06:59:17 GMT"
+  }
+}

@@ -1,0 +1,97 @@
+id="creating-new-hooks"> Creating new hooks ¶ 
+ pre-commit currently supports hooks written in
+ many languages . As long as your git repo is an
+installable package (gem, npm, pypi, etc.) or exposes an executable, it can be
+used with pre-commit. Each git repo can support as many languages/hooks as you
+want. 
+ new in 2.5.0 : pre-commit sets the PRE_COMMIT=1 environment variable
+during hook execution. 
+ The hook must exit nonzero on failure or modify files. 
+ A git repo containing pre-commit plugins must contain a .pre-commit-hooks.yaml 
+file that tells pre-commit: 
+ id 
+ the id of the hook - used in pre-commit-config.yaml. 
+ name 
+ the name of the hook - shown during hook execution. 
+ entry 
+ the entry point - the executable to run. entry can also contain
+arguments that will not be overridden such as entry: autopep8 -i . 
+ language 
+ the language of the hook - tells pre-commit how to install the hook. 
+ files 
+ (optional: default '' ) the pattern of files to run on. 
+ exclude 
+ (optional: default ^$ ) exclude files that were matched by files . 
+ types 
+ (optional: default [file] ) list of file types to run on (AND). See
+ Filtering files with types . 
+ types_or 
+ (optional: default [] ) list of file types to run on (OR). See
+ Filtering files with types . 
+ exclude_types 
+ (optional: default [] ) the pattern of files to exclude. 
+ always_run 
+ (optional: default false ) if true this hook will run even if there
+are no matching files. 
+ fail_fast 
+ (optional: default false ) if true pre-commit will stop running
+hooks if this hook fails. 
+ verbose 
+ (optional: default false ) if true , forces the output of the hook to be printed even when
+the hook passes. 
+ pass_filenames 
+ (optional: default true ) if false no filenames will be passed to
+the hook. 
+ require_serial 
+ (optional: default false ) if true this hook will execute using a
+single process instead of in parallel. 
+ description 
+ (optional: default '' ) description of the hook. used for metadata
+purposes only. 
+ language_version 
+ (optional: default default ) see
+ Overriding language version . 
+ minimum_pre_commit_version 
+ (optional: default '0' ) allows one to indicate a minimum
+compatible pre-commit version. 
+ args 
+ (optional: default [] ) list of additional parameters to pass to the hook. 
+ stages 
+ (optional: default (all stages)) selects which git hook(s) to run for.
+See Confining hooks to run at certain stages . 
+ For example: 
+ - id : trailing-whitespace 
+ name : Trim Trailing Whitespace 
+ description : This hook trims trailing whitespace. 
+ entry : trailing-whitespace-fixer 
+ language : python 
+ types : [ text ] 
+ Developing hooks interactively ¶ Since the repo property of .pre-commit-config.yaml can refer to anything
+that git clone ... understands, it's often useful to point it at a local
+directory while developing hooks. 
+ pre-commit try-repo streamlines this process by
+enabling a quick way to try out a repository. Here's how one might work
+interactively: 
+ note : you may need to provide --commit-msg-filename when using this
+command with hook types prepare-commit-msg and commit-msg . 
+ a commit is not necessary to try-repo on a local
+directory. pre-commit will clone any tracked uncommitted changes. 
+ ~/work/hook-repo $ git checkout origin/main -b feature
+# ... make some changes
+# In another terminal or tab
+~/work/other-repo $ pre-commit try-repo ../hook-repo foo --verbose --all-files
+===============================================================================
+Using config:
+===============================================================================
+repos:
+- repo: ../hook-repo
+ rev: 84f01ac09fcd8610824f9626a590b83cfae9bcbd
+ hooks:
+ - id: foo
+===============================================================================
+[INFO] Initializing environment for ../hook-repo.
+Foo...................................................................... Passed 
+ - hook id: foo 
+ - duration: 0.02s 
+Hello from foo hook!
+<h2 

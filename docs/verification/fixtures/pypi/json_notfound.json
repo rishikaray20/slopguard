@@ -1,0 +1,9 @@
+{
+  "status": 404,
+  "body": "{\"message\": \"Not Found\"}",
+  "_slopguard_note": {
+    "url": "https://pypi.org/pypi/slopguard-verify-nonexistent-zq9x/json",
+    "content_type": "application/json",
+    "probed": "2026-12-17"
+  }
+}

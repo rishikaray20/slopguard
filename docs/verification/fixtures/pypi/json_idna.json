@@ -1,0 +1,319 @@
+{
+  "info": {
+    "name": "idna",
+    "version": "3.22",
+    "author": null,
+    "author_email": "<redacted-by-slopguard-verification>",
+    "maintainer": null,
+    "maintainer_email": null,
+    "summary": "Internationalized Domain Names in Applications (IDNA)",
+    "home_page": null,
+    "project_urls": {
+      "Changelog": "https://github.com/kjd/idna/blob/master/HISTORY.md",
+      "Issue tracker": "https://github.com/kjd/idna/issues",
+      "Source": "https://github.com/kjd/idna"
+    },
+    "license": null,
+    "requires_python": ">=3.10",
+    "yanked": false,
+    "yanked_reason": null,
+    "package_url": "https://pypi.org/project/idna/",
+    "project_url": "https://pypi.org/project/idna/",
+    "release_url": "https://pypi.org/project/idna/3.22/"
+  },
+  "last_serial": 44917849,
+  "ownership": {
+    "organization": null,
+    "roles": [
+      {
+        "role": "Owner",
+        "user": "kjd"
+      }
+    ]
+  },
+  "releases": {
+    "0.1": [],
+    "0.2": [
+      {
+        "comment_text": "",
+        "core-metadata": false,
+        "digests": {
+          "blake2b_256": "223504dedec60e9366ba19ac7c147cd715c88a7e87d43cda47a75802190c0950",
+          "md5": "36d5a8db3d6d46cb5d401d0ead4acde6",
+          "sha256": "e28fdff4b1d47edd13e053399f642818d2f591cb9c215eb626bde6b14d6f4575"
+        },
+        "downloads": -1,
+        "filename": "idna-0.2.tar.gz",
+        "has_sig": false,
+        "md5_digest": "36d5a8db3d6d46cb5d401d0ead4acde6",
+        "packagetype": "sdist",
+        "python_version": "source",
+        "requires_python": null,
+        "size": 18236,
+        "upload_time": "2013-07-16T19:29:45",
+        "upload_time_iso_8601": "2013-07-16T19:29:45.445020Z",
+        "url": "https://files.pythonhosted.org/packages/22/35/04dedec60e9366ba19ac7c147cd715c88a7e87d43cda47a75802190c0950/idna-0.2.tar.gz",
+        "yanked": false,
+        "yanked_reason": null
+      }
+    ],
+    "3.10": [
+      {
+        "comment_text": "",
+        "core-metadata": {
+          "sha256": "5114796720df4353c2106864628a23a9f8b645ad2d6aedbefa58701b85d27e32"
+        },
+        "digests": {
+          "blake2b_256": "76c6c88e154df9c4e1a2a66ccf0005a88dfb2650c1dffb6f5ce603dfbd452ce3",
+          "md5": "ce22685f1b296fb33e5fda362870685d",
+          "sha256": "946d195a0d259cbba61165e88e65941f16e9b36ea6ddb97f00452bae8b1287d3"
+        },
+        "downloads": -1,
+        "filename": "idna-3.10-py3-none-any.whl",
+        "has_sig": false,
+        "md5_digest": "ce22685f1b296fb33e5fda362870685d",
+        "packagetype": "bdist_wheel",
+        "python_version": "py3",
+        "requires_python": ">=3.6",
+        "size": 70442,
+        "upload_time": "2024-09-15T18:07:37",
+        "upload_time_iso_8601": "2024-09-15T18:07:37.964349Z",
+        "url": "https://files.pythonhosted.org/packages/76/c6/c88e154df9c4e1a2a66ccf0005a88dfb2650c1dffb6f5ce603dfbd452ce3/idna-3.10-py3-none-any.whl",
+        "yanked": false,
+        "yanked_reason": null
+      },
+      {
+        "comment_text": "",
+        "core-metadata": false,
+        "digests": {
+          "blake2b_256": "f1707703c29685631f5a7590aa73f1f1d3fa9a380e654b86af429e0934a32f7d",
+          "md5": "28448b00665099117b6daa9887812cc4",
+          "sha256": "12f65c9b470abda6dc35cf8e63cc574b1c52b11df2c86030af0ac09b01b13ea9"
+        },
+        "downloads": -1,
+        "filename": "idna-3.10.tar.gz",
+        "has_sig": false,
+        "md5_digest": "28448b00665099117b6daa9887812cc4",
+        "packagetype": "sdist",
+        "python_version": "source",
+        "requires_python": ">=3.6",
+        "size": 190490,
+        "upload_time": "2024-09-15T18:07:39",
+        "upload_time_iso_8601": "2024-09-15T18:07:39.745833Z",
+        "url": "https://files.pythonhosted.org/packages/f1/70/7703c29685631f5a7590aa73f1f1d3fa9a380e654b86af429e0934a32f7d/idna-3.10.tar.gz",
+        "yanked": false,
+        "yanked_reason": null
+      }
+    ],
+    "3.21": [
+      {
+        "comment_text": null,
+        "core-metadata": {
+          "sha256": "d139d2b2726f277fe22152598eb8ff622e31d723a5afe021308d50e6cbb62647"
+        },
+        "digests": {
+          "blake2b_256": "1ab23b613e8a32f9de30d202ae40031f4946248eb716797a3ecb4fc9d9610ef5",
+          "md5": "0f420531ac68b26e3e942f1fe00380a3",
+          "sha256": "387ab0bbea1ee7a196ea5b24eb007bad0242cc3127fe96713939942bc9e720d7"
+        },
+        "downloads": -1,
+        "filename": "idna-3.21-py3-none-any.whl",
+        "has_sig": false,
+        "md5_digest": "0f420531ac68b26e3e942f1fe00380a3",
+        "packagetype": "bdist_wheel",
+        "python_version": "py3",
+        "requires_python": ">=3.10",
+        "size": 69750,
+        "upload_time": "2026-12-04T01:41:55",
+        "upload_time_iso_8601": "2026-12-04T01:41:55.252470Z",
+        "url": "https://files.pythonhosted.org/packages/1a/b2/3b613e8a32f9de30d202ae40031f4946248eb716797a3ecb4fc9d9610ef5/idna-3.21-py3-none-any.whl",
+        "yanked": false,
+        "yanked_reason": null
+      },
+      {
+        "comment_text": null,
+        "core-metadata": false,
+        "digests": {
+          "blake2b_256": "7bf249de8a3ad60ecb57466235a74f9446cf644604ae187b9d8bde736ba95a62",
+          "md5": "83dc2883fbf488668ddd4e08148223a4",
+          "sha256": "13c8b14853c5c336eaab526f3390817e9c8fcd8fa175abdd1a7480a5c94f99cb"
+        },
+        "downloads": -1,
+        "filename": "idna-3.21.tar.gz",
+        "has_sig": false,
+        "md5_digest": "83dc2883fbf488668ddd4e08148223a4",
+        "packagetype": "sdist",
+        "python_version": "source",
+        "requires_python": ">=3.10",
+        "size": 225738,
+        "upload_time": "2026-12-04T01:41:56",
+        "upload_time_iso_8601": "2026-12-04T01:41:56.416604Z",
+        "url": "https://files.pythonhosted.org/packages/7b/f2/49de8a3ad60ecb57466235a74f9446cf644604ae187b9d8bde736ba95a62/idna-3.21.tar.gz",
+        "yanked": false,
+        "yanked_reason": null
+      }
+    ],
+    "3.22": [
+      {
+        "comment_text": null,
+        "core-metadata": {
+          "sha256": "cd6f4b1f0b35d68da5da0e00fafbc5880c3624709bc4cf77759b34e3608e0416"
+        },
+        "digests": {
+          "blake2b_256": "30a7caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb",
+          "md5": "4db9ad6a0ba76d52bf94a4b5b4a70e4b",
+          "sha256": "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4"
+        },
+        "downloads": -1,
+        "filename": "idna-3.22-py3-none-any.whl",
+        "has_sig": false,
+        "md5_digest": "4db9ad6a0ba76d52bf94a4b5b4a70e4b",
+        "packagetype": "bdist_wheel",
+        "python_version": "py3",
+        "requires_python": ">=3.10",
+        "size": 70668,
+        "upload_time": "2026-12-10T23:00:31",
+        "upload_time_iso_8601": "2026-12-10T23:00:31.536272Z",
+        "url": "https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl",
+        "yanked": false,
+        "yanked_reason": null
+      },
+      {
+        "comment_text": null,
+        "core-metadata": false,
+        "digests": {
+          "blake2b_256": "f49383426e4c44739bb1a111a50d9bbb4a6153da9626b0a662a5abf646d95a02",
+          "md5": "d9d60d55416916bb0d983709ebe54937",
+          "sha256": "136575f565152762663bf6bd8c7f11b78fc2e31c9b7bc2305c5a7bc61b7788ed"
+        },
+        "downloads": -1,
+        "filename": "idna-3.22.tar.gz",
+        "has_sig": false,
+        "md5_digest": "d9d60d55416916bb0d983709ebe54937",
+        "packagetype": "sdist",
+        "python_version": "source",
+        "requires_python": ">=3.10",
+        "size": 227462,
+        "upload_time": "2026-12-10T23:00:32",
+        "upload_time_iso_8601": "2026-12-10T23:00:32.737868Z",
+        "url": "https://files.pythonhosted.org/packages/f4/93/83426e4c44739bb1a111a50d9bbb4a6153da9626b0a662a5abf646d95a02/idna-3.22.tar.gz",
+        "yanked": false,
+        "yanked_reason": null
+      }
+    ]
+  },
+  "urls": [
+    {
+      "comment_text": null,
+      "core-metadata": {
+        "sha256": "cd6f4b1f0b35d68da5da0e00fafbc5880c3624709bc4cf77759b34e3608e0416"
+      },
+      "digests": {
+        "blake2b_256": "30a7caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb",
+        "md5": "4db9ad6a0ba76d52bf94a4b5b4a70e4b",
+        "sha256": "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4"
+      },
+      "downloads": -1,
+      "filename": "idna-3.22-py3-none-any.whl",
+      "has_sig": false,
+      "md5_digest": "4db9ad6a0ba76d52bf94a4b5b4a70e4b",
+      "packagetype": "bdist_wheel",
+      "python_version": "py3",
+      "requires_python": ">=3.10",
+      "size": 70668,
+      "upload_time": "2026-12-10T23:00:31",
+      "upload_time_iso_8601": "2026-12-10T23:00:31.536272Z",
+      "url": "https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl",
+      "yanked": false,
+      "yanked_reason": null
+    },
+    {
+      "comment_text": null,
+      "core-metadata": false,
+      "digests": {
+        "blake2b_256": "f49383426e4c44739bb1a111a50d9bbb4a6153da9626b0a662a5abf646d95a02",
+        "md5": "d9d60d55416916bb0d983709ebe54937",
+        "sha256": "136575f565152762663bf6bd8c7f11b78fc2e31c9b7bc2305c5a7bc61b7788ed"
+      },
+      "downloads": -1,
+      "filename": "idna-3.22.tar.gz",
+      "has_sig": false,
+      "md5_digest": "d9d60d55416916bb0d983709ebe54937",
+      "packagetype": "sdist",
+      "python_version": "source",
+      "requires_python": ">=3.10",
+      "size": 227462,
+      "upload_time": "2026-12-10T23:00:32",
+      "upload_time_iso_8601": "2026-12-10T23:00:32.737868Z",
+      "url": "https://files.pythonhosted.org/packages/f4/93/83426e4c44739bb1a111a50d9bbb4a6153da9626b0a662a5abf646d95a02/idna-3.22.tar.gz",
+      "yanked": false,
+      "yanked_reason": null
+    }
+  ],
+  "vulnerabilities": [],
+  "_slopguard_note": {
+    "trimmed": true,
+    "source": "https://pypi.org/pypi/idna/json",
+    "probed": "2026-12-17",
+    "original_release_count": 45,
+    "kept_releases": [
+      "0.1",
+      "0.2",
+      "3.10",
+      "3.21",
+      "3.22"
+    ],
+    "info_fields_kept": [
+      "name",
+      "version",
+      "author",
+      "author_email",
+      "maintainer",
+      "maintainer_email",
+      "summary",
+      "home_page",
+      "project_urls",
+      "license",
+      "requires_python",
+      "yanked",
+      "yanked_reason",
+      "package_url",
+      "project_url",
+      "release_url"
+    ],
+    "original_info_fields": [
+      "author",
+      "author_email",
+      "bugtrack_url",
+      "classifiers",
+      "description",
+      "description_content_type",
+      "docs_url",
+      "download_url",
+      "downloads",
+      "dynamic",
+      "home_page",
+      "keywords",
+      "license",
+      "license_expression",
+      "license_files",
+      "maintainer",
+      "maintainer_email",
+      "name",
+      "package_url",
+      "platform",
+      "project_url",
+      "project_urls",
+      "provides_extra",
+      "release_url",
+      "requires_dist",
+      "requires_python",
+      "summary",
+      "version",
+      "yanked",
+      "yanked_reason"
+    ],
+    "emails_redacted": true,
+    "releases_key_order_note": "Original releases object keys are NOT in version order (e.g. '3.7','3.8','3.9' come after '3.22' in the raw response); '0.1' has an empty file list."
+  }
+}
