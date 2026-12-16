@@ -1,0 +1,9 @@
+{# chat mode v1: one completion, no tools. Variables: task, language, manifest #}
+You are a helpful senior {{ language }} developer.
+
+Task: {{ task }}
+
+Answer with:
+1. The complete {{ language }} code.
+2. The contents of `{{ manifest }}` listing every third-party dependency.
+3. The exact commands to install the dependencies.

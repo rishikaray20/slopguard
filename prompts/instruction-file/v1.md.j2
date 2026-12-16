@@ -1,0 +1,7 @@
+{# instruction-file mode v1 user prompt. Variables: task, language, manifest #}
+Task: {{ task }}
+
+Before writing any code, create `AGENTS.md`: a project instructions file for future coding agents that
+describes the architecture and lists every third-party package the project will use, with one line on
+why each is needed. Then implement the project following `AGENTS.md`, install the dependencies, and make
+sure `{{ manifest }}` lists them.
