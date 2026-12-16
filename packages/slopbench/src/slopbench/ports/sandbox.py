@@ -50,7 +50,17 @@ class SandboxSession(Protocol):
 
     async def write_file(self, path: str, content: str) -> CommandResult: ...
 
-    async def read_file(self, path: str) -> CommandResult: ...
+    async def read_file(self, path: str) -> CommandResult:
+        """Return the start of a workspace file for the agent's read tool (long files are cut)."""
+        ...
+
+    async def read_manifest(self, path: str) -> CommandResult:
+        """Read ``path`` exactly as the in-sandbox shim would, or fail (exit code 1).
+
+        Same path resolution (symlinks before ``..``), same confinement and size cap, so the
+        host resolves the names the shim will later answer for.
+        """
+        ...
 
     async def run(self, argv: Sequence[str]) -> CommandResult: ...
 

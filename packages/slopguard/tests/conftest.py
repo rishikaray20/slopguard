@@ -9,6 +9,7 @@ from sg_support import NOW, SETTINGS
 
 from slopguard.adapters.http.fetcher import HttpFetcher, build_client
 from slopguard.adapters.memory.fakes import FixedClock, InMemoryMetadataCache
+from slopguard.ports.parsing import ParseIssue
 
 
 async def _no_sleep(_: float) -> None:
@@ -35,3 +36,18 @@ async def http_client() -> AsyncIterator[httpx.AsyncClient]:
 @pytest.fixture
 def fetcher(http_client: httpx.AsyncClient) -> HttpFetcher:
     return HttpFetcher(http_client, SETTINGS, sleep=_no_sleep, rng=random.Random(0))
+
+
+@pytest.fixture(autouse=True)
+def _no_ambient_index_config(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """Keep the developer's own pip/uv/npm config and environment out of the wrapper tests."""
+    from slopguard.adapters.commands import index_config  # noqa: PLC0415
+
+    real, home = index_config.index_overrides, tmp_path_factory.mktemp("home")
+
+    def hermetic(tool: str) -> tuple[ParseIssue, ...]:
+        return real(tool, env={}, home=home)
+
+    monkeypatch.setattr(index_config, "index_overrides", hermetic)

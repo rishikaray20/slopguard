@@ -1,5 +1,10 @@
-"""Composition root for measurement campaigns: chooses fakes or live adapters from config."""
+"""Composition root for measurement campaigns: chooses fakes or live adapters from config.
 
+A live Docker sandbox only starts from a pinned image: ``docker.image_id`` or an
+``image@sha256:`` reference. A mutable tag alone is refused.
+"""
+
+import re
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
@@ -33,6 +38,7 @@ from slopguard.bootstrap.parsing import install_parsers, manifest_parsers
 from slopguard.domain.ecosystem import EcosystemRegistry, builtin_ecosystems
 from slopguard.domain.names import NPM, PYPI
 
+_DIGEST_REFERENCE = re.compile(r"@sha256:[0-9a-f]{64}$")
 LANGUAGE_ECOSYSTEM = {Language.PYTHON: PYPI, Language.JAVASCRIPT: NPM}
 
 
@@ -71,7 +77,10 @@ async def _agents(config: CampaignConfig, stack: AsyncExitStack) -> dict[str, Co
     stack.push_async_callback(client.aclose)
     agents: dict[str, CodingAgent] = {}
     for model in config.models:
-        agent = OllamaAgent(client, model_ref(model), model.protocol, config.ollama.num_ctx)
+        agent = OllamaAgent(
+            client, model_ref(model), model.protocol, config.ollama.num_ctx,
+            num_predict=config.ollama.num_predict,
+        )  # fmt: skip
         if config.ollama.verify_digests:
             await agent.verify_digest()
         agents[model.tag] = agent
@@ -85,6 +94,12 @@ def _sandbox(config: CampaignConfig) -> Sandbox:
         msg = "sandbox: docker requires a docker section"
         raise ValueError(msg)
     docker = config.docker
+    if docker.image_id is None and _DIGEST_REFERENCE.search(docker.image) is None:
+        msg = (
+            "sandbox: refusing the mutable image reference "
+            f"{docker.image!r}; set docker.image_id or use an image@sha256:<digest> reference"
+        )
+        raise ValueError(msg)
     return DockerSandbox(
         DockerSettings(docker.image, memory=docker.memory, cpus=docker.cpus, pids=docker.pids,
                        snapshot_dir=docker.snapshot_dir, image_id=docker.image_id)
@@ -112,8 +127,8 @@ async def open_campaign(config: CampaignConfig) -> AsyncIterator[Campaign]:
         sources = await stack.enter_async_context(open_fact_sources(config.registry, ecosystems))
         existence = sources.existence
 
-        def guard(session: OracleSession) -> SandboxSession:
-            return ResolvingSession(session, parsers, manifests, existence, session)
+        def guard(session: OracleSession, world: RegistryWorld) -> SandboxSession:
+            return ResolvingSession(session, parsers, manifests, existence, session, world)
 
         store = DuckDbResultsStore(config.store_path)
         stack.callback(store.close)

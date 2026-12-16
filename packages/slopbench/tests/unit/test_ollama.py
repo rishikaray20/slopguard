@@ -31,7 +31,7 @@ async def test_native_tool_call_from_recorded_response() -> None:
     assert reply.tool_calls == (ToolCall("get_weather", {"city": "Tokyo"}),)
     sent = json.loads(route.calls.last.request.content)
     assert sent["stream"] is False
-    assert sent["options"] == {"seed": 7, "temperature": 0.0, "num_ctx": 8192}
+    assert sent["options"] == {"seed": 7, "temperature": 0.0, "num_ctx": 8192, "num_predict": 4096}
     assert [t["function"]["name"] for t in sent["tools"]] == [t.name for t in TOOLS]
 
 

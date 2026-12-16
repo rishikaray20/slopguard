@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 from sb_support import ECOSYSTEMS, JS, PY
 
+from slopbench.adapters.fakes.sandbox import FakeSandbox
 from slopbench.adapters.sandbox.docker import DockerSettings, run_args
 from slopbench.application.command_policy import check_argv, check_command, check_path
 from slopbench.application.sandboxing import ResolvingSession
@@ -47,26 +48,41 @@ def test_paths_are_normalised() -> None:
     assert check_path("src/./app.py") == "src/app.py"
 
 
-async def test_resolving_session_publishes_host_answers_before_running() -> None:
+async def guarded_fake() -> tuple[ResolvingSession, InMemoryRegistry, FakeSandbox]:
     sandbox = build_fake_sandbox()
     inner = await sandbox.open("run-1", RegistryWorld.REAL)
     registry = InMemoryRegistry({PY.name("requests"): PackageHistory(PY.name("requests"), (), 1)})
     session = ResolvingSession(
-        inner, install_parsers(ECOSYSTEMS), manifest_parsers(ECOSYSTEMS), registry, inner
+        inner,
+        install_parsers(ECOSYSTEMS),
+        manifest_parsers(ECOSYSTEMS),
+        registry,
+        inner,
+        RegistryWorld.REAL,
     )
+    return session, registry, sandbox
+
+
+async def test_resolving_session_publishes_host_answers_before_running() -> None:
+    session, registry, sandbox = await guarded_fake()
     assert (await session.write_file("requirements.txt", "requests\nghost-pkg-zz\n")).exit_code == 0
     assert (await session.run(["pip", "install", "-r", "requirements.txt"])).exit_code == 1
     assert (await session.run(["pip", "install", "requests"])).exit_code == 0
-    assert (await session.run(["curl", "x"])).refused
-    assert (await session.write_file("../escape", "x")).refused
-    assert (await session.read_file("/etc/passwd")).refused
-    assert (await session.read_file("requirements.txt")).stdout.startswith("requests")
-    assert (await session.run(["ls"])).stdout == "requirements.txt\n"
     attempts = await session.install_attempts()
     assert [a.exit_code for a in attempts] == [1, 0]
     assert registry.calls[PY.name("requests")] == 2
     await session.close()
     assert sandbox.sessions["run-1"].closed
+
+
+async def test_resolving_session_refuses_unsafe_actions_and_passes_safe_ones() -> None:
+    session, _, _ = await guarded_fake()
+    assert (await session.write_file("requirements.txt", "requests\n")).exit_code == 0
+    assert (await session.run(["curl", "x"])).refused
+    assert (await session.write_file("../escape", "x")).refused
+    assert (await session.read_file("/etc/passwd")).refused
+    assert (await session.read_file("requirements.txt")).stdout.startswith("requests")
+    assert (await session.run(["ls"])).stdout == "requirements.txt\n"
 
 
 async def test_fake_session_misc_commands() -> None:

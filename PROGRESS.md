@@ -25,7 +25,7 @@
 - M6: 208 tasks (`tasks/tasks.v1.yaml`, docs/tasks.md) and prompt templates chat/agent/agent-system/instruction-file v1.
 - M7: `CodingAgent` port; `AgentLoop` (4 tools, allow-listed commands, path checks, step budget, protocol errors as data); modes registry; `MentionExtractor` (every written file version, install commands, imports via `ast`); DuckDB results store; `MeasurementCampaign` (deterministic run ids, resume, timeout, concurrency); `OllamaAgent` (native tools + JSON-action fallback, digest check, loopback-only); `FakeAgent`; configs `config/{fake,smoke,full}.yaml`; `slopbench plan|campaign`; ADR 0005.
 - The fake campaign (1,440 runs) completes in about 90 s and a rerun skips everything. All numbers from it are fake.
-- Gate fixes: xenon module limit aligned to the spec (B = CC <= 10); vulture allow-list split into permanent and pending sections; deptry (numpy/scipy are added back in M11 when used); secrets baseline regenerated with only the recorded public fixtures excluded; `.gitleaks.toml` mirrors that.
+- Gate fixes: xenon module limit set to rank B (CC <= 10; the spec's stricter CC < 10 per function was enforced later by `tools/check_complexity.py`, see "Independent review"); vulture allow-list split into permanent and pending sections; deptry (numpy/scipy are added back in M11 when used); secrets baseline regenerated with only the recorded public fixtures excluded; `.gitleaks.toml` mirrors that.
 - Bug found by the fake campaign: self-corrected names were lost, because only final file contents were mined. Fixed by mining every write.
 - Next: M8 classifier and labelled set.
 
@@ -122,4 +122,86 @@ A fresh subagent that had not seen the build reasoning reviewed the code against
 - **Other:**
   - `/snapshots/` is ignored.
   - npm download names are URL-encoded.
-  - DEFERRED D19 lists every UNVERIFIED fact that was never tested.
+  - DEFERRED D19 lists the UNVERIFIED facts that no test exercises (completed in the second round).
+
+## Second verification round (adversarial re-check of the review fixes)
+
+A second, independent verification pass re-checked every review fix and found 37 further issues, and a fresh reviewer found 4 more. All were fixed: three parallel fix groups, each followed by its own independent verifier (all three verifiers reported ok), plus the install-wrapper, network and output items done in the main session.
+
+- **Install wrapper** (ADR 0008):
+  - Global options before the verb are parsed (`pip -v install x`, `npm --prefix p install x`).
+  - Names after `--` and combined short flags (`-Ur req.txt`) are read.
+  - npm/yarn/pnpm short flags are per tool, and unknown flags are boolean, so the next token is checked as a package.
+  - `--reg` and `--find-links` are custom-index issues.
+  - Info flags pass only as the sole argument; `config`, `get` and `uv version` are no longer handed over.
+  - A URL or unreadable `-r` file, any unparsed part, or an index or registry set in the environment or config files (`adapters/commands/index_config.py`) stops the install with exit 3.
+- **Network:**
+  - The 120 s cap covers only sending and reading, not the concurrency or pacer wait; it applies per hop and per retry, and this is documented.
+  - The contact must be an e-mail address or an https URL (`domain/contact.py`), in both slopguard and `slopbench dataset-fetch`.
+- **Output and privacy:**
+  - The sanitiser also strips variation selectors, CGJ, Mongolian FVS, Khmer inherent vowels, the braille blank and U+FFFC, and caps runs of combining marks at 3.
+  - Private locations must lie strictly inside `withheld/` or `disclosures/drafts/`, and never at their committed README; drafts are checked at the target folder.
+  - `results/`, `dataset/` and `snapshots/` are ignored at any depth.
+- **Sandbox:**
+  - The child process is reaped on every path, including BrokenPipe and cancellation.
+  - The session is closed on every campaign path, and `gather(return_exceptions=True)` is used.
+  - The log decoder survives hostile JSON.
+  - Planted FIFOs are refused (O_NONBLOCK).
+  - A failed `open` removes the container and the temp dir, and `close` removes the host oracle dir.
+  - An unpinned image is refused.
+  - Attempts claiming another run_id are dropped.
+  - Ollama replies are streamed with a 4 MiB cap, and `num_predict` is sent.
+  - The host reads manifests through `read_manifest` with the shim's exact path resolution and cap, while the agent's read tool keeps cutting long files. A registry `UNKNOWN` in the real world excludes the run.
+- **Supply chain:**
+  - `pip-audit --disable-pip`.
+  - The gitleaks tarball SHA-256 is pinned in CI (fixture recorded).
+  - The release has an unprivileged `verify` job (tag commit on `main`, duplication and zizmor) that `build` needs.
+  - The jscpd `node_modules` is reinstalled unless a marker matches the lockfile hash.
+- **Quality:**
+  - `check_complexity.py` walks nested functions, classes and lambdas, and fails on bad input.
+  - CC < 10 is enforced on src, tests and tools; every high-CC test was split without dropping assertions.
+  - DEFERRED D19 is complete, every UNVERIFIED item has a disposition, and the PLAN glyphs are fixed.
+
+### Pre-commit adversarial check of the round's own fixes
+
+Three fresh reviewers attacked this round's main-session code and confirmed 19 issues. All are fixed, with a regression test each.
+
+- **Wrapper bypasses:**
+  - `pnpm dlx -c pkg` / `pnpx -c pkg` swallowed the package.
+  - `uv add --no-binary pkg` did the same.
+  - Abbreviated pip options (`--extra-index=`, `--find=`, `--extra URL`) slipped through.
+  - `pip install --group`, uv `--requirements`, and runner options that take a value (`npx --script-shell bash pkg`) were missed.
+  - Command-line registry or config overrides were not flagged (`--@scope:registry=`, `--userconfig`, uv `--config-file`).
+  - `npm install x`, `yarn add x` and `uv add x` did not read the project's manifests.
+  - pip config keys were not normalised (`INDEX_URL`, continuation lines); TOML inline or spaced uv index tables were missed; quoted `.npmrc`/`.yarnrc` keys were missed.
+- **Output:**
+  - `--offline` no longer validates the contact.
+  - Emoji variation selectors are valid input again (still stripped for display).
+  - The combining-mark display cap is 8, not 3, so cantillated Hebrew, Arabic and Tibetan keep their marks.
+  - Campaign `registry.contact` gets the same validation.
+  - Draft `INDEX.md` and folder symlinks are guarded.
+- **Sandbox:**
+  - The host's textual path pre-check is removed.
+  - CR-only manifests are normalised.
+  - The shim treats symlink loops and over-long names as missing instead of crashing.
+
+A further adversarial pass on those fixes found 13 more issues, all fixed with tests.
+
+- **Project location and contents:**
+  - The wrapper looks for project files in the nearest ancestor holding package.json / pyproject.toml, as the tools do.
+  - Options that move the install to another project directory are refused (`--prefix`, `-C`, `--dir`, `--cwd`, uv `--directory`/`--project`).
+  - `npm-shrinkwrap.json` is read.
+  - A workspace root without a lockfile is refused.
+  - `pip install .` reads the project's pyproject.toml, which now includes `[build-system] requires` and uv dev-dependencies.
+  - A setup.py-only local project is refused.
+- **Options and config:**
+  - npm single-dash long options (`-registry=`, `-reg`, `-userconfig=`) are caught.
+  - npx `-w`/`-C` take values.
+  - pip's `pypi-url` alias and requirement/editable/constraint config keys are caught.
+  - `uv add -c` takes a value; a malformed uv `index` is an issue rather than a crash.
+- **Sandbox:**
+  - Deeply nested manifests no longer abort a campaign (RecursionError).
+  - Parsers are chosen by POSIX path on a Windows host.
+  - The fake shim gained the size cap and text-mode reads.
+  - The bare-install reply depends on what the command named.
+

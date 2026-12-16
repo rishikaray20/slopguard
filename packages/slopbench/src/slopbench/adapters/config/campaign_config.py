@@ -26,6 +26,7 @@ class ModelConfig(_Strict):
 class OllamaConfig(_Strict):
     base_url: str = "http://127.0.0.1:11434"
     num_ctx: int = Field(8192, ge=2048, le=131072)
+    num_predict: int = Field(4096, ge=64, le=32768)  # generation cap per reply (tokens)
     request_timeout_seconds: float = Field(300.0, gt=0, le=3600)
     verify_digests: bool = True
 
@@ -50,7 +51,8 @@ class DockerConfig(_Strict):
     cpus: str = "1.0"
     pids: int = Field(128, ge=16, le=4096)
     snapshot_dir: Path | None = None
-    image_id: str | None = Field(None, pattern=r"^sha256:[0-9a-f]{64}$")  # DEFERRED D2
+    # Required for a live campaign unless ``image`` is an ``@sha256:`` reference (DEFERRED D2).
+    image_id: str | None = Field(None, pattern=r"^sha256:[0-9a-f]{64}$")
 
 
 class RegistryConfig(_Strict):

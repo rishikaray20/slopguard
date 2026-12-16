@@ -5,6 +5,7 @@ commands go to the shim logic, a few read-only utilities are simulated, everythi
 answers "not available".
 """
 
+import posixpath
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
@@ -15,6 +16,7 @@ from slopguard.domain.commands import program_name
 from slopguard.domain.names import PackageName
 from slopguard.domain.registry import Existence
 
+MAX_FILE_BYTES = 1024 * 1024  # LocalWorkspace's MAX_WORKSPACE_FILE (a test keeps them equal)
 INSTALLERS = frozenset({"pip", "pip3", "python", "python3", "uv", "npm", "npx", "yarn", "pnpm"})
 
 
@@ -23,7 +25,16 @@ class MemoryWorkspace:
     files: dict[str, str] = field(default_factory=dict)
 
     def read_text(self, relative_path: str) -> str | None:
-        return self.files.get(relative_path)
+        """Resolve like LocalWorkspace (relative or /workspace-absolute; no symlinks here)."""
+        # normpath keeps a leading "//"; the real filesystem treats it as "/"
+        joined = "/" + posixpath.normpath(posixpath.join("/workspace", relative_path)).lstrip("/")
+        if not joined.startswith("/workspace/"):
+            return None
+        text = self.files.get(joined.removeprefix("/workspace/"))
+        if text is None or len(text.encode("utf-8")) > MAX_FILE_BYTES:
+            return None  # LocalWorkspace's cap
+        # LocalWorkspace reads in text mode: universal newlines
+        return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 @dataclass
@@ -70,6 +81,9 @@ class FakeSession:
             if text is not None
             else CommandResult(1, "", f"cat: {path}: No such file or directory")
         )
+
+    async def read_manifest(self, path: str) -> CommandResult:
+        return await self.read_file(path)  # the fake shim looks the raw path up the same way
 
     async def run(self, argv: Sequence[str]) -> CommandResult:
         program = program_name(argv[0])

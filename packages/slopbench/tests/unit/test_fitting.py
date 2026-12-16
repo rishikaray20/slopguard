@@ -22,7 +22,7 @@ from slopguard.adapters.config.policy_yaml import dump_policy, load_policy, pars
 from slopguard.adapters.memory.fakes import FixedClock
 from slopguard.bootstrap.guard import build_guard
 from slopguard.domain.errors import DomainError
-from slopguard.domain.policy import FailureModes
+from slopguard.domain.policy import FailureModes, Policy
 from slopguard.domain.risk import SignalId
 
 A, B, C = SignalId("age"), SignalId("downloads"), SignalId("typosquat")
@@ -35,17 +35,21 @@ def synthetic() -> list[Example]:
     return benign + risky
 
 
+def _assert_false_blocks_bounded(policy: Policy, examples: list[Example]) -> None:
+    benign = [normalised_score(e.scores, policy.weights) for e in examples if not e.risky]
+    risky = [normalised_score(e.scores, policy.weights) for e in examples if e.risky]
+    assert sum(s >= policy.block_threshold for s in benign) <= 0.01 * len(benign)
+    assert all(s >= policy.block_threshold for s in risky)
+    assert policy.warn_threshold <= policy.block_threshold
+
+
 def test_fit_learns_informative_signals_and_bounds_false_blocks() -> None:
     examples = synthetic()
     policy = fit_policy(examples, [A, B, C], FAST, FailureModes())
     assert math.isclose(math.fsum(policy.weights.values()), 1.0)
     assert all(w >= 0 for w in policy.weights.values())
     assert policy.weight(C) == 0.0  # uninformative signal gets no weight
-    benign = [normalised_score(e.scores, policy.weights) for e in examples if not e.risky]
-    risky = [normalised_score(e.scores, policy.weights) for e in examples if e.risky]
-    assert sum(s >= policy.block_threshold for s in benign) <= 0.01 * len(benign)
-    assert all(s >= policy.block_threshold for s in risky)
-    assert policy.warn_threshold <= policy.block_threshold
+    _assert_false_blocks_bounded(policy, examples)
 
 
 def test_fit_needs_both_classes() -> None:

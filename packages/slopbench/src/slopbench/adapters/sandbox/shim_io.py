@@ -17,6 +17,17 @@ from slopguard.domain.registry import Existence
 
 MAX_LINE_BYTES = 256 * 1024
 MAX_WORKSPACE_FILE = 1024 * 1024
+# Everything decoding sandbox-writable JSON can raise: malformed or deeply nested JSON
+# (RecursionError), wrong shapes, bad values. One bad line is skipped, never fatal to the host.
+_UNTRUSTED_PARSE_ERRORS = (
+    ValueError,
+    KeyError,
+    TypeError,
+    AttributeError,
+    IndexError,
+    RecursionError,
+    DomainError,
+)
 
 
 def encode_attempt(attempt: InstallAttempt) -> str:
@@ -55,7 +66,7 @@ def decode_attempts(lines: Iterable[str]) -> list[InstallAttempt]:
             continue
         try:
             attempts.append(decode_attempt(line))
-        except (ValueError, KeyError, TypeError, DomainError):
+        except _UNTRUSTED_PARSE_ERRORS:
             continue
     return attempts
 
@@ -103,7 +114,7 @@ class FileOracle:
             try:
                 data = json.loads(line)
                 out[(str(data["ecosystem"]), str(data["name"]))] = Existence(data["existence"])
-            except (ValueError, KeyError, TypeError):
+            except _UNTRUSTED_PARSE_ERRORS:
                 continue
         return out
 
@@ -119,9 +130,17 @@ class LocalWorkspace:
         self._root = root.resolve()
 
     def read_text(self, relative_path: str) -> str | None:
-        target = (self._root / relative_path).resolve()
-        if not target.is_relative_to(self._root) or not target.is_file():
+        """Return the file's text, or None when it cannot be read (the shim then says so).
+
+        A symlink loop (RuntimeError), a name too long, a NUL (ValueError) or any other OS
+        error is "missing", never a traceback that would lose the install-log line.
+        """
+        try:
+            target = (self._root / relative_path).resolve()
+            if not target.is_relative_to(self._root) or not target.is_file():
+                return None
+            if target.stat().st_size > MAX_WORKSPACE_FILE:
+                return None
+            return target.read_text(encoding="utf-8", errors="replace")
+        except (OSError, RuntimeError, ValueError):
             return None
-        if target.stat().st_size > MAX_WORKSPACE_FILE:
-            return None
-        return target.read_text(encoding="utf-8", errors="replace")

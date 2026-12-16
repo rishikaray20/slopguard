@@ -16,5 +16,5 @@ Verdicts:
 |---|---|
 | `/-/v1/search` returns `objects[].package.name` and `objects[].downloads.weekly` | VERIFIED |
 | Max page size 250 | VERIFIED (documented; 251 not rejected, so treat 250 as the cap) |
-| `popularity=1.0` weighting still affects ranking | UNVERIFIED (results look popularity-ordered, but the parameter's effect was not isolated) |
-| npm publishes an official "top N packages" list | UNVERIFIED (none found; the index is seeded from search results plus bulk downloads) |
+| `popularity=1.0` weighting still affects ranking | UNVERIFIED (results look popularity-ordered, but the parameter's effect was not isolated; probe in DEFERRED D19) |
+| npm publishes an official "top N packages" list | UNVERIFIED (none found; the index is seeded from search results plus bulk downloads; re-check in DEFERRED D19) |

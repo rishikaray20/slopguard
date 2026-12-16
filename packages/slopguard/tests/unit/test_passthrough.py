@@ -35,7 +35,6 @@ UNMODELLED_INSTALLS = [
     ["uv", "run", "--with", "x", "python"],
     ["uv", "pip", "sync", "r.txt"],
     ["uv", "sync"],
-    ["npm", "--prefix", "p", "install", "x"],  # global options before the verb: not modelled
 ]
 SAFE = [
     ["pip"],

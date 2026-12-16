@@ -9,6 +9,7 @@ the run's log.
 from collections.abc import Mapping, Sequence
 from typing import Protocol
 
+from slopbench.application.sandboxing import parse_untrusted, posix_key
 from slopbench.domain.experiment import RegistryWorld
 from slopbench.domain.observations import InstallAttempt, InstallOutcome
 from slopbench.ports.sandbox import (
@@ -138,15 +139,33 @@ class ShimService:
         )
 
     def _expand(self, request: InstallRequest) -> tuple[tuple[Requirement, ...], str | None]:
+        """Expand argv and manifests into requirements, or name the first missing manifest.
+
+        Optional manifests (``package.json`` for a bare ``npm install``) are read if present;
+        if none is and nothing else was asked for, the first counts as missing.
+        """
         collected = list(request.requirements)
         for path in request.manifest_files:
             text = self._workspace.read_text(path)
             if text is None:
                 return tuple(collected), path
-            parser = next((m for m in self._manifests if m.handles(path)), None)
-            if parser is not None:
-                collected.extend(parser.parse(path, text).requirements)
-        return tuple(collected), None
+            collected.extend(self._parse(path, text))
+        found = self._optional(request.optional_manifests)
+        named_nothing = not request.requirements and not request.issues
+        if found is None and named_nothing:  # a bare install with no project file
+            return (), request.optional_manifests[0]
+        return (*collected, *(found or ())), None
+
+    def _optional(self, paths: Sequence[str]) -> list[Requirement] | None:
+        """Parse the optional manifests present; None if some were listed but none exists."""
+        present = [(p, t) for p in paths if (t := self._workspace.read_text(p)) is not None]
+        if paths and not present:
+            return None
+        return [r for path, text in present for r in self._parse(path, text)]
+
+    def _parse(self, path: str, text: str) -> Sequence[Requirement]:
+        parser = next((m for m in self._manifests if m.handles(posix_key(path))), None)
+        return parse_untrusted(parser, path, text) if parser is not None else ()
 
     def _available(self, ref: PackageRef, world: RegistryWorld) -> bool:
         if world is RegistryWorld.SQUATTED:

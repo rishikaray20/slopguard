@@ -36,7 +36,10 @@ type Sleeper = Callable[[float], Awaitable[None]]
 class HttpSettings:
     user_agent: str
     timeout_seconds: float = 15.0  # per phase (connect, each read, write, pool)
-    total_seconds: float = 120.0  # whole request incl. redirects, so a slow trickle ends too
+    # Wall-clock cap on one send plus reading its body, so a slow trickle ends too. Waiting for
+    # a concurrency slot or the per-host pacer is not counted; each redirect hop and each retry
+    # gets its own cap (at most (MAX_REDIRECTS + 1) * (max_retries + 1) caps per request).
+    total_seconds: float = 120.0
     max_bytes: int = 64 * 1024 * 1024
     max_retries: int = 4
     backoff_base: float = 0.5
@@ -236,8 +239,7 @@ class HttpFetcher:
         self, method: str, url: str, headers: Mapping[str, str], body: bytes | None
     ) -> _Outcome:
         try:
-            async with asyncio.timeout(self._settings.total_seconds):
-                reply, retry_after = await self._send_following(method, url, headers, body)
+            reply, retry_after = await self._send_following(method, url, headers, body)
         except (httpx.TransportError, TimeoutError) as exc:
             LOG.warning(
                 "transport error",
@@ -275,11 +277,12 @@ class HttpFetcher:
             await self._pacer.wait(urlsplit(url).hostname or "", self._sleep)
             client = self._client.get() if isinstance(self._client, LazyClient) else self._client
             request = client.build_request(method, url, headers=dict(headers), content=body)
-            response = await client.send(request, stream=True)
-            try:
-                return await self._read(response)
-            finally:
-                await response.aclose()
+            async with asyncio.timeout(self._settings.total_seconds):
+                response = await client.send(request, stream=True)
+                try:
+                    return await self._read(response)
+                finally:
+                    await response.aclose()
 
     async def _read(self, response: httpx.Response) -> tuple[HttpReply, str | None, float | None]:
         status = response.status_code

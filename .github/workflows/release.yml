@@ -19,8 +19,47 @@ env:
   PYTHONUTF8: "1"
 
 jobs:
+  verify:
+    # Unprivileged (contents: read only): a tag can be pushed on any commit, and ci.yml runs
+    # only on main and PRs, so the release re-checks provenance and runs the gates that need
+    # npm or zizmor here, outside the job that holds id-token and attestations scopes.
+    name: tag on main, duplication and workflow gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # full history and origin/* branches for the ancestry check
+      - name: Tagged commit must be contained in origin/main
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          commit=$(git rev-parse --verify "HEAD^{commit}")
+          git rev-parse --verify refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$commit" refs/remotes/origin/main; then
+            echo "tag $TAG points at $commit, which is not contained in origin/main" >&2
+            exit 1
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false # no shared cache in a publishing workflow
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.16" # docs/verification/tool-versions.md
+          enable-cache: false # no shared cache in a publishing workflow (cache poisoning)
+      - name: Duplication gate (npm ci --ignore-scripts from tools/jscpd/package-lock.json)
+        run: uv run --locked --no-project python tools/gates.py duplication
+      - run: uv sync --locked --python 3.12
+      - name: Workflow audit (zizmor)
+        run: uv run --locked python tools/gates.py workflows
+
   build:
     name: build, SBOM and provenance
+    needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -46,7 +85,8 @@ jobs:
           fi
       - name: Run every quality gate
         # No npm-based gate (duplication) here: this job holds id-token and attestations
-        # scopes, so it runs only hash-locked Python tooling. CI runs the duplication gate.
+        # scopes, so it runs only hash-locked Python tooling (pip-audit runs with
+        # --disable-pip, so it installs nothing). The verify job runs duplication and zizmor.
         run: uv run --locked python tools/gates.py lint typecheck architecture deadcode deps complexity coverage bench audit secrets
       - name: Build sdist and wheel
         # The build backend comes only from hash-pinned build constraints (tools/release/).

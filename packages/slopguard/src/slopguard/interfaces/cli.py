@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from slopguard.bootstrap.cli import CliOptions
     from slopguard.domain.names import PackageName
     from slopguard.domain.package import Requirement
-    from slopguard.ports.parsing import ParseIssue
+    from slopguard.ports.parsing import InstallRequest, ParseIssue
     from slopguard.ports.report import CheckReport, Location
 
 KNOWN_MANIFESTS = (
@@ -170,26 +170,66 @@ def _unparsed(argv: Sequence[str]) -> int:
 def _guard_install(args: argparse.Namespace) -> int:
     """Check an install command; return 0 to proceed or the exit code to stop with."""
     from slopguard.adapters.output.text import render_text  # noqa: PLC0415
+
+    argv = [args.command, *args.args]
+    request = _parse_install(argv)
+    if request is None:
+        return _unparsed(argv)
+    if missing := [m for m in request.manifest_files if not _local_file(m)]:
+        return _refuse(f"cannot read {missing[0]!r} as a local file")
+    report, issues = _check_install(args, request)
+    code = int(report.exit_code(strict=args.strict)) or (ERROR if issues else 0)
+    if code:
+        reason = "part of it could not be checked" if issues else "nothing was installed"
+        sys.stderr.write(render_text(report) + f"slopguard: install stopped; {reason}.\n")
+    return code
+
+
+def _parse_install(argv: Sequence[str]) -> "InstallRequest | None":
+    from slopguard.bootstrap.cli import parsers  # noqa: PLC0415
+
+    return next((r for c in parsers().commands if (r := c.parse(argv)) is not None), None)
+
+
+def _check_install(
+    args: argparse.Namespace, request: "InstallRequest"
+) -> "tuple[CheckReport, list[ParseIssue]]":
+    """Assess what the install would fetch: argv, named files and present optional files."""
+    from slopguard.adapters.commands.index_config import index_overrides  # noqa: PLC0415
+    from slopguard.adapters.commands.project import (  # noqa: PLC0415
+        implicit_files,
+        local_project_files,
+    )
     from slopguard.application.check import collect  # noqa: PLC0415
     from slopguard.bootstrap.cli import parsers  # noqa: PLC0415
     from slopguard.ports.report import Location  # noqa: PLC0415
 
-    argv = [args.command, *args.args]
-    p = parsers()
-    request = next((r for c in p.commands if (r := c.parse(argv)) is not None), None)
-    if request is None:
-        return _unparsed(argv)
-    manifests = [m for m in request.manifest_files if Path(m).is_file()]
-    collected = collect(_read(manifests), p.manifests)
+    implicit = implicit_files(request.optional_manifests, Path.cwd())
+    local = local_project_files(request.requirements, Path.cwd())
+    manifests = list(dict.fromkeys([*request.manifest_files, *implicit.paths, *local.paths]))
+    collected = collect(_read(manifests), parsers().manifests)
     for requirement in request.requirements:
         collected.add(requirement, Location("command line"))
-    issues = [*request.issues, *collected.issues]
-    report = _run(_assess(args, manifests, collected.by_requirement, issues))
-    code = int(report.exit_code(strict=args.strict))
-    if code:
-        stop = "slopguard: install stopped; nothing was installed.\n"
-        sys.stderr.write(render_text(report) + stop)
-    return code
+    issues = [
+        *request.issues,
+        *implicit.issues,
+        *local.issues,
+        *collected.issues,
+        *index_overrides(request.tool),
+    ]
+    return _run(_assess(args, manifests, collected.by_requirement, issues)), issues
+
+
+def _local_file(path: str) -> bool:
+    """Tell whether ``path`` is an existing regular file; a URL never is."""
+    return "://" not in path and Path(path).is_file()
+
+
+def _refuse(reason: str) -> int:
+    from slopguard.domain.text import sanitize_line  # noqa: PLC0415
+
+    sys.stderr.write(f"slopguard: {sanitize_line(reason, 200)}, so the install was not run.\n")
+    return ERROR
 
 
 def run_real_installer(argv: Sequence[str]) -> int:

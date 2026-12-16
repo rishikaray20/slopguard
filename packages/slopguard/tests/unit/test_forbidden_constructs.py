@@ -27,26 +27,38 @@ def _imports(tree: ast.AST) -> Iterator[str]:
             yield node.module.split(".")[0]
 
 
+def _unsafe_yaml(func: ast.expr) -> str | None:
+    if (
+        isinstance(func, ast.Attribute)
+        and func.attr in UNSAFE_YAML
+        and isinstance(func.value, ast.Name)
+        and func.value.id == "yaml"
+    ):
+        return f"yaml.{func.attr}"
+    return None
+
+
+def _enables_shell(keyword: ast.keyword) -> bool:
+    return keyword.arg == "shell" and not (
+        isinstance(keyword.value, ast.Constant) and keyword.value.value is False
+    )
+
+
+def _call_violations(node: ast.Call) -> Iterator[str]:
+    func = node.func
+    if isinstance(func, ast.Name) and func.id in FORBIDDEN_CALLS:
+        yield f"{func.id}() on line {node.lineno}"
+    yaml_call = _unsafe_yaml(func)
+    if yaml_call is not None:
+        yield f"{yaml_call} on line {node.lineno}"
+    yield from (f"shell= on line {node.lineno}" for k in node.keywords if _enables_shell(k))
+
+
 def _violations(tree: ast.AST) -> Iterator[str]:
     yield from (f"import {m}" for m in _imports(tree) if m in FORBIDDEN_MODULES)
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
-        func = node.func
-        if isinstance(func, ast.Name) and func.id in FORBIDDEN_CALLS:
-            yield f"{func.id}() on line {node.lineno}"
-        if (
-            isinstance(func, ast.Attribute)
-            and func.attr in UNSAFE_YAML
-            and isinstance(func.value, ast.Name)
-            and func.value.id == "yaml"
-        ):
-            yield f"yaml.{func.attr} on line {node.lineno}"
-        for keyword in node.keywords:
-            if keyword.arg == "shell" and not (
-                isinstance(keyword.value, ast.Constant) and keyword.value.value is False
-            ):
-                yield f"shell= on line {node.lineno}"
+        if isinstance(node, ast.Call):
+            yield from _call_violations(node)
 
 
 def test_the_scan_sees_both_packages() -> None:

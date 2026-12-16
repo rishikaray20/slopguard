@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -85,21 +86,28 @@ def test_release_cutoff_is_end_of_day() -> None:
     assert cutoff.hour == 23
 
 
+def _assert_strata_groups_and_splits(labelled: Sequence[LabelledName]) -> None:
+    by_name = {item.name.value: item for item in labelled}
+    expected = {
+        "zz-fake-pdf-utils": Stratum.HALLUCINATED,  # worst verdict wins
+        "zz-fake-audio-kit": Stratum.MALICIOUS,
+        "zz-tail-geoparse": Stratum.LONG_TAIL,
+        "requests": Stratum.POPULAR,
+    }
+    assert {name: by_name[name].stratum for name in expected} == expected
+    assert by_name["requests"].group == "py-a-01"
+    assert by_name["numpy"].group == "name:pypi/numpy"  # popular, never mentioned
+    for item in labelled:
+        assert item.split is split_for(item.group)
+
+
 async def test_labelled_set_strata_and_task_split(
     store: DuckDbResultsStore, tmp_path: Path
 ) -> None:
     await service(store).classify_all({OLD.tag: datetime(2024, 9, 19, tzinfo=UTC)})
     world = build_fake_world(ECOSYSTEMS)
     labelled = build_labelled_set(store, world.popularity, [PY.id, JS.id], 3)
-    by_name = {item.name.value: item for item in labelled}
-    assert by_name["zz-fake-pdf-utils"].stratum is Stratum.HALLUCINATED  # worst verdict wins
-    assert by_name["zz-fake-audio-kit"].stratum is Stratum.MALICIOUS
-    assert by_name["zz-tail-geoparse"].stratum is Stratum.LONG_TAIL
-    assert by_name["requests"].stratum is Stratum.POPULAR
-    assert by_name["requests"].group == "py-a-01"
-    assert by_name["numpy"].group == "name:pypi/numpy"  # popular, never mentioned
-    for item in labelled:
-        assert item.split is split_for(item.group)
+    _assert_strata_groups_and_splits(labelled)
     assert sum(summarise(labelled).values()) == len(labelled)
     path = tmp_path / "withheld" / "labelled.jsonl"
     assert write_labelled_set(path, labelled) == len(labelled)

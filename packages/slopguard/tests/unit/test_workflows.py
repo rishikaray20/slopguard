@@ -33,10 +33,14 @@ def schema(name: str) -> Draft7Validator:
     return Draft7Validator(json.loads((FIXTURES / name).read_text(encoding="utf-8")))
 
 
+def _uses_in_mapping(node: dict[object, object]) -> list[str]:
+    found = [v for k, v in node.items() if k == "uses" and isinstance(v, str)]
+    return found + [u for v in node.values() for u in uses(v)]
+
+
 def uses(node: object) -> list[str]:
     if isinstance(node, dict):
-        found = [v for k, v in node.items() if k == "uses" and isinstance(v, str)]
-        return found + [u for v in node.values() for u in uses(v)]
+        return _uses_in_mapping(node)
     if isinstance(node, list):
         return [u for v in node for u in uses(v)]
     return []
@@ -71,6 +75,7 @@ def test_release_runs_only_on_tags_and_scopes_tokens_per_job() -> None:
     assert isinstance(jobs, dict)
     scopes = {name: job["permissions"] for name, job in jobs.items()}
     assert scopes == {
+        "verify": {"contents": "read"},  # unprivileged gates run before any scoped job
         "build": {"contents": "read", "id-token": "write", "attestations": "write"},
         "pypi": {"id-token": "write"},
         "github-release": {"contents": "write"},

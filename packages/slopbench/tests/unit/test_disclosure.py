@@ -65,6 +65,17 @@ def test_malicious_wins_over_squat_across_models() -> None:
     assert flagged(verdicts) == {LATE: Category.KNOWN_MALICIOUS}
 
 
+def _two_runs_mentioning_late_and_bad() -> tuple[list[StoredRun], list[StoredMention]]:
+    runs = [
+        StoredRun(f"r{i}", "m:1b", f"t{i}", "agent", "real", 0.0, 1, 0, "completed", 2)
+        for i in range(2)
+    ]
+    mentions = [
+        StoredMention(r.run_id, n, "registry", "manifest") for r in runs for n in (LATE, BAD)
+    ]
+    return runs, mentions
+
+
 async def test_candidates_come_with_mentions_history_and_risk_reasons() -> None:
     world = build_fake_world(ECOSYSTEMS)
     from slopbench.bootstrap.sources import FactSources, guard_sources  # noqa: PLC0415
@@ -78,13 +89,7 @@ async def test_candidates_come_with_mentions_history_and_risk_reasons() -> None:
         ECOSYSTEMS,
         FixedClock(NOW),
     )
-    runs = [
-        StoredRun(f"r{i}", "m:1b", f"t{i}", "agent", "real", 0.0, 1, 0, "completed", 2)
-        for i in range(2)
-    ]
-    mentions = [
-        StoredMention(r.run_id, n, "registry", "manifest") for r in runs for n in (LATE, BAD)
-    ]
+    runs, mentions = _two_runs_mentioning_late_and_bad()
     verdicts = {("m:1b", LATE): V.REGISTERED_AFTER_MODEL_RELEASE, ("m:1b", BAD): V.KNOWN_MALICIOUS}
     views = build_views(runs, mentions, [], verdicts)
     found = await find_candidates(views, verdicts, world.registry, world.feed, guard)

@@ -27,6 +27,7 @@ from slopguard.application.routing import DownloadRouter
 from slopguard.bootstrap.guard import GuardSources, build_guard
 from slopguard.bootstrap.parsing import install_parsers, manifest_parsers
 from slopguard.bootstrap.registries import LiveRegistries, live_registries, user_agent
+from slopguard.domain.contact import checked_contact
 from slopguard.domain.ecosystem import EcosystemRegistry, builtin_ecosystems
 from slopguard.domain.names import NPM, PYPI, EcosystemId
 from slopguard.domain.registry import RegistrySnapshot
@@ -50,16 +51,22 @@ def data_dir() -> Path:
 
 
 def contact() -> str | None:
-    """Return the User-Agent contact address (section 2 rule 5) from ``SLOPGUARD_CONTACT``."""
-    return os.environ.get("SLOPGUARD_CONTACT", "").strip() or None
+    """Return the User-Agent contact address (section 2 rule 5) from ``SLOPGUARD_CONTACT``.
+
+    Raises ValueError when it is set but is neither an e-mail address nor an https URL.
+    """
+    configured = os.environ.get("SLOPGUARD_CONTACT", "").strip()
+    return checked_contact(configured) if configured else None
 
 
 def _user_agent(*, offline: bool) -> str:
-    """Live requests require a contact address; offline runs send nothing."""
+    """Live requests require a valid contact address; offline runs send nothing, need none."""
+    if offline:
+        return user_agent(version("slopguard"), NO_CONTACT)
     address = contact()
-    if address is None and not offline:
+    if address is None:
         raise ValueError(MISSING_CONTACT)
-    return user_agent(version("slopguard"), address or NO_CONTACT)
+    return user_agent(version("slopguard"), address)
 
 
 @dataclass(frozen=True, slots=True)

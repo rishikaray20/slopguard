@@ -18,7 +18,7 @@ htmlcov/
 
 # Generated research data and model outputs: never committed
 /data/
-/results/
+results/
 /runs/
 *.duckdb
 *.duckdb.wal
@@ -64,7 +64,8 @@ node_modules/
 disclosures/drafts/*
 !disclosures/drafts/README.md
 # Generated release bundles (aggregate; attached to releases, not committed)
-/dataset/
+dataset/
 
+# Default outputs are relative to the current directory, so these match at any depth.
 # slopguard export-snapshot default output (about 1M generated names)
-/snapshots/
+snapshots/

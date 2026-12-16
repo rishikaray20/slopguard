@@ -96,11 +96,17 @@ def test_persistence_and_the_withheld_list() -> None:
     assert withheld.name == FAKE  # LATE resolves today, so it is not an unregistered target
 
 
-def test_mode_comparisons_pair_runs_and_apply_holm() -> None:
+def _paired_runs() -> tuple[list[StoredRun], list[StoredMention]]:
+    """Six tasks run in both modes; agent runs always mention FAKE, chat only on t0."""
     runs = [run(f"a{i}", f"t{i}") for i in range(6)] + [
         run(f"c{i}", f"t{i}", mode="chat") for i in range(6)
     ]
     mentions = [m for i in range(6) for m in mention(f"a{i}", FAKE)] + mention("c0", FAKE)
+    return runs, mentions
+
+
+def test_mode_comparisons_pair_runs_and_apply_holm() -> None:
+    runs, mentions = _paired_runs()
     views = build_views(runs, mentions, [], VERDICTS)
     (comparison,) = mode_comparisons(views)
     assert (comparison.first, comparison.second, comparison.pairs) == ("agent", "chat", 6)

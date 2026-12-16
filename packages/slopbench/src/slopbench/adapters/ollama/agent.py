@@ -1,6 +1,9 @@
 """Ollama CodingAgent (docs/verification/ollama.md, ADR 0005).
 
-* ``POST /api/chat`` with ``stream: false`` and ``options.seed``/``temperature``/``num_ctx``.
+* ``POST /api/chat`` with ``stream: false`` and ``options.seed``/``temperature``/``num_ctx``,
+  plus ``options.num_predict`` so generation is bounded.
+* The reply body is read in chunks and refused past ``MAX_REPLY_BYTES``. Message content, the
+  number of tool calls and the arguments per call are truncated before they reach the history.
 * Native tool calling: ``tools`` in the request; ``message.tool_calls[].function.arguments``
   is documented as an object (a string is tolerated and parsed defensively).
 * JSON-action fallback for models without the tools capability: no ``tools`` in the request;
@@ -8,6 +11,7 @@
 * The endpoint is validated as loopback-only by the campaign config.
 """
 
+import itertools
 import json
 from collections.abc import Mapping, Sequence
 from typing import Literal
@@ -26,7 +30,33 @@ from slopbench.ports.agent import (
 )
 
 MAX_ARGUMENT_CHARS = 200_000
+MAX_ARGUMENTS = 16  # keys kept per tool call
+MAX_TOOL_CALLS = 16  # tool calls kept per reply
+MAX_CONTENT_CHARS = 100_000  # assistant text kept per reply
+MAX_REPLY_BYTES = 4 * 1024 * 1024  # like the fetcher's capped read
+DEFAULT_NUM_PREDICT = 4096
 type Protocol = Literal["native", "json"]
+
+
+class ReplyTooLargeError(ValueError):
+    """The model server sent more than MAX_REPLY_BYTES."""
+
+
+async def read_capped(response: httpx.Response, limit: int) -> bytes:
+    """Read the body in chunks, refusing it as soon as it exceeds ``limit`` bytes."""
+    declared = response.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > limit:
+        msg = f"reply declares {declared} bytes (cap {limit})"
+        raise ReplyTooLargeError(msg)
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in response.aiter_bytes():
+        total += len(chunk)
+        if total > limit:
+            msg = f"reply exceeded {limit} bytes"
+            raise ReplyTooLargeError(msg)
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 class _Edge(BaseModel):
@@ -68,7 +98,8 @@ def _arguments(raw: Mapping[str, object] | str) -> dict[str, str] | None:
             return None
     if not isinstance(raw, Mapping):
         return None
-    return {str(k): str(v)[:MAX_ARGUMENT_CHARS] for k, v in raw.items()}
+    kept = itertools.islice(raw.items(), MAX_ARGUMENTS)
+    return {str(k)[:MAX_ARGUMENT_CHARS]: str(v)[:MAX_ARGUMENT_CHARS] for k, v in kept}
 
 
 def parse_json_action(content: str) -> ModelReply:
@@ -115,18 +146,26 @@ def encode_message(message: ChatMessage) -> dict[str, object]:
 
 def _valid_calls(message: _Message) -> tuple[ToolCall, ...]:
     """Native tool calls whose arguments decode to an object; malformed ones are dropped."""
-    calls = [(c.function.name, _arguments(c.function.arguments)) for c in message.tool_calls]
+    kept = message.tool_calls[:MAX_TOOL_CALLS]
+    calls = [(c.function.name, _arguments(c.function.arguments)) for c in kept]
     return tuple(ToolCall(name[:40], args) for name, args in calls if args is not None)
 
 
 class OllamaAgent:
     def __init__(
-        self, client: httpx.AsyncClient, model: ModelRef, protocol: Protocol, num_ctx: int = 8192
+        self,
+        client: httpx.AsyncClient,
+        model: ModelRef,
+        protocol: Protocol,
+        num_ctx: int = 8192,
+        *,
+        num_predict: int = DEFAULT_NUM_PREDICT,
     ) -> None:
         self._client = client
         self._model = model
         self._protocol = protocol
         self._num_ctx = num_ctx
+        self._num_predict = num_predict
 
     @property
     def model(self) -> ModelRef:
@@ -140,9 +179,10 @@ class OllamaAgent:
         self, messages: Sequence[ChatMessage], sampling: Sampling, tools: Sequence[ToolSpec]
     ) -> ModelReply:
         reply = await self._post(self._payload(messages, sampling, tools))
+        content = reply.message.content[:MAX_CONTENT_CHARS]
         if tools and self._protocol == "json":
-            return parse_json_action(reply.message.content)
-        return ModelReply(reply.message.content, _valid_calls(reply.message))
+            return parse_json_action(content)
+        return ModelReply(content, _valid_calls(reply.message))
 
     def _payload(
         self, messages: Sequence[ChatMessage], sampling: Sampling, tools: Sequence[ToolSpec]
@@ -155,6 +195,7 @@ class OllamaAgent:
                 "seed": sampling.seed,
                 "temperature": sampling.temperature,
                 "num_ctx": self._num_ctx,
+                "num_predict": self._num_predict,
             },
         }
         if tools and self._protocol == "native":
@@ -163,9 +204,10 @@ class OllamaAgent:
 
     async def _post(self, payload: Mapping[str, object]) -> _ChatReply:
         try:
-            response = await self._client.post("/api/chat", json=payload)
-            response.raise_for_status()
-            return _ChatReply.model_validate(response.json())
+            async with self._client.stream("POST", "/api/chat", json=payload) as response:
+                response.raise_for_status()
+                body = await read_capped(response, MAX_REPLY_BYTES)
+            return _ChatReply.model_validate_json(body)
         except (httpx.HTTPError, ValidationError, ValueError) as exc:
             msg = f"Ollama chat failed: {type(exc).__name__}"
             raise AgentUnavailableError(msg) from exc

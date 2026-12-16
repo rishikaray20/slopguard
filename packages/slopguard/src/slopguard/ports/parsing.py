@@ -45,8 +45,9 @@ class ManifestParser(Protocol):
 class InstallRequest:
     """An install command understood as data: which tool, what it would install.
 
-    ``manifest_files`` lists the files a ``pip install -r`` / ``-c`` style request reads its
-    packages from, in addition to argv.
+    ``manifest_files`` lists the files a ``pip install -r`` style request names explicitly:
+    each must be readable, or the request cannot be checked. ``optional_manifests`` are read
+    only if present (``package.json`` and the lockfile for a bare ``npm install``).
     """
 
     tool: str
@@ -54,6 +55,7 @@ class InstallRequest:
     requirements: tuple[Requirement, ...]
     manifest_files: tuple[str, ...] = field(default=())
     issues: tuple[ParseIssue, ...] = field(default=())
+    optional_manifests: tuple[str, ...] = field(default=())
 
 
 class InstallCommandParser(Protocol):

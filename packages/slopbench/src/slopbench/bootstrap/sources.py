@@ -18,6 +18,7 @@ from slopguard.adapters.system.clock import SystemClock
 from slopguard.application.routing import DownloadRouter
 from slopguard.bootstrap.guard import GuardSources
 from slopguard.bootstrap.registries import live_registries, user_agent
+from slopguard.domain.contact import checked_contact
 from slopguard.domain.ecosystem import EcosystemRegistry
 from slopguard.domain.names import NPM, PYPI
 from slopguard.ports.registry import (
@@ -53,7 +54,8 @@ async def open_fact_sources(
             "registry.contact must be a real address before querying live registries (DEFERRED D3)"
         )
         raise ValueError(msg)
-    settings = HttpSettings(user_agent(version("slopguard"), registry.contact))
+    contact = checked_contact(registry.contact)  # the same rule as SLOPGUARD_CONTACT
+    settings = HttpSettings(user_agent(version("slopguard"), contact))
     clock = SystemClock()
     live = live_registries(registry.cache_path, settings, clock)
     osv_names = {e.id: e.osv_name for e in ecosystems}

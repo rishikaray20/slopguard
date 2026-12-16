@@ -140,3 +140,20 @@ Fetched 2026-12-16 21:22 UTC from SchemaStore. `json.schemastore.org` now redire
 | `fixtures/github-actions/github-action.schema.json` | https://www.schemastore.org/github-action.json | `e090fca7c184d19acf5823b5e58a9a6c06f8eab447f8c754781dd00b0c8c6b6d` |
 
 `packages/slopguard/tests/unit/test_workflows.py` validates every workflow, the example workflow and `action.yml` against these schemas. It also checks that every `uses:` is pinned by a 40-character SHA, that no workflow uses `pull_request_target`, that workflow-level permissions are at most `contents: read`, and that the release jobs carry exactly the scopes in release.md. VERIFIED (the tests pass).
+
+## 9. gitleaks binary checksum (pinned in ci.yml)
+
+- Source: https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt, downloaded 2026-12-16 22:14 UTC (2026-12-17 local) with `curl -sSfL --proto '=https' --proto-redir '=https'`. The redirect went to `release-assets.githubusercontent.com` over https (HTTP 200). The tarball itself was not downloaded.
+- Fixture: `fixtures/github-actions/gitleaks_8.30.1_checksums.txt` (sha256 of the file: `061476c21adaf5441516f96f185c1a4706a83cd6329b9b38762271b3d4a52fae`).
+- Line used: `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks_8.30.1_linux_x64.tar.gz`
+- Pinned value: `GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"` in the `gitleaks` job of `.github/workflows/ci.yml`. <!-- pragma: allowlist secret -->
+- Decision: the job checks the tarball with `printf '%s  %s\n' "$GITLEAKS_SHA256" "$tarball" | sha256sum -c --strict -`. It no longer reads the checksums file at run time, because a checksums file from the same release only proves that two downloads agree; it cannot detect a replaced release asset. The value is trust-on-first-use from the date above. Signature verification (cosign) of the release was not done. Bumping `GITLEAKS_VERSION` requires recording a new checksum here.
+
+## 10. Release workflow: unprivileged `verify` job
+
+`release.yml` runs on any pushed `v*` tag, and `ci.yml` runs only on pushes to main and on PRs, so a tag on a commit that never went through CI could otherwise be built. Decision:
+
+- A `verify` job with `permissions: contents: read` only (no `id-token`, no `attestations`) checks out with `fetch-depth: 0` and `persist-credentials: false`, and fails unless the tagged commit (`HEAD^{commit}`) is an ancestor of `refs/remotes/origin/main` (`git merge-base --is-ancestor`). The tag name reaches the script only through an `env:` variable.
+- The same job runs the gates that need no secrets and were missing from the release: `duplication` (setup-node, `npm ci --ignore-scripts` from `tools/jscpd/package-lock.json`) and `workflows` (zizmor). Actions reuse the SHAs pinned in section 1; uv is 0.13.16. Caches are off (`enable-cache: false`, `package-manager-cache: false`); zizmor's cache-poisoning audit flags setup-node in a tag-triggered workflow without the latter.
+- `build` has `needs: verify`, so no job with OIDC scopes starts before the npm- and zizmor-based gates pass. `build` keeps exactly `contents: read`, `id-token: write`, `attestations: write`.
+- Not done (still owner checks, D16): requiring a successful `ci.yml` run on the tagged SHA, and gitleaks/hadolint in the release workflow. The ancestry check means the commit was merged to main, where `ci.yml` runs on push.

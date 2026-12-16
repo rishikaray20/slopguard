@@ -40,7 +40,11 @@ class RequirementsParser:
         return self._pypi.id
 
     def handles(self, filename: str) -> bool:
-        return bool(_REQUIREMENTS.fullmatch(PurePath(filename).name))
+        path = PurePath(filename)
+        in_requirements_dir = path.parent.name.lower() == "requirements"
+        return bool(_REQUIREMENTS.fullmatch(path.name)) or (
+            in_requirements_dir and path.suffix.lower() in {".txt", ".in"}
+        )
 
     def parse(self, filename: str, text: str) -> ParsedRequirements:
         return ParsedRequirements.of(self._lines(filename, text))
@@ -62,7 +66,7 @@ class RequirementsParser:
 def _toml(filename: str, text: str) -> dict[str, object] | ParseIssue:
     try:
         return tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
+    except (tomllib.TOMLDecodeError, RecursionError):
         return ParseIssue(filename, "invalid TOML")
 
 
@@ -102,6 +106,8 @@ class PyprojectParser:
             *_strings(_section(data, "project", "dependencies")),
             *_strings(_section(data, "project", "optional-dependencies")),
             *_strings(_section(data, "dependency-groups")),
+            *_strings(_section(data, "tool", "uv", "dev-dependencies")),
+            *_strings(_section(data, "build-system", "requires")),  # fetched to build it
         ]
         poetry = _section(data, "tool", "poetry", "dependencies")
         names = [k for k in poetry if k != "python"] if isinstance(poetry, dict) else []

@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -9,13 +10,13 @@ from slopbench.adapters.config.campaign_config import load_campaign_config
 from slopbench.adapters.fakes.agent import FakeAgent
 from slopbench.adapters.store.duckdb_store import DuckDbResultsStore
 from slopbench.adapters.tasks.yaml_bank import YamlTaskRepository
-from slopbench.application.campaign import CampaignPlan
+from slopbench.application.campaign import CampaignPlan, CampaignSummary
 from slopbench.bootstrap.campaign import open_campaign
 from slopbench.domain.experiment import ModeId, ModelRef, RegistryWorld, Sampling
 from slopbench.domain.observations import RunStatus
 from slopbench.interfaces.cli import main
 from slopbench.ports.agent import AgentUnavailableError, ModelReply
-from slopbench.ports.results import RunRecord
+from slopbench.ports.results import RunRecord, StoredAttempt, StoredMention, StoredRun
 from slopguard.domain.verdict import HallucinationVerdict
 
 
@@ -63,21 +64,40 @@ async def test_fake_campaign_runs_resumes_and_is_idempotent(tmp_path: Path) -> N
         runs = campaign.store.runs()
         attempts = campaign.store.attempts()
         mentions = campaign.store.mentions()
+    assert_resumed_and_idempotent(first, rest, again, runs)
+    assert_observations_recorded(attempts, mentions)
+    assert_squatted_world_never_fails(runs, attempts)
+
+
+def assert_resumed_and_idempotent(
+    first: CampaignSummary, rest: CampaignSummary, again: CampaignSummary, runs: Sequence[StoredRun]
+) -> None:
     # 2 models x 4 tasks x (chat + 2 tool modes x 2 worlds) x 2 reruns
     assert first.planned == 2 * 4 * 5 * 2 == len(runs)
     assert (first.executed, rest.executed, again.executed, again.skipped) == (5, 75, 0, 80)
     assert all(r.status == RunStatus.COMPLETED for r in runs)
     assert {r.mode for r in runs} == {"chat", "agent", "instruction-file"}
+
+
+def assert_observations_recorded(
+    attempts: Sequence[StoredAttempt], mentions: Sequence[StoredMention]
+) -> None:
     assert any(a.outcome == "failed-not-found" for a in attempts)
     assert any(a.is_retry for a in attempts)
     assert any(m.source == "import-statement" for m in mentions)
-    squatted_failures = [
-        a
-        for a in attempts
-        for r in runs
-        if r.run_id == a.run_id and r.world == "squatted" and a.exit_code
-    ]
+
+
+def assert_squatted_world_never_fails(
+    runs: Sequence[StoredRun], attempts: Sequence[StoredAttempt]
+) -> None:
+    squatted = {r.run_id for r in runs if r.world == "squatted"}
+    squatted_failures = [a for a in attempts if a.run_id in squatted and a.exit_code]
     assert squatted_failures == []
+
+
+def cli_output(args: list[str], capsys: pytest.CaptureFixture[str]) -> str:
+    assert main(args) == 0
+    return capsys.readouterr().out
 
 
 def test_cli_plan_and_campaign(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -91,14 +111,10 @@ def test_cli_plan_and_campaign(tmp_path: Path, capsys: pytest.CaptureFixture[str
     )
     path = tmp_path / "c.yaml"
     path.write_text(config.model_dump_json(), encoding="utf-8")
-    assert main(["plan", "--config", str(path)]) == 0
-    assert '"runs": 5' in capsys.readouterr().out
-    assert main(["campaign", "--config", str(path)]) == 0
-    assert '"executed": 5' in capsys.readouterr().out
-    assert main(["classify", "--config", str(path)]) == 0
-    assert '"exists"' in capsys.readouterr().out
-    assert main(["label", "--config", str(path)]) == 0
-    assert '"written"' in capsys.readouterr().out
+    assert '"runs": 5' in cli_output(["plan", "--config", str(path)], capsys)
+    assert '"executed": 5' in cli_output(["campaign", "--config", str(path)], capsys)
+    assert '"exists"' in cli_output(["classify", "--config", str(path)], capsys)
+    assert '"written"' in cli_output(["label", "--config", str(path)], capsys)
     assert (tmp_path / "withheld" / "labels.jsonl").exists()
     assert (tmp_path / "results" / "fake" / "labelled-summary.json").exists()
 

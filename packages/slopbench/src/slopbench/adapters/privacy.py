@@ -13,12 +13,21 @@ WITHHELD: tuple[tuple[str, ...], ...] = (("withheld",),)
 DRAFTS: tuple[tuple[str, ...], ...] = (("disclosures", "drafts"), ("withheld",))
 
 
+PUBLIC_README = "README.md"
+
+
 def _repo_root(path: Path) -> Path | None:
     return next((p for p in (path, *path.parents) if (p / ".git").exists()), None)
 
 
 def _starts_with(parts: Sequence[str], root: tuple[str, ...]) -> bool:
-    return tuple(parts[: len(root)]) == root
+    """Tell whether ``parts`` lie strictly inside ``root`` (its committed README excluded).
+
+    ``withheld`` itself (``withheld/*`` ignores only its contents) and the README that
+    ``.gitignore`` re-includes are not private, so name-level data may never go there.
+    """
+    inside = len(parts) > len(root) and tuple(parts[: len(root)]) == root
+    return inside and tuple(parts[len(root) :]) != (PUBLIC_README,)
 
 
 def is_private_location(path: Path, roots: tuple[tuple[str, ...], ...]) -> bool:

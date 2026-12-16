@@ -25,7 +25,7 @@ _YARN_ENTRY = re.compile(r'^"?(?P<name>@?[^@"\s,][^@"\s,]*)@')
 def _json(filename: str, text: str) -> dict[str, object] | ParseIssue:
     try:
         data = json.loads(text)
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, RecursionError):
         return ParseIssue(filename, "invalid JSON")
     return data if isinstance(data, dict) else ParseIssue(filename, "expected a JSON object")
 
@@ -99,7 +99,7 @@ class PnpmLockParser(_JsParser):
     def parse(self, filename: str, text: str) -> ParsedRequirements:
         try:
             data = yaml.safe_load(text)
-        except yaml.YAMLError:
+        except (yaml.YAMLError, RecursionError):
             return ParsedRequirements((), (ParseIssue(filename, "invalid YAML"),))
         packages = data.get("packages") if isinstance(data, dict) else None
         keys = [str(k).lstrip("/") for k in packages] if isinstance(packages, dict) else []

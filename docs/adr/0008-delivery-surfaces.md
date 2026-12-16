@@ -36,8 +36,38 @@ surprises such as network access when the user asked for none.
    options before the verb) is refused with exit 3 and a message to run the tool directly.
    The wrapped tool's arguments are split off before argparse sees them, so
    `slopguard pip --version` reaches pip.
+   **Second review round.** Global options before the verb (`pip -v install x`,
+   `npm --prefix p install x`) are parsed rather than refused; names after `--` and combined
+   short flags (`-Ur req.txt`) are read; option sets are per tool and verb (pnpm `-w` and
+   `dlx -c` and `uv add --no-binary` are boolean), and an unknown flag is read as boolean so
+   the next token is checked as a package. pip's long options are expanded the way optparse
+   expands unique prefixes (`--extra-index=` is `--extra-index-url=`); an unknown or ambiguous
+   pip option is refused. Runner commands (`npx`, `npm exec`, `pnpm dlx`) refuse any option
+   before the package that is not documented, since npm reads a value for many configs.
+   `--group [path:]name` reads that pyproject.toml, uv's `--requirements` is a manifest, and
+   `npm install x` / `yarn add x` / `uv add x` also read the project's manifests (they
+   install everything the project lists, not just `x`). Project files are looked up the way
+   the tools do, in the nearest ancestor holding `package.json` / `pyproject.toml`
+   (`adapters/commands/project.py`); `npm-shrinkwrap.json` is read for `npm ci` and
+   `npm install`; a workspace root without a lockfile, a local path install of a
+   setup.py-only project, and options that move the install to another project directory
+   (`--prefix`, `-C`, `--dir`, `--cwd`, uv `--directory`/`--project`) are refused. npm's
+   single-dash long options (`-registry=URL`) count as overrides. `pip install .` reads that
+   project's `pyproject.toml` (dependencies, `[build-system] requires`, uv dev-dependencies). `--version`
+   style flags pass only as the sole argument, and `config`/`get`/`uv version` are no longer
+   handed over. The install is refused (exit 3) when a named requirements file is a URL or
+   not a readable local file, when any part could not be parsed, or when an index or
+   registry other than PyPI/npmjs.org is set on the command line (including `--@scope:registry`,
+   `--userconfig`, uv `--config-file`), in the environment
+   (`PIP_INDEX_URL`, `UV_DEFAULT_INDEX`, `npm_config_registry`, ...) or in config files
+   (`pip.conf` read with pip's key normalisation, `uv.toml` and `[tool.uv]` parsed as TOML,
+   `.npmrc`, `.yarnrc`, `.yarnrc.yml` with quoted keys;
+   `adapters/commands/index_config.py`). Not covered: npm's global `$PREFIX/etc/npmrc`, uv
+   `[tool.uv.sources]` URLs (these are direct references, which are checked as such), and
+   tools' own config-file discovery rules beyond the listed paths.
    **Contact.** Any command that would go online requires `SLOPGUARD_CONTACT` (section 2 rule
-   5) and exits 3 without it. `--offline` needs none, and the action's `contact` input is
+   5) and exits 3 without it; the value must be an e-mail address or an https URL
+   (`domain/contact.py`). `--offline` needs none, and the action's `contact` input is
    required unless `offline` is true.
 5. **Project history.** The `lockfile_history` signal reads the names the project's manifests had
    at `HEAD`. Outside a git repository the signal is *unavailable* (left out of the score), rather

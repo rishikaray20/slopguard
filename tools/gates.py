@@ -4,6 +4,7 @@ Usage: ``uv run python tools/gates.py [GATE ...]``; with no argument every gate 
 Commands are argv lists run without a shell.
 """
 
+import hashlib
 import os
 import shutil
 import subprocess
@@ -16,7 +17,11 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ["packages/slopguard/src", "packages/slopbench/src"]
 TESTS = ["packages/slopguard/tests", "packages/slopbench/tests"]
 LAYERS = "*/domain/*,*/application/*"
-JSCPD_BIN = ROOT / "tools" / "jscpd" / "node_modules" / "jscpd" / "bin" / "jscpd"
+JSCPD_DIR = ROOT / "tools" / "jscpd"
+JSCPD_BIN = JSCPD_DIR / "node_modules" / "jscpd" / "bin" / "jscpd"
+JSCPD_LOCK = JSCPD_DIR / "package-lock.json"
+# Written after a successful `npm ci`; holds the sha256 of the lockfile that was installed.
+JSCPD_MARKER = JSCPD_DIR / "node_modules" / ".slopguard-lock.sha256"
 
 
 MAX_ECHO = 200
@@ -81,8 +86,30 @@ def complexity() -> int:
     # Spec: cyclomatic complexity < 10. Rank B is CC 6-10, so every block and every module
     # average must stay <= B; the whole codebase must average A (<= 5).
     flags = ["--max-absolute", "B", "--max-modules", "B", "--max-average", "A"]
-    strict = [sys.executable, "tools/check_complexity.py", *SRC]  # B still allows 10
-    return run(["xenon", *flags, *SRC]) or run(strict)
+    # B still allows 10, so the strict check (CC < 10) also covers the tests and tools/.
+    strict = [sys.executable, "tools/check_complexity.py", *SRC, *TESTS, "tools"]
+    return _all_ok(run(["xenon", *flags, *SRC]), run(strict))
+
+
+def _lock_digest() -> str:
+    return hashlib.sha256(JSCPD_LOCK.read_bytes()).hexdigest()
+
+
+def _jscpd_installed() -> bool:
+    """Tell whether node_modules was installed by `npm ci` from the current lockfile."""
+    if not (JSCPD_BIN.is_file() and JSCPD_MARKER.is_file()):
+        return False
+    return JSCPD_MARKER.read_text(encoding="ascii").strip() == _lock_digest()
+
+
+def _install_jscpd(npm: str) -> int:
+    """`npm ci` deletes node_modules and reinstalls it from the lockfile's integrity hashes."""
+    flags = ["--ignore-scripts", "--no-audit", "--no-fund", "--prefix", "tools/jscpd"]
+    digest = _lock_digest()  # hash before installing, so a lockfile edited meanwhile re-installs
+    code = run([npm, "ci", *flags])
+    if code == 0:
+        JSCPD_MARKER.write_text(digest + "\n", encoding="ascii")
+    return code
 
 
 def duplication() -> int:
@@ -91,18 +118,8 @@ def duplication() -> int:
     if npm is None or node is None:
         print("duplication: node/npm not found; this gate runs in CI (see DEFERRED.md)")
         return 0
-    if not JSCPD_BIN.is_file():
-        install = [
-            npm,
-            "ci",
-            "--ignore-scripts",
-            "--no-audit",
-            "--no-fund",
-            "--prefix",
-            "tools/jscpd",
-        ]
-        if code := run(install):
-            return code
+    if not _jscpd_installed() and (code := _install_jscpd(npm)):
+        return code
     flags = ["--threshold", "3", "--min-lines", "8", "--format", "python"]
     return run([node, str(JSCPD_BIN), *flags, "--reporters", "console", *SRC, *TESTS])
 
@@ -113,7 +130,10 @@ def audit() -> int:
         reqs = Path(tmp) / "requirements.txt"
         export = ["--locked", "--no-dev", "--no-emit-workspace", "--format", "requirements-txt"]
         code = run([uv, "export", *export, "-o", str(reqs)])
-        return code or run(["pip-audit", "--strict", "--require-hashes", "-r", str(reqs)])
+        # --disable-pip: the export is fully pinned and hashed, so pip-audit audits it as-is
+        # instead of creating a venv and upgrading unpinned pip/setuptools/wheel from PyPI.
+        audit_flags = ["--strict", "--require-hashes", "--disable-pip"]
+        return code or run(["pip-audit", *audit_flags, "-r", str(reqs)])
 
 
 def secrets() -> int:

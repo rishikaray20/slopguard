@@ -41,6 +41,11 @@ def test_fake_pipeline_end_to_end(config_file: tuple[Path, CampaignConfig]) -> N
     generated = sorted(p.name for p in config.paper_generated_dir.iterdir())
     assert "macros.tex" in generated
     assert "table-rates.tex" in generated
+    assert_aggregate_only(results, config)
+    assert (config.withheld_dir / "e2e" / "persistent-unregistered.jsonl").exists()
+
+
+def assert_aggregate_only(results: Path, config: CampaignConfig) -> None:
     published = [
         results / "metrics.json",
         results / "report.md",
@@ -48,7 +53,6 @@ def test_fake_pipeline_end_to_end(config_file: tuple[Path, CampaignConfig]) -> N
     ]
     for artifact in published:  # aggregate only: no fake-world package name anywhere
         assert "zz" not in artifact.read_text("utf-8"), artifact
-    assert (config.withheld_dir / "e2e" / "persistent-unregistered.jsonl").exists()
 
 
 def test_report_renders_from_metrics_alone(config_file: tuple[Path, CampaignConfig]) -> None:
@@ -73,12 +77,7 @@ def test_disclose_and_export_after_the_pipeline(
 ) -> None:
     path, config = config_file
     assert cli.main(["pipeline", "--config", str(path)]) == 0
-    capsys.readouterr()
-    assert cli.main(["disclose", "--config", str(path)]) == 0
-    summary = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
-    assert summary["synthetic"] is True
-    assert "withheld" in summary["directory"]  # fake findings never reach disclosures/drafts
-    assert not (Path.cwd() / "disclosures").exists()
+    assert_disclose_keeps_fakes_withheld(path, capsys)
     bundle_root = config.results_dir.parent / "dataset"
     assert cli.main(["dataset-export", "--config", str(path), "--dest", str(bundle_root)]) == 0
     bundle = sorted(p.name for p in (bundle_root / "e2e").iterdir())
@@ -89,13 +88,26 @@ def test_disclose_and_export_after_the_pipeline(
         "metrics.json",
         "report.md",
     ]
+    leak_a_withheld_name_into_the_report(config)
+    assert cli.main(["dataset-export", "--config", str(path), "--dest", str(bundle_root)]) == 2
+    assert_headline_guarded(path, config)
+
+
+def assert_disclose_keeps_fakes_withheld(path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    capsys.readouterr()
+    assert cli.main(["disclose", "--config", str(path)]) == 0
+    summary = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert summary["synthetic"] is True
+    assert "withheld" in summary["directory"]  # fake findings never reach disclosures/drafts
+    assert not (Path.cwd() / "disclosures").exists()
+
+
+def leak_a_withheld_name_into_the_report(config: CampaignConfig) -> None:
     report = config.results_dir / "e2e" / "report.md"
     store = DuckDbResultsStore(config.store_path)
     withheld = next(n for (_, n), v in store.verdicts().items() if v is V.NOT_FOUND)
     store.close()
     report.write_text(report.read_text("utf-8") + f"\n{withheld.value}\n", encoding="utf-8")
-    assert cli.main(["dataset-export", "--config", str(path), "--dest", str(bundle_root)]) == 2
-    assert_headline_guarded(path, config)
 
 
 def assert_headline_guarded(path: Path, config: CampaignConfig) -> None:

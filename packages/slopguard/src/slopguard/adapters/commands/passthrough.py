@@ -11,11 +11,22 @@ from collections.abc import Mapping, Sequence
 
 from slopguard.adapters.parsing.argv import program_name
 
-_INFO_FLAGS = frozenset({"-h", "--help", "-v", "-V", "--version"})
+# Only as the sole argument: ``pip -v install x`` is a verbose install, not a version query.
+_PY_INFO = frozenset({"-h", "--help", "-V", "--version"})
+_JS_INFO = frozenset({"-h", "--help", "-v", "--version"})
+INFO_FLAGS: Mapping[str, frozenset[str]] = {
+    "pip": _PY_INFO,
+    "uv": _PY_INFO,
+    "npm": _JS_INFO,
+    "yarn": _JS_INFO,
+    "pnpm": _JS_INFO,
+}
+# No config/get/set: ``npm config set registry`` or ``pip config set global.index-url`` changes
+# where later installs fetch from.
 _NPM_LIKE = frozenset(
     {"ls", "list", "ll", "la", "view", "info", "show", "help", "outdated", "why", "explain",
      "run", "run-script", "test", "start", "stop", "restart", "whoami", "search", "prefix",
-     "root", "bin", "config", "get"}
+     "root", "bin"}
 )  # fmt: skip
 SAFE_VERBS: Mapping[str, frozenset[str]] = {
     "pip": frozenset(
@@ -24,7 +35,6 @@ SAFE_VERBS: Mapping[str, frozenset[str]] = {
             "show",
             "freeze",
             "check",
-            "config",
             "cache",
             "debug",
             "hash",
@@ -34,7 +44,7 @@ SAFE_VERBS: Mapping[str, frozenset[str]] = {
             "completion",
         }
     ),
-    "uv": frozenset({"help", "version", "cache"}),
+    "uv": frozenset({"help", "cache"}),  # not "version": ``uv version --bump`` syncs
     "npm": _NPM_LIKE,
     "yarn": _NPM_LIKE,
     "pnpm": _NPM_LIKE,
@@ -55,7 +65,7 @@ def is_known_safe(argv: Sequence[str]) -> bool:
     if not rest:
         return tool == "pip"  # bare pip prints usage; bare npm/yarn/pnpm/uv are parsed or refused
     verb = rest[0]
-    if verb in _INFO_FLAGS:
+    if len(rest) == 1 and verb in INFO_FLAGS.get(tool, frozenset()):
         return True
     if tool == "uv" and verb == "pip":
         return len(rest) > 1 and rest[1] in SAFE_UV_PIP

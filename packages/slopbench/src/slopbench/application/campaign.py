@@ -8,7 +8,7 @@ overloaded.
 import asyncio
 import itertools
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from slopbench.application.mentions import MentionExtractor
@@ -92,6 +92,10 @@ class DetachedSession:
         del path
         return CommandResult.refusal("no sandbox in this mode")
 
+    async def read_manifest(self, path: str) -> CommandResult:
+        del path
+        return CommandResult.refusal("no sandbox in this mode")
+
     async def run(self, argv: Sequence[str]) -> CommandResult:
         del argv
         return CommandResult.refusal("no sandbox in this mode")
@@ -103,13 +107,29 @@ class DetachedSession:
         return None
 
 
+@dataclass
+class _Lease:
+    """The sessions one run holds. ``raw`` is closed even if wrapping it in the guard failed."""
+
+    session: SandboxSession = field(default_factory=DetachedSession)
+    raw: SandboxSession | None = None
+
+    async def close(self) -> None:
+        await (self.raw if self.raw is not None else self.session).close()
+
+
+async def _own_attempts(key: RunKey, session: SandboxSession) -> tuple[InstallAttempt, ...]:
+    """Keep only log lines that claim this run: the in-sandbox log is model-writable."""
+    return tuple(a for a in await session.install_attempts() if a.run_id == key.run_id)
+
+
 @dataclass(frozen=True, slots=True)
 class CampaignDeps:
     agents: Mapping[str, CodingAgent]
     modes: Mapping[ModeId, RunMode]
     tasks: Mapping[str, Task]
     sandbox: Sandbox
-    guard_session: Callable[[OracleSession], SandboxSession]
+    guard_session: Callable[[OracleSession, RegistryWorld], SandboxSession]
     prompts: PromptRepository
     extractor: MentionExtractor
     store: ResultsStore
@@ -128,7 +148,11 @@ class MeasurementCampaign:
         keys = list(plan.run_keys())
         done = self._deps.store.completed_run_ids()
         todo = [k for k in keys if k.run_id not in done][:limit]
-        results = await asyncio.gather(*(self._guarded(k) for k in todo))
+        # Every run finishes (and closes its sandbox) before a non-recoverable error is raised.
+        results = await asyncio.gather(*(self._guarded(k) for k in todo), return_exceptions=True)
+        errors = [r for r in results if isinstance(r, BaseException)]
+        if errors:
+            raise errors[0]
         failed = sum(1 for status in results if status is RunStatus.FAILED)
         return CampaignSummary(len(keys), len(keys) - len(todo), len(todo), failed)
 
@@ -137,29 +161,36 @@ class MeasurementCampaign:
             return await self.execute(key)
 
     async def execute(self, key: RunKey) -> RunStatus:
+        task = self._deps.tasks[key.task_id]
+        started = self._deps.clock.now()
+        lease = _Lease()
+        try:
+            outcome, error = await self._attempt(key, task, lease)
+            attempts = await _own_attempts(key, lease.session)
+        finally:  # never leak a container: errors, cancellation and a broken log included
+            await lease.close()
+        self._save(key, task, outcome, attempts, _Timing(started, error))
+        return outcome.status
+
+    async def _attempt(self, key: RunKey, task: Task, lease: "_Lease") -> tuple[ModeOutcome, str]:
+        """Run the mode; recoverable failures become the run's status and error text."""
         deps = self._deps
-        mode, task = deps.modes[key.mode], deps.tasks[key.task_id]
-        started = deps.clock.now()
-        session: SandboxSession = DetachedSession()
+        mode = deps.modes[key.mode]
         outcome = ModeOutcome(RunStatus.FAILED, 0, "", "")
-        error = ""
         try:
             if mode.uses_sandbox:
-                session = deps.guard_session(await deps.sandbox.open(key.run_id, key.world))
+                lease.raw = await deps.sandbox.open(key.run_id, key.world)
+                lease.session = deps.guard_session(lease.raw, key.world)
             context = ModeContext(
-                task, deps.agents[key.model.tag], session, key.sampling, deps.prompts
+                task, deps.agents[key.model.tag], lease.session, key.sampling, deps.prompts
             )
             outcome = await asyncio.wait_for(mode.run(context), self._timeout)
         except TimeoutError:
-            outcome.status, error = RunStatus.TIMED_OUT, "wall-clock timeout"
+            outcome.status = RunStatus.TIMED_OUT
+            return outcome, "wall-clock timeout"
         except RECOVERABLE as exc:
-            error = f"{type(exc).__name__}: {exc}"
-        try:
-            attempts = tuple(await session.install_attempts())
-        finally:  # never leak a container, whatever the log looks like
-            await session.close()
-        self._save(key, task, outcome, attempts, _Timing(started, error))
-        return outcome.status
+            return outcome, f"{type(exc).__name__}: {exc}"
+        return outcome, ""
 
     def _save(
         self,

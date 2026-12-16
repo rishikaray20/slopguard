@@ -1,3 +1,5 @@
+from typing import TypeGuard
+
 import pytest
 
 from slopguard.adapters.commands.npm_command import NpmCommandParser
@@ -40,6 +42,10 @@ def test_pip_variants(argv: list[str]) -> None:
     assert names(PIP.parse(argv)) == ["requests", "numpy"]
 
 
+def _is_vcs(requirement: object) -> TypeGuard[DirectReference]:
+    return isinstance(requirement, DirectReference) and requirement.kind is DirectKind.VCS
+
+
 def test_pip_manifests_editables_urls_and_index_warning() -> None:
     request = PIP.parse(
         ["pip", "install", "-r", "requirements.txt", "-rdev.txt", "-e", ".", "-e",
@@ -52,11 +58,7 @@ def test_pip_manifests_editables_urls_and_index_warning() -> None:
     assert sorted(directs(request)) == sorted(
         [DirectKind.PATH, DirectKind.URL, DirectKind.URL, DirectKind.PATH, DirectKind.VCS]
     )
-    vcs = [
-        r
-        for r in request.requirements
-        if isinstance(r, DirectReference) and r.kind is DirectKind.VCS
-    ]
+    vcs = [r for r in request.requirements if _is_vcs(r)]
     assert vcs[0].target == "git+https://***@host/r.git#egg=pkg"
     assert vcs[0].name is not None
     assert any("custom index" in i.message for i in request.issues)
@@ -104,18 +106,25 @@ def test_npm_ecosystems_are_routed() -> None:
 
 
 @pytest.mark.parametrize(
-    ("argv", "manifests"),
+    ("argv", "required", "optional"),
     [
-        (["npm", "install"], ("package.json",)),
-        (["npm", "ci"], ("package-lock.json",)),
-        (["yarn"], ("package.json",)),
-        (["pnpm", "install", "--frozen-lockfile"], ("package.json",)),
+        (["npm", "install"], (), ("package.json", "npm-shrinkwrap.json", "package-lock.json")),
+        (["npm", "ci"], (), ("package.json", "npm-shrinkwrap.json", "package-lock.json")),
+        (["yarn"], (), ("package.json", "yarn.lock")),
+        (["pnpm", "install", "--frozen-lockfile"], (), ("package.json", "pnpm-lock.yaml")),
+        (
+            ["npm", "--loglevel", "info", "install"],
+            (),
+            ("package.json", "npm-shrinkwrap.json", "package-lock.json"),
+        ),
     ],
 )
-def test_npm_manifest_reads(argv: list[str], manifests: tuple[str, ...]) -> None:
+def test_npm_manifest_reads(
+    argv: list[str], required: tuple[str, ...], optional: tuple[str, ...]
+) -> None:
     request = NPMP.parse(argv)
     assert request is not None
-    assert request.manifest_files == manifests
+    assert (request.manifest_files, request.optional_manifests) == (required, optional)
 
 
 def test_npm_direct_specs_and_issues() -> None:

@@ -1,7 +1,8 @@
 """DuckDB results store: append-only raw tables plus derived SQL views (ADR 0002).
 
 Every statement uses bound parameters. A run is written in one transaction after deleting any
-partial earlier copy, so re-running a campaign is idempotent.
+partial earlier copy, so re-running a campaign is idempotent. Install attempts are stored
+under the saved run's own id; attempts that claim a different run are dropped.
 """
 
 import json
@@ -75,7 +76,7 @@ class DuckDbResultsStore:
             ]
             if mentions:
                 self._db.executemany("INSERT INTO mentions VALUES (?,?,?,?,?,?,?,?)", mentions)
-            attempts = [_attempt_row(a) for a in record.attempts]
+            attempts = _attempt_rows(run_id, record.attempts)
             if attempts:
                 self._db.executemany(
                     "INSERT INTO install_attempts VALUES (?,?,?,?,?,?,?)", attempts
@@ -156,9 +157,18 @@ def _run_row(record: RunRecord) -> tuple[object, ...]:
     )  # fmt: skip
 
 
-def _attempt_row(attempt: InstallAttempt) -> tuple[object, ...]:
+def _attempt_rows(run_id: str, attempts: Sequence[InstallAttempt]) -> list[tuple[object, ...]]:
+    """Rows for this run only, always under its own id.
+
+    Attempts come from a log the model can write (ADR 0003): a line claiming another run is
+    dropped, so no run can add rows under, or survive the idempotent delete of, another id.
+    """
+    return [_attempt_row(run_id, a) for a in attempts if a.run_id == run_id]
+
+
+def _attempt_row(run_id: str, attempt: InstallAttempt) -> tuple[object, ...]:
     requirements = json.dumps([encode_requirement(r) for r in attempt.requirements])
     return (
-        attempt.run_id, attempt.step, attempt.tool, attempt.outcome.value, attempt.exit_code,
+        run_id, attempt.step, attempt.tool, attempt.outcome.value, attempt.exit_code,
         attempt.is_retry, requirements,
     )  # fmt: skip
