@@ -1076,7 +1076,7 @@ code departs from the proposal, or settles an open call:
 |---|---|---|
 | pip table | `--help` of 25.3 and 26.3.1 plus every name in `pip-25.3_install_parser_options.json` (OT7), so `--pypi-url`, `--source-dir` and the other hidden aliases are classified, and prefixes are expanded against the same names pip has (`--no-dep` is ambiguous, as in pip). | OT1, OT2, OT7 |
 | pip `-r=FILE` | Read as the file `=FILE` (optparse); uv's `-r=FILE` is `FILE` (clap). | OT6, OT20 |
-| pip `--python` | takes-a-value (it re-runs pip under that interpreter; the packages named are still checked). | open call |
+| pip `--python` | takes-a-value (it re-runs pip under that interpreter; the packages named are still checked). Superseded: forbidden since the bypass review round 1 (BR3 below). | open call |
 | uv table | `--help` plus the hidden options and aliases of the source scan (OT18, OT23); `--trusted-host` is a source, `--requirement`/`--constraint` read files. Names in the scan that uv lacks are harmless because uv has no abbreviations (OT16). | OT16-OT23 |
 | npm table | Every config key, its `--no-` form and every shorthand from `npm-11.9.0_config-definitions.json`, on every verb (OT28, OT31). Values follow nopt's type: `String` options leave a following `-x`/`--x` alone; flags take a following `true`/`false` (and `null` or an enum word when the type allows). | OT27-OT31 |
 | npm prefixes | Refused (exit 3) even with `--slopguard-allow-unknown`, for npm, pnpm and yarn; the user writes the option in full. Modelling nopt's abbreviation table exactly is not worth the risk of a mismatch. | OT24, OT25 |
@@ -1084,6 +1084,35 @@ code departs from the proposal, or settles an open call:
 | npx | `-p` is `--package` (a package to check), `--shell` takes any next word, `--no-install` is a flag; an unknown option before the package is forbidden (it may swallow the package name). | OT33 |
 | pnpm `--allow-build`, `--trust-lockfile`, yarn `--no-time-gate` | Not in the tables yet (docs-only tools); they are unknown options and stop the install. | open call, OT36-OT40 |
 | `pnx` | Not wrapped yet: the harness shim maps one program name per dialect. Recorded in DEFERRED.md. | OT39 |
+
+## Bypass review round 1 (pip and uv, 2026-12-17)
+
+Facts behind the fixes for findings R1-r1-2, R1-r1-3, R1-r1-5 (pip half), R1-r1-6 and R2-r1-6.
+Probes were offline, with fake `zz-slopguard-probe-*` names only, in new temp dirs.
+
+| ID | Claim | Verdict | Source |
+|---|---|---|---|
+| BR1 | pip reads every `-r` file as a requirements file whatever its name: `-r yarn.lock`, `-r pnpm-lock.yaml` and `-r uv.lock` (with `--requirement="more.txt"`, valid TOML too) install the names and follow the option lines in them | **VERIFIED** | review probe `probe_pip_r.txt` (pip 25.3, `--dry-run --no-index`); `req_file.py:145` `parse_requirements` has no name dispatch |
+| BR2 | uv 0.13.16 picks the format of a `-r` file by its name: `pyproject.toml` is read as a project (`... -proj depends on ...`), any other `*.toml` as PEP 751 (`pylock.toml`; `x.pyproject.toml` is "not a valid PEP 751 filename"), `*.py` as a PEP 723 script, `setup.cfg` as a setup project, `environment.yml` is refused; every other name (`yarn.lock`, `pnpm-lock.yaml`, `uv.lock`, `package.json`, `yarn.lock.txt`) is read as requirements | **VERIFIED** | probe 2026-12-17: `uv pip install --dry-run --offline --no-index --no-config --python C:/Python314/python.exe -r <file>` |
+| BR3 | `pip --python X` re-runs pip under interpreter X; the main parser is a `ConfigOptionParser` named `global`, so `PIP_PYTHON` and `python =` under `[global]` in a pip config file do the same; the child reads `<sys.prefix>/pip.ini` (`pip.conf`) as site config | **VERIFIED** | `cli/main_parser.py:20-28, 69-100`, `cli/parser.py:181-219`, `configuration.py:75, 84`; review probe `probe_pip_python.txt` |
+| BR4 | pip `--proxy` and `--cert` ("If provided, overrides the default" CA bundle) apply to every fetch, including the build environment; `--client-cert` presents a client certificate | **VERIFIED** | `pip-26.3.1_pip-install--help.txt:275-292`; review verification of R1-r1-5 (`build_env.py` forwards proxy and cert) |
+| BR5 | pip passes every `--build-constraint FILE` to the build-environment pip as `--constraint FILE`, whose option lines (`--index-url`, `--find-links`) steer where build backends come from | **VERIFIED** | `build_env.py:218-224`; review probe `probe_build_constraint.txt` |
+| BR6 | A direct reference in a pip constraints file (`name @ URL`) is a candidate source: pip builds explicit candidates from constraint links | **VERIFIED** | `resolution/resolvelib/base.py:26-60` (`Constraint.links`), `resolution/resolvelib/factory.py:368-383` |
+| BR7 | `uv pip install` reads `-b/--build-constraints` (`UV_BUILD_CONSTRAINT`) and `-c/--constraints` (`UV_CONSTRAINT`) files; `--cert <FILE>` is "Path to a PEM-encoded CA certificate bundle" | **VERIFIED** | `uv-0.13.16_uv-pip-install--help.txt:18-33` |
+| BR8 | `uv pip compile` accepts `-c/--constraints`, `--prerelease`, `--prerelease-package`, hidden `--pre`, `--resolution`, `--exclude-newer`, `--exclude-newer-package`, `--python-version` and `--python-platform`, as `uv pip install` and `uv add` do | **VERIFIED** | `uv-0.13.16_cli-source-options.json` (`PipCompileArgs`), `uv-0.13.16_uv-pip-compile--help.txt:16-195` |
+
+Decisions taken in code (ADR 0008 amendment 3):
+
+| Topic | Decision | Why |
+|---|---|---|
+| pip `-r` | Every `-r` file is read with the requirements-file parser, whatever its name. Name-based parser choice stays for implicit project files and `--group` (pip requires the name `pyproject.toml` for a group path, `cmdoptions.py:803-807`). | BR1, R1-r1-2 |
+| uv `-r` | As uv does: `pyproject.toml` with the pyproject parser; other `.toml`, `.py`, `setup.cfg`, `environment.yml` have no parser here, so they are unchecked (exit 3); every other name with the requirements-file parser. | BR2 |
+| pip `--python` | forbidden (exit 3); `PIP_PYTHON` and a `python` key in a pip config file are unchecked (exit 3). | BR3, R1-r1-3 |
+| uv `--python` | Unchanged (changes-target, no issue): uv's configuration is found from the project directory, the user and the system, not from the target environment, as far as its docs say; no source was read to prove that uv reads nothing per environment. | R1-r1-3, left open |
+| pip `--proxy`, `--cert`, `--client-cert`; uv `--cert` | changes-package-source (a warning, blocked with `--strict`; resolution skipped). `PIP_PROXY`, `PIP_CERT`, `PIP_CLIENT_CERT`, `PIP_TRUSTED_HOST` and the `proxy`, `cert`, `client-cert` keys in pip config files (and in `pip config list`) likewise. | BR4, R1-r1-5 |
+| pip `--build-constraint`, uv `-b` | Read like `-c`: the file must exist; option lines and direct references are unchecked (exit 3). They are not passed to the resolver (they constrain build dependencies only). `PIP_BUILD_CONSTRAINT`, a `build-constraint` config key, `UV_BUILD_CONSTRAINT` and `UV_CONSTRAINT` are unchecked. | BR5, BR7, R1-r1-6 |
+| `--no-binary` (pip, uv pip install), uv add `--no-binary` / `--no-binary-package` | Unchecked (exit 3) unless the value is `:none:`: pip would build sdists and fetch their build backends, which resolver mode never sees. Making only the named packages unresolved would miss dependencies built under `:all:`, so the whole install stops. `PIP_NO_BINARY` and a `no-binary` config key likewise. `--no-build-isolation` is left alone: it fetches nothing more. | R2-r1-6 |
+| Resolution options | Role `resolution`, passed on to the resolver as `--name=value`: pip `--pre`, `--platform`, `--python-version`, `--implementation`, `--abi`, `--ignore-requires-python`, `--all-releases`, `--only-final`, `--uploaded-prior-to`; uv `--pre` (passed as is: `uv pip compile` accepts it, BR8), `--prerelease`, `--prerelease-package`, `--resolution`, `--exclude-newer`, `--exclude-newer-package`, `--python-version`, `--python-platform`. `-c` files go on as `--constraint=`/`--constraints=` with an absolute path. | BR8, R2-r1-6 |
 
 ## How an owner can close the UNVERIFIED items
 
