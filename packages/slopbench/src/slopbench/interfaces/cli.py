@@ -8,6 +8,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+PINS = Path("config/dataset-pins.json")  # committed; the trust anchor of dataset-fetch (ADR 0011)
+
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -19,12 +21,7 @@ def _parser() -> argparse.ArgumentParser:
     campaign = commands.add_parser("campaign", help="run (or resume) a measurement campaign")
     campaign.add_argument("--config", type=Path, required=True)
     campaign.add_argument("--limit", type=int, default=None, help="run at most N pending runs")
-    export = commands.add_parser("dataset-export", help="bundle aggregate files for release")
-    export.add_argument("--config", type=Path, required=True)
-    export.add_argument("--dest", type=Path, default=Path("dataset"))
-    fetch = commands.add_parser("dataset-fetch", help="download a published aggregate bundle")
-    fetch.add_argument("--base-url", required=True, help="https URL of the bundle directory")
-    fetch.add_argument("--dest", type=Path, required=True)
+    _dataset_commands(commands)
     headline = commands.add_parser("headline", help="write the README headline from metrics")
     headline.add_argument("--config", type=Path, required=True)
     headline.add_argument("--readme", type=Path, default=Path("README.md"))
@@ -41,6 +38,21 @@ def _parser() -> argparse.ArgumentParser:
         command = commands.add_parser(name, help=text)
         command.add_argument("--config", type=Path, required=True)
     return parser
+
+
+def _dataset_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    export = commands.add_parser("dataset-export", help="bundle aggregate files for release")
+    export.add_argument("--config", type=Path, required=True)
+    export.add_argument("--dest", type=Path, default=Path("dataset"))
+    pin = commands.add_parser("dataset-pin", help="pin an exported bundle's sizes and sha256")
+    pin.add_argument("--bundle", type=Path, required=True, help="directory made by dataset-export")
+    pin.add_argument("--base-url", required=True, help="https URL the bundle will be served from")
+    pin.add_argument("--name", default=None, help="release name (default: bundle directory name)")
+    pin.add_argument("--pins", type=Path, default=PINS)
+    fetch = commands.add_parser("dataset-fetch", help="download a pinned aggregate bundle")
+    fetch.add_argument("--release", required=True, help="release name in the pins file")
+    fetch.add_argument("--dest", type=Path, required=True)
+    fetch.add_argument("--pins", type=Path, default=PINS)
 
 
 def _plan(config_path: Path) -> int:
@@ -170,12 +182,17 @@ def _dataset(args: argparse.Namespace) -> int:
     from slopbench.bootstrap.dataset import (  # noqa: PLC0415
         download_dataset,
         export_dataset,
+        pin_bundle,
         save_files,
     )
 
     if args.command == "dataset-export":
         target = export_dataset(load_campaign_config(args.config), args.dest)
         sys.stdout.write(json.dumps({"bundle": str(target)}) + "\n")
+        return 0
+    if args.command == "dataset-pin":
+        name = pin_bundle(args.bundle, args.base_url, args.pins, args.name)
+        sys.stdout.write(json.dumps({"pinned": name, "pins": str(args.pins)}) + "\n")
         return 0
     from slopguard.domain.contact import checked_contact  # noqa: PLC0415
 
@@ -184,7 +201,8 @@ def _dataset(args: argparse.Namespace) -> int:
         msg = "set SLOPGUARD_CONTACT to an address the host can reach you at"
         raise ValueError(msg)
     contact = checked_contact(configured)
-    written = save_files(args.dest, asyncio.run(download_dataset(args.base_url, contact)))
+    files = asyncio.run(download_dataset(args.pins, args.release, contact))
+    written = save_files(args.dest, files)
     sys.stdout.write(json.dumps({"files": [str(p) for p in written]}) + "\n")
     return 0
 

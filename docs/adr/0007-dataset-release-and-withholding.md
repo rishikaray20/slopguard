@@ -26,10 +26,13 @@ Section 2 rule 9 says to publish aggregates only and to keep that list out of th
    a withheld verdict (`not-found`, `registered-after-model-release`, `invalid-name`,
    `known-malicious`) as a whole token, and refuses if it finds one. A test runs the fake
    pipeline and asserts that no published artifact contains a fake-world package name.
-4. **Dataset download** (`slopbench dataset-fetch`) fetches only the fixed public file names
-   listed in `MANIFEST.json`, over HTTPS with the shared fetcher (TLS verification, size caps,
-   same-host redirects only), and verifies every SHA-256 digest. It never downloads or unpacks
-   archives.
+4. **Dataset download** (`slopbench dataset-fetch`) fetches only the fixed public file names,
+   over HTTPS with the shared fetcher (TLS verification, size caps), and accepts a file only if
+   its size and SHA-256 match the release pinned in `config/dataset-pins.json`. Redirects follow
+   a per-source exact host allow-list (a GitHub release may redirect to
+   `release-assets.githubusercontent.com` only). It never downloads or unpacks archives.
+   *Amended by [ADR 0011](0011-dataset-download-pins-and-redirects.md); the bundle's own
+   `MANIFEST.json` is no longer the trust anchor.*
 5. **Access for defenders.** Registry security teams and researchers doing defensive work may
    receive name-level data privately, after the coordinated-disclosure steps
    (disclosures/README.md). Names of packages reported as malicious become public through the

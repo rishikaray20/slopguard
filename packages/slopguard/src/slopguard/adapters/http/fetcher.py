@@ -2,7 +2,12 @@
 
 * TLS verification always on; explicit timeouts; HTTP/2 with pooling (one shared client).
 * Response bodies are streamed and capped; oversized replies are rejected.
-* Redirects are followed only to the same scheme and host, at most a few hops.
+* Redirects are followed only to the same scheme and host, at most a few hops, unless the
+  caller injects a ``RedirectPolicy`` naming the exact extra hosts one source may redirect to
+  (https only, port 443). Crossing hosts drops every request header except a few harmless
+  ones, so no credential travels on; the client never stores cookies (ADR 0011).
+* Only scheme, host and path of a URL are ever logged or put in an error: a redirect target
+  can carry a signed query string that grants access to an object.
 * 429/5xx and transport errors are retried with full-jitter exponential backoff, honouring
   ``Retry-After``. A per-host minimum interval keeps request rates polite.
 * Identical concurrent GETs are de-duplicated; conditional requests use ETag / Last-Modified.
@@ -16,6 +21,7 @@ import time
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
+from http.cookiejar import CookieJar, DefaultCookiePolicy
 from time import monotonic
 from urllib.parse import urljoin, urlsplit
 
@@ -28,6 +34,11 @@ LOG.addHandler(logging.NullHandler())  # library: the application decides what i
 RETRYABLE = frozenset({429, 500, 502, 503, 504})
 REDIRECTS = frozenset({301, 302, 303, 307, 308})
 MAX_REDIRECTS = 3
+# Request headers that may follow a redirect to another host; everything else (Authorization,
+# Cookie, API keys, conditional headers) is dropped there.
+CROSS_HOST_HEADERS = frozenset({"accept", "accept-encoding", "user-agent"})
+# Transport libraries that log full request URLs or header blocks at INFO/DEBUG level.
+TRANSPORT_LOGGERS = ("httpx", "httpcore", "h2", "hpack")
 
 type Sleeper = Callable[[float], Awaitable[None]]
 
@@ -75,6 +86,11 @@ class ResponseTooLargeError(SourceUnavailableError):
     pass
 
 
+def _no_cookies() -> CookieJar:
+    """Return a jar that accepts no cookie, so no hop can plant one for later requests."""
+    return CookieJar(DefaultCookiePolicy(allowed_domains=[]))
+
+
 def _refuse(request: httpx.Request) -> httpx.Response:
     msg = "offline mode: no network requests are made"
     raise httpx.ConnectError(msg, request=request)
@@ -85,8 +101,9 @@ def build_client(settings: HttpSettings, *, offline: bool = False) -> httpx.Asyn
 
     ``trust_env=False``: proxy variables, ``SSL_CERT_FILE`` and netrc credentials from the
     environment are ignored, so the trust store and request path cannot be changed from
-    outside (section 2 rule 7). ``offline`` swaps the transport for one that refuses every
-    request, so only cached answers are used and anything else becomes "unavailable".
+    outside (section 2 rule 7). Cookies are never stored. ``offline`` swaps the transport
+    for one that refuses every request, so only cached answers are used and anything else
+    becomes "unavailable".
     """
     transport = httpx.MockTransport(_refuse) if offline else None
     return httpx.AsyncClient(
@@ -95,6 +112,7 @@ def build_client(settings: HttpSettings, *, offline: bool = False) -> httpx.Asyn
         verify=True,
         trust_env=False,
         follow_redirects=False,
+        cookies=_no_cookies(),
         timeout=httpx.Timeout(settings.timeout_seconds),
         limits=httpx.Limits(max_connections=settings.concurrency * 2),
         headers={"User-Agent": settings.user_agent, "Accept-Encoding": "gzip"},
@@ -135,13 +153,62 @@ class _HostPacer:
             await sleep(slot - now)
 
 
-def _same_origin(a: str, b: str) -> bool:
-    first, second = urlsplit(a), urlsplit(b)
-    return (first.scheme, first.hostname, first.port) == (
-        second.scheme,
-        second.hostname,
-        second.port,
-    )
+def safe_url(url: str) -> str:
+    """Scheme, host and path only: never the query (it may be a signature) or user info."""
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.hostname or ''}{parts.path}"
+
+
+def protect_signed_urls() -> None:
+    """Keep transport libraries from logging full URLs and header blocks (signed queries).
+
+    Called by a composition root whose source redirects to signed URLs. Warnings still show.
+    """
+    for name in TRANSPORT_LOGGERS:
+        logger = logging.getLogger(name)
+        logger.setLevel(max(logger.getEffectiveLevel(), logging.WARNING))
+
+
+def _origin(url: str) -> tuple[str, str | None, int | None]:
+    parts = urlsplit(url)
+    return parts.scheme, parts.hostname, parts.port
+
+
+@dataclass(frozen=True, slots=True)
+class RedirectPolicy:
+    """Where a redirect may lead. The default allows the same scheme, host and port only.
+
+    ``allowed_hosts`` lists the exact (lower-case) hosts one source may also redirect to, over
+    https on port 443. There are no wildcards. Every hop must be https: no downgrade.
+    """
+
+    allowed_hosts: frozenset[str] = frozenset()
+    max_redirects: int = MAX_REDIRECTS
+
+    def crosses(self, current: str, target: str) -> bool:
+        """Return whether the hop leaves the current origin; raise if it is not allowed."""
+        source = urlsplit(current).hostname
+        try:
+            scheme, host, port = _origin(target)
+        except ValueError:  # an unparsable port
+            msg = f"refused redirect from {source} to a malformed URL"
+            raise SourceUnavailableError(msg) from None
+        if scheme != "https":
+            msg = f"refused redirect from {source} to a non-https URL"
+            raise SourceUnavailableError(msg)
+        if (scheme, host, port) == _origin(current):
+            return False
+        if host in self.allowed_hosts and port in {None, 443}:
+            return True
+        msg = f"refused redirect from {source} to another host ({str(host)[:80]})"
+        raise SourceUnavailableError(msg)
+
+
+SAME_ORIGIN_ONLY = RedirectPolicy()
+
+
+def _cross_host(headers: Mapping[str, str]) -> dict[str, str]:
+    return {k: v for k, v in headers.items() if k.lower() in CROSS_HOST_HEADERS}
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,8 +249,10 @@ class HttpFetcher:
         sleep: Sleeper = asyncio.sleep,
         rng: random.Random | None = None,
         wall_clock: Callable[[], float] | None = None,
+        redirects: RedirectPolicy = SAME_ORIGIN_ONLY,
     ) -> None:
         self._client = client
+        self._redirects = redirects
         self._settings = settings
         self._sleep = sleep
         self._rng = rng or random.Random()  # noqa: S311 - jitter, not cryptography
@@ -256,16 +325,17 @@ class HttpFetcher:
     async def _send_following(
         self, method: str, url: str, headers: Mapping[str, str], body: bytes | None
     ) -> tuple[HttpReply, float | None]:
-        current = url
-        for _ in range(MAX_REDIRECTS + 1):
+        # Every attempt starts again from ``url``: a signed redirect target is never reused.
+        current, sent = url, headers
+        for _ in range(self._redirects.max_redirects + 1):
             check_url(current)
-            reply, location, retry_after = await self._send_once(method, current, headers, body)
+            reply, location, retry_after = await self._send_once(method, current, sent, body)
             if location is None:
                 return reply, retry_after
             target = urljoin(current, location)
-            if not _same_origin(current, target):
-                msg = f"refused redirect from {urlsplit(current).hostname} to another host"
-                raise SourceUnavailableError(msg)
+            if self._redirects.crosses(current, target):
+                sent = _cross_host(sent)
+            LOG.debug("redirect", extra={"to": safe_url(target)})
             current = target
         msg = "too many redirects"
         raise SourceUnavailableError(msg)
