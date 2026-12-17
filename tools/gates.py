@@ -25,6 +25,7 @@ JSCPD_MARKER = JSCPD_DIR / "node_modules" / ".slopguard-lock.sha256"
 
 
 MAX_ECHO = 200
+SECRETS_BATCH = 200  # files per call: Windows caps a command line at 32,767 characters
 
 
 def run(argv: Sequence[str], cwd: Path = ROOT) -> int:
@@ -145,7 +146,9 @@ def secrets() -> int:
         text=True,
         check=True,
     ).stdout.split()
-    return run(["detect-secrets-hook", "--baseline", ".secrets.baseline", *listed])
+    batches = [listed[i : i + SECRETS_BATCH] for i in range(0, len(listed), SECRETS_BATCH)]
+    hook = ["detect-secrets-hook", "--baseline", ".secrets.baseline"]
+    return _all_ok(*[run([*hook, *batch]) for batch in batches])
 
 
 def workflows() -> int:
