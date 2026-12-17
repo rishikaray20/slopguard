@@ -33,6 +33,7 @@
 |---|---|
 | `pip-25.3_pip--help.txt`, `pip-25.3_pip-install--help.txt` | verbatim help + exit code |
 | `pip-25.3_install_parser_options.json` | every option string pip 25.3's own parser registers for `install` (+ main parser), incl. aliases/hidden; `takes_value`, `action`, `metavar` |
+| `pip-26.3.1_install_parser_options.json` | the same for pip 26.3.1 (R1 conformance check, R1C10): adds `--only-dependencies` (hidden alias of `--only-deps`) |
 | `pip-25.3_parser-probes.txt` | abbreviation / ambiguity / unknown option / short-option combining / index-option prefix probes |
 | `pip-25.3_config-env-probes.txt` | `pip config list`, `pip config debug`, `PIP_*` env mapping probes |
 | `pip-25.3_optparse-config-source-excerpts.txt` | line-numbered excerpts: optparse matching, pip parser/config code, status codes |
@@ -1176,6 +1177,45 @@ Decisions taken in code (ADR 0008 amendment 3, second re-check):
 | `UV_WORKING_DIR`, `UV_PROJECT`, `UV_CONFIG_FILE` | Unchecked (exit 3) when set, like `--directory` / `--project` (another project) and `UV_CONSTRAINT`. `UV_CONFIG_FILE` was a source warning; it is now unchecked because the named file is never read here. | BR15, BR16 |
 | `--config-file` | `value input`: unchecked (exit 3), for the same reason. | BR16 |
 | System uv config | The scan reads `uv/uv.toml` under every `XDG_CONFIG_DIRS` entry (default `/etc/xdg`) on every platform; on Windows that can only add a fail-closed finding. | BR17 |
+
+## R1 conformance check (2026-12-17)
+
+A read-only check compared the option tables with the real tools and reported eight
+disagreements; each was re-verified from source and with offline probes before the fix. npm
+paths are relative to `C:/Program Files/nodejs/node_modules/npm/` (npm 11.9.0, nopt 9.0.0);
+pip is 26.3.1 (`pip/_internal/`), uv 0.13.16. Probes ran in a new empty temp folder with an
+empty `--userconfig`, a scratch `--cache`, `--offline` (npm also `--ignore-scripts`, installs
+`--dry-run`), fake `zz-slopguard-probe-*` names; "fetched X" means npm's ENOTCACHED error named
+X (and its registry URL). Nothing was installed. Regressions: `tests/unit/test_r1_conformance.py`.
+
+| ID | Claim | Verdict | Source |
+|---|---|---|---|
+| R1C1 | npx removes `npm`, `node-arg`, `n` (options) and `always-spawn`, `ignore-existing`, `shell-auto-fallback` (switches), in any dash form: it deletes the option and, for a value option written without `=`, the next argument too; `-n` is not expanded to `--no-yes` there. `npx -n A B` runs B | **VERIFIED** | `bin/npx-cli.js:10-25, 88, 100-117`; probe: "npx: the --n argument has been removed.", then fetched B |
+| R1C2 | nopt reads `--no-<key>` with the key's own type: `no` makes it take the Boolean branch, which takes `true`/`false`, then (type list only) a listed word, `null`, a number when the list has `Number` (not `--x`), or any word not matching `^-[^-]` when it has `String` (so `--x` and `--` too). A non-list type takes only `true`/`false` | **VERIFIED** | `node_modules/nopt/lib/nopt-lib.js:302-305, 338-344, 363-405`; probes: `npm exec --no-browser A B`, `--no-color always B`, `--no-yes null B` fetched B; `npm config get --no-browser zz-x color` printed only color (`zz-x` taken), `--no-color zz-x color` printed `zz-x=undefined`; `config get node-options --no-node-options=--require=./zz.js` gave `--require=./zz.js`; `config get package --no-package A` gave A; `config get location --no-location global` gave `global`; `config get depth --no-depth 3` gave 3 |
+| R1C3 | npx pre-scans up to the first word it does not step over and puts `--` before it; it never steps over the word after a switch (a key whose type has `Boolean`, plus `no-install`, `quiet`, `q`, `version`, `v`, `help`, `h`), always steps over it for `package`, `p`, `cache`, `userconfig`, `call`, `c`, `shell` (and the removed value options), and otherwise steps over it unless it starts with `-`. Shorthands are expanded first and `-x=v` becomes the expansion plus `v`. nopt then reads the result as `npm exec`, and the first positional it sees runs. So `npx --browser A B` runs A (`--browser` takes the `--`; options after A are read again), `npx --no-browser A B` runs B, `npx --yes true B` and `npx -y=true B` run `true`, `npx --no-yes A B` runs A | **VERIFIED** | `bin/npx-cli.js:27-59, 64-123`; probes fetched A, B, `true`, `true`, A respectively; `npx --browser A --registry=https://example.invalid/zzreg/` fetched A from that registry |
+| R1C4 | `pack-destination`, `scope` and `call` are `String`: nopt leaves a following `-x`/`--x` alone (the value is `""`). nopt splits `--name=value` into two arguments first, so `--tag=--registry=URL` also sets the registry | **VERIFIED** | `@npmcli/config/lib/definitions/definitions.js:398, 1553-1556, 1925`; `nopt-lib.js:279-287, 408-415`; probes: `npm install --pack-destination --registry=URL A` and `npm install --tag=--registry=URL A` fetched A from URL; `npm config get registry --tag=--registry=URL` gave URL |
+| R1C5 | `--tag` sets pacote's `defaultTag`, which npm-pick-manifest prefers for every range it satisfies (transitive dependencies included); `--before` (`--enjoy-by`) keeps only versions published by that date. `npm install --package-lock-only` accepts both | **VERIFIED** | `definitions.js:245-261, 2164-2181`; `node_modules/npm-pick-manifest/lib/index.js:87-88, 118-131`; probe: `npm install --package-lock-only --tag=next --before=2020-01-01 -- A` in a scratch project fetched A (options accepted) |
+| R1C6 | `package-lock=false` (`--no-package-lock`, `--package-lock false`, `--no-shrinkwrap`, ...) makes npm ignore `package-lock.json` and `npm-shrinkwrap.json`: arborist builds the ideal tree from a reset (empty) shrinkwrap. Under `--package-lock-only` npm turns `package-lock` back on, and `npm ci` always reads the lockfile | **VERIFIED** | `definitions.js:1518-1532, 2093-2106`; `@npmcli/arborist/lib/arborist/index.js:119`, `build-ideal-tree.js:289-294`; `lib/commands/ci.js:43`; probe: `npm config get package-lock --no-shrinkwrap` gave false |
+| R1C7 | `uv add --extra X` enables X on every requirement it adds, those read from `-r` files included | **VERIFIED** | `uv-0.13.16_uv-add--help.txt:37-38`; probe: `uv add --offline --frozen A B --extra foo -r reqs.txt` (reqs.txt: C) wrote `A[foo]`, `B[foo]`, `C[foo]` to a scratch pyproject.toml; `uv add --frozen --extra bar -r reqs.txt` then wrote `C[bar,foo]` |
+| R1C8 | pip `--use-deprecated legacy-resolver` (append; choices `legacy-resolver`, `legacy-certs`) makes pip use the legacy resolver, which can pick other versions; `pip install --dry-run --report -` accepts it | **VERIFIED** | `cli/cmdoptions.py:1326-1337`, `cli/req_command.py:220-225`; probe: `pip install --dry-run --report - --only-binary :all: --no-index --find-links <dir with a metadata-only wheel> --use-deprecated=legacy-resolver -- A` printed a report |
+| R1C9 | `npm --save false install A` and `npm --color always install A` install A: nopt gives `false`/`always` to the flag before the verb | **VERIFIED** | `nopt-lib.js:367-382`; probes fetched A. slopguard's `options._stopping` rebuilt `Syntax` with its positional arguments shifted (`single_dash_long` into `short_equals_strip`, `flag_values` into `single_dash_long`), so the words read as the verb |
+| R1C10 | pip 26.3.1 registers `--only-dependencies` as a hidden alias of `--only-deps`; `--only-dep` is then ambiguous (exit 2) | **VERIFIED** | `cli/cmdoptions.py:1028-1036`; `fixtures/option-tables/pip-26.3.1_install_parser_options.json` (generated like the 25.3 one: the parsers' registered option strings); probes: `pip install --dry-run --no-index --only-dependencies` accepted, `--only-dep` "ambiguous option: --only-dep (--only-dependencies, --only-deps?)" |
+| R1C11 | `local-address`'s type lists this host's interface addresses, so `--no-local-address <one of them>` takes it and any other word stays an argument | **VERIFIED** | `definitions.js:1195-1197` (`getLocalAddresses()`) |
+
+Decisions taken in code (ADR 0008 amendment 5):
+
+| Topic | Decision | Why |
+|---|---|---|
+| npx | npx arguments are rewritten as `bin/npx-cli.js` does (`adapters/commands/npx.py`, data `SHORTHANDS`, `NPX_*` in `tables/npm.py`) and then read with the `npm exec` table; the separate npx table is gone. A removed option (`-n`, `--n`, `--npm`, `--node-arg`, `-n=x`, the removed switches) is forbidden. Unknown options before the package stay forbidden | R1C1, R1C3 |
+| nopt word taking | Every `--key` with `Boolean` in a type list and every `--no-key` with a type list takes exactly what nopt gives it (`optional=` words, `+string`, `+number` in the table), checked against the config-definitions fixture by `test_npm_options_take_a_following_word_as_nopt_does`. `--browser` is now such a flag. The same rule decides whether `--name=value` is split | R1C2, R1C4 |
+| `--no-key` that sets a value | `--no-node-options` and `--no-package` are forbidden (they set `node-options` and `package` to the next word); `--no-workspace` selects a workspace (unchecked, as `--workspace`); `--no-local-address` is forbidden (its words depend on the host); the source `--no-*` options stay sources | R1C2, R1C11 |
+| `String` options | `--pack-destination`, `--scope`, `-c/--call` leave a following option alone (`nodash`); `--name=-x` of a `String` option is split, so `--tag=--registry=URL` is a source | R1C4 |
+| `--tag`, `--before` | Role `resolution`: passed to the npm resolver as `--tag=v`, `--before=v` (`--enjoy-by` too) | R1C5 |
+| `package-lock=false` | For `npm install`, `--package-lock=false` in any spelling makes the resolver delete `package-lock.json` and `npm-shrinkwrap.json` from its copy, as the real install ignores them. Settings that disagree (`--no-shrinkwrap --package-lock`) are unchecked (exit 3). `npm ci` is unaffected | R1C6 |
+| uv add `--extra` | Role `extra`: added to the extras of each requirement on the command line, so the resolver gets `name[X]`; with `-r` files as well, unchecked (exit 3), because the files are read without it; a value that is not an extra name is unchecked | R1C7 |
+| pip `--use-deprecated` | Role `resolution`, passed to the pip resolver as `--use-deprecated=<feature>` | R1C8 |
+| options before the npm verb | `_stopping` uses `dataclasses.replace(syntax, stop_at_positional=True)` | R1C9 |
+| pip `--only-dependencies` | A flag, alias of `--only-deps`; the pip install table now also equals the 26.3.1 parser dump | R1C10 |
 
 ## How an owner can close the UNVERIFIED items
 
