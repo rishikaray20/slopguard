@@ -21,7 +21,7 @@ exit=0; stdout empty; full stderr:
 DEBUG Searching for user configuration in: C:\Users\<user>\AppData\Roaming\uv\uv.toml
 DEBUG uv 0.13.16 (8787597ab 2026-12-15 x86_64-pc-windows-msvc)
 DEBUG Searching for default Python interpreter in virtual environments
-DEBUG Found `cpython-3.12.16-windows-x86_64-none` at `C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/uv-c1/.venv\Scripts\python.exe` (active virtual environment)
+DEBUG Found `cpython-3.12.16-windows-x86_64-none` at `<scratch>/probes/uv-c1/.venv\Scripts\python.exe` (active virtual environment)
 DEBUG Using Python 3.12.16 environment at: .venv
 DEBUG At least one requirement is not satisfied: idna
 DEBUG Using request connect timeout of 10s and read timeout of 30s

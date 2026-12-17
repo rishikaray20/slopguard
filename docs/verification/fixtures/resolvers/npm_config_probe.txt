@@ -18,15 +18,15 @@ $ npm config ls   (text form, shows the source file of each non-default value)
 
 prefix = "C:\\Users\\<user>\\AppData\\Roaming\\npm"
 
-; "project" config from C:\Users\<user>\AppData\Local\Temp\claude\s\121408549918\scratchpad\probes\npm-b4\with-npmrc\.npmrc
+; "project" config from <scratch>\probes\npm-b4\with-npmrc\.npmrc
 
 @zzprobe:registry = "https://example.invalid/"
 
 ; node bin location = C:\Program Files\nodejs\node.exe
 ; node version = v24.14.0
-; npm local prefix = C:\Users\<user>\AppData\Local\Temp\claude\s\121408549918\scratchpad\probes\npm-b4\with-npmrc
+; npm local prefix = <scratch>\probes\npm-b4\with-npmrc
 ; npm version = 11.9.0
-; cwd = C:\Users\<user>\AppData\Local\Temp\claude\s\121408549918\scratchpad\probes\npm-b4\with-npmrc
+; cwd = <scratch>\probes\npm-b4\with-npmrc
 ; HOME = C:\Users\<user>
 ; Run `npm config ls -l` to show all defaults.
 

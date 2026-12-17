@@ -9,12 +9,12 @@ add is-number 7.0.0
     {
       "name": "left-pad",
       "version": "1.3.0",
-      "path": "C:\\Users\\<user>\\AppData\\Local\\Temp\\claude\\s\\121408549918\\scratchpad\\probes\\npm-b2\\node_modules\\left-pad"
+      "path": "<scratch>\\probes\\npm-b2\\node_modules\\left-pad"
     },
     {
       "name": "is-number",
       "version": "7.0.0",
-      "path": "C:\\Users\\<user>\\AppData\\Local\\Temp\\claude\\s\\121408549918\\scratchpad\\probes\\npm-b2\\node_modules\\is-number"
+      "path": "<scratch>\\probes\\npm-b2\\node_modules\\is-number"
     }
   ],
   "added": 2,

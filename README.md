@@ -38,7 +38,7 @@ Requirements: Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
 ```sh
 uv sync --locked
-# check manifests and lockfiles; exit 0 allow, 1 block, 2 warn (with --strict), 3 error
+# check manifests and lockfiles; exit 0 allow, 1 block, 2 warn (with --strict), 3 error/unchecked
 uv run slopguard check requirements.txt package-lock.json
 uv run slopguard check --format sarif --output slopguard.sarif pyproject.toml
 uv run slopguard check --diff origin/main requirements.txt   # only what the branch adds
@@ -57,11 +57,38 @@ wrapper fails closed: a command it cannot check (`pip download`, `npm create`,
 
 Before handing over, the wrapper asks the real package manager what it would install
 (resolver mode, ADR 0008): pip `--dry-run --report` binary-only, `uv pip compile --no-build`,
-npm `--package-lock-only --ignore-scripts` in a throwaway copy of the project. No package code
-runs. Every resolved name, transitive ones included, is checked; by default a risky transitive
-name or anything that cannot be resolved without a build blocks (`resolver:` in the policy).
-Without the tool or the network, or with `--offline`, the wrapper says so and checks only the
-named packages. yarn and pnpm are parse-only.
+npm `--package-lock-only --ignore-scripts` in a throwaway copy of the project. pip and uv also
+check what the target environment's installed packages would pull in (`pip inspect`, a
+`uv pip install --dry-run --no-build`), so a wrapped pip install takes a few seconds more
+(docs/performance.md). Nothing is built and no install script runs. Every resolved name,
+transitive ones included, is checked; by default a risky transitive name or anything that
+cannot be resolved without a build blocks (`resolver:` in the policy).
+
+- **Direct references** (URLs, VCS and local paths, npm git/file/tarball specs, lockfile
+  entries not from the registry) are never resolved, so they block by default, also when
+  resolution is skipped (`--parse-only` keeps them a warning).
+- **Skipped resolution.** Without the tool or the network, or after a timeout, the wrapper says
+  so and checks only the named packages; under `--strict` it stops instead (exit 3). Your own
+  `--offline` or `--parse-only` skips it without that stop. A non-default package source also
+  skips it, and warns (blocks under `--strict`).
+- **yarn and pnpm** have no resolver yet (DEFERRED.md D20): they are parse-only, so under
+  `--strict` they need `--parse-only`.
+- **Fail-closed cases** you may hit (the install is not run):
+  - npm with an installed `node_modules` but no lockfile npm would load (missing, unparseable,
+    or `package-lock`/`shrinkwrap` off): add a lockfile or remove `node_modules`;
+  - uv project settings that change resolution or builds (`no-binary`,
+    `constraint-dependencies`, `override-dependencies`, `dependency-metadata`,
+    `[tool.uv.sources]` git/url/path entries, prerelease or resolution strategies, ...), and
+    `UV_WORKING_DIR`, `UV_PROJECT`, `UV_CONFIG_FILE` or `--config-file`;
+  - a config file (`.npmrc`, pip or uv) over 256 KiB;
+  - `pip --python`, and `--no-binary` with any value but `:none:` (or `PIP_NO_BINARY`,
+    `UV_NO_BINARY`);
+  - on Windows, a `.cmd`/`.bat` installer other than npm and npx (which run through node) with
+    a cmd metacharacter (`&|<>^%!"()`) in an argument.
+- Other known limits, some fail-open in partial modes and some false positives, are listed in
+  DEFERRED.md D22.
+
+Other surfaces:
 
 - **CI:** the composite action (`action.yml`, example in `docs/examples/slopguard-workflow.yml`)
   uploads SARIF to code scanning.
@@ -118,8 +145,8 @@ layers use only slopguard's domain and ports.
   unreachable registry makes a package *unverifiable*, which warns and is never silently
   allowed.
 - **Out of scope:** a malicious version of an established package (account takeover),
-  transitive dependencies in `slopguard check` (only the install wrapper resolves them),
-  and registries other than PyPI and npm.
+  transitive dependencies in `slopguard check` and in yarn and pnpm installs (only the pip,
+  uv and npm wrappers resolve them), and registries other than PyPI and npm.
 - **Untrusted input:** everything a model produces (code, file contents, commands, names),
   everything a registry returns, and every manifest slopguard parses.
 
@@ -131,7 +158,9 @@ These hold throughout the code and are checked by tests and gates:
    upload path is slopguard's own tag-triggered release workflow, which has never been run.
 2. No untrusted package code is imported or executed. Resolver mode lets the real tool fetch
    index pages and metadata (pip may cache a wheel when no separate metadata file exists) but
-   never builds, runs install scripts or imports anything; the real installer runs only after an allow decision.
+   never builds, runs install scripts or imports anything (`pip inspect` starts the target
+   interpreter, which runs that environment's `.pth` files, as the real install does); the
+   real installer runs only after an allow decision.
 3. Model output is untrusted. Agent tool calls run only inside the sandbox, through an
    allow-listed executor. Nowhere does the code use `shell=True`, `eval`, `exec`, `pickle`,
    `yaml.load` or archive extraction (ruff and a dedicated test enforce this).
@@ -209,7 +238,7 @@ coverage.
 | `config/` | campaign configs (`fake.yaml`, `smoke.yaml`, `full.yaml`) |
 | `tasks/`, `prompts/` | the task suite and prompt templates |
 | `sandbox/` | sandbox image (pinned by digest) |
-| `docs/adr/` | ADRs 0001–0010 |
+| `docs/adr/` | ADRs 0001–0011 |
 | `docs/verification/` | every external fact, with source, date and fixture |
 | `docs/metrics.md`, `docs/performance.md` | metric definitions; latency budgets and measurements |
 | `paper/` | acmart paper; `paper/generated/` comes from `make report` |

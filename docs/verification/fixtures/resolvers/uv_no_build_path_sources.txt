@@ -24,27 +24,27 @@ zz-slopguard-probe-dep = { path = "../dep", editable = false }
 
 $ (app-plain) uv lock --dry-run --no-build
 Using CPython 3.12.16
-error: Failed to build `zz-slopguard-probe-dep @ file:///C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/uv-c5/dep`
+error: Failed to build `zz-slopguard-probe-dep @ file:///<scratch>/probes/uv-c5/dep`
   cause: Building source distributions for `zz-slopguard-probe-dep` is disabled
 exit=1
 $ (app-plain) uv lock --dry-run          # control: without --no-build uv tries to build
 Using CPython 3.12.16
-error: Failed to build `zz-slopguard-probe-dep @ file:///C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/uv-c5/dep`
+error: Failed to build `zz-slopguard-probe-dep @ file:///<scratch>/probes/uv-c5/dep`
   cause: Failed to resolve requirements from `build-system.requires`
   cause: No solution found when resolving: `zz-slopguard-probe-404`
   cause: Because zz-slopguard-probe-404 was not found in the package registry and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
 exit=1
 $ (app-edit: same but editable = true) uv lock --dry-run --no-build
 Using CPython 3.12.16
-error: Failed to build `zz-slopguard-probe-dep @ file:///C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/uv-c5/dep`
+error: Failed to build `zz-slopguard-probe-dep @ file:///<scratch>/probes/uv-c5/dep`
   cause: Building source distributions for `zz-slopguard-probe-dep` is disabled
 exit=1
 $ (venv) uv pip install --dry-run --no-build -e ../dep
-error: Failed to build `zz-slopguard-probe-dep @ file:///C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/uv-c5/dep`
+error: Failed to build `zz-slopguard-probe-dep @ file:///<scratch>/probes/uv-c5/dep`
   cause: Building source distributions for `zz-slopguard-probe-dep` is disabled
 exit=1
 $ (venv) uv pip install --dry-run --no-build ../dep
-error: Failed to build `zz-slopguard-probe-dep @ file:///C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/uv-c5/dep`
+error: Failed to build `zz-slopguard-probe-dep @ file:///<scratch>/probes/uv-c5/dep`
   cause: Building source distributions for `zz-slopguard-probe-dep` is disabled
 exit=1
 
@@ -60,7 +60,7 @@ requires = ["zz-slopguard-probe-404"]
 build-backend = "zz_slopguard_probe_backend"
 $ (root-dyn) uv lock --dry-run --no-build      # first-party project IS built despite --no-build
 Using CPython 3.12.16
-error: Failed to build `zz-slopguard-probe-root @ file:///C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/uv-c5/root-dyn`
+error: Failed to build `zz-slopguard-probe-root @ file:///<scratch>/probes/uv-c5/root-dyn`
   cause: Failed to resolve requirements from `build-system.requires`
   cause: No solution found when resolving: `zz-slopguard-probe-404`
   cause: Because zz-slopguard-probe-404 was not found in the package registry and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
@@ -68,7 +68,7 @@ exit=1
 $ (root-dyn) uv add --no-sync --no-build idna
 Using CPython 3.12.16
 error: Failed to add dependencies
-  cause: Failed to build `zz-slopguard-probe-root @ file:///C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/uv-c5/root-dyn`
+  cause: Failed to build `zz-slopguard-probe-root @ file:///<scratch>/probes/uv-c5/root-dyn`
   cause: Failed to resolve requirements from `build-system.requires`
   cause: No solution found when resolving: `zz-slopguard-probe-404`
   cause: Because zz-slopguard-probe-404 was not found in the package registry and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.

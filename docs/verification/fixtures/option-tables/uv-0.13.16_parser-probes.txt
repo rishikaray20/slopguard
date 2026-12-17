@@ -144,7 +144,7 @@ hint: Packages were unavailable because the network was disabled. When the netwo
 $ uv pip install --offline --dry-run -i https://example.invalid/simple -f ./zz-links zz-slopguard-probe-404
 --- stdout:
 --- stderr:
-error: Failed to read `--find-links` directory: C:\Users\<user>\AppData\Local\Temp\claude\s\121408549918\scratchpad\probes\uv\zz-links
+error: Failed to read `--find-links` directory: <scratch>\probes\uv\zz-links
   cause: The system cannot find the path specified. (os error 3)
 [exit code: 2]
 

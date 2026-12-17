@@ -338,3 +338,20 @@ Tests: `tests/unit/test_integrity_conformance.py`.
   - A forged refusal that names nothing, and events from indirect commands, are not compared.
   - A `PackageRef`'s source and version spec are not compared. A forged event can relabel manifest names as install-command mentions, but it cannot add a name.
 
+**Round 2** (R1, R2): the R2 hunter reported 3 findings, all CONFIRMED. The R1 hunter was stopped again by the provider's safety filter. One permitted retry, framed as a conformance check of the option tables against the tools' own help and parser sources, completed with 8 disagreements; see "R1 conformance check" below.
+- **R2-r2-1, high:** an attacker-chosen network word in a tool's *warnings* turned a successful resolve into "offline". Examples: an extra name `requests[getaddrinfo]`, or an unknown `.npmrc` key. Fixed in 93c3074. A run counts as offline only if it failed and the tool's own anchored failure lines say so (npm: the JSON error code). Under `--strict`, a skipped resolution (other than `--offline` or `--parse-only`) stops the install with exit 3.
+- **R2-r2-2, high:** with no loadable lockfile, npm builds on the installed `node_modules` tree, which the throwaway copy never had. Fixed in 746c6bb by failing closed when npm would build on an installed tree, including when `package-lock` is off.
+- **R2-r2-3, medium:** pip and uv follow `Requires-Dist` from distributions already installed in the target environment. Fixed in 8f09b61:
+  - uv: `uv pip install --dry-run --no-build` runs in the user's directory with the command's environment options;
+  - pip: `pip inspect`, then a walk of the installed requirements with pip's rules;
+  - resolvers now run the program the user typed.
+  - Cost: resolver latency is higher (docs/performance.md).
+- ADR 0008 amendment 4; facts RS47–RS57; tests `test_bypass_round2_npm.py`, `test_bypass_round2_pip.py`.
+- **Re-check of the round-2 fixes:** all three reported inputs are closed. Close variants still open are listed in DEFERRED D22:
+  - npm following `yarn.lock` when no npm lockfile exists;
+  - a real network failure the attacker causes through a non-registry dependency host, which still falls back in default mode (`--strict` blocks it);
+  - pip extras that a registry dependency requests on an installed package;
+  - uv `--no-config`/`--isolated` not passed to the dry run.
+
+**How the rounds ended:** the spec's stopping rule (a round with no new confirmed bypass, or three rounds) was not reached. Round 2 still found new confirmed bypasses. A third round was not run because the owner asked to wrap up for publication; the open variants above are recorded instead.
+

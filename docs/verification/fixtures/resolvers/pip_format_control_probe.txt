@@ -22,7 +22,7 @@ requirements: ['zz-slopguard-probe-404']
 finder.format_control after -r: FormatControl({':all:'}, set())  allowed for "x": ['source']
 
 # ---------------------------------------------------------------------------
-# Verifier re-check, 2026-12-17 (pip 25.3, new empty temp dirs under the scratchpad probes dir; path shown as <probe>).
+# Verifier re-check, 2026-12-17 (pip 25.3, new empty temp dirs under the scratch probes dir; path shown as <probe>).
 # 1) In-process re-run of the three env/CLI cases and the -r override: identical results to the lines above.
 # 2) --only-binary :all: vs link requirements (RS7, RS8, RS9). The probe project declares a build backend that does
 #    not exist, so the build stops at "installing build dependencies" (a pip subprocess with --no-index) and no
