@@ -10,6 +10,7 @@ from collections.abc import Sequence
 import pytest
 
 from slopguard.adapters.commands.npm_command import NpmCommandParser
+from slopguard.adapters.commands.npx import npx_argv
 from slopguard.adapters.commands.pip_command import EXTRA_IN_FILES, PipCommandParser
 from slopguard.domain.ecosystem import NpmEcosystem, PyPIEcosystem
 from slopguard.domain.package import PackageRef
@@ -42,6 +43,74 @@ def _runs(argv: Sequence[str], expected: str) -> None:
     request = _parse(NPM, argv)
     assert _names(request) == [expected], request
     assert not _kinds(request) & STOPS, request.issues
+
+
+# --- 1. npx drops a removed option and the word after it (npx-cli.js:16-20, 100-116) --------
+
+
+@pytest.mark.parametrize("option", ["-n", "-n=x"])
+def test_npx_refuses_the_options_it_removed(option: str) -> None:
+    # Probe: npx -n A B -> "npx: the --n argument has been removed.", then ENOTCACHED for B.
+    request = _parse(NPM, ["npx", option, A, B])
+    assert IssueKind.FORBIDDEN_OPTION in _kinds(request)
+
+
+# --- 2. which word npx and npm exec run (nopt Boolean branch, npx pre-scan) -----------------
+
+
+def test_npx_browser_does_not_take_the_next_word() -> None:
+    # npx-cli.js:28-44: browser includes Boolean, so A is the package; "--" goes before it and
+    # --browser (String in its type list) takes that "--". Probe: ENOTCACHED for A.
+    _runs(["npx", "--browser", A, B], A)
+
+
+def test_npx_browser_lets_npm_exec_read_options_after_the_package() -> None:
+    # Probe: npx --browser A --registry=URL fetched A from URL.
+    request = _parse(NPM, ["npx", "--browser", A, REGISTRY])
+    assert IssueKind.SOURCE in _kinds(request)
+    assert _names(request) == [A]
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["npx", "--no-browser", A, B],
+        ["npm", "exec", "--no-browser", A, B],
+        ["npm", "exec", "--no-color", "always", B],
+        ["npm", "exec", "--no-yes", "null", B],
+        ["npm", "exec", "--no-depth", "3", B],
+    ],
+)
+def test_no_key_takes_the_words_of_the_keys_type(argv: list[str]) -> None:
+    # nopt-lib.js:301-305, 338-405: --no-<key> takes the Boolean branch with the key's types.
+    _runs(argv, B)
+
+
+@pytest.mark.parametrize("argv", [["npx", "--yes", "true", B], ["npx", "-y=true", B]])
+def test_npx_switches_take_no_separate_word(argv: list[str]) -> None:
+    # Probes: both fetched the package "true" (npx put "--" before it).
+    _runs(argv, "true")
+
+
+def test_no_node_options_with_a_value_is_forbidden_like_node_options() -> None:
+    # Probe: npm config get node-options --no-node-options=--require=./zz.js -> --require=./zz.js
+    request = _parse(NPM, ["npm", "install", "--no-node-options=--require=./zz.js", A])
+    assert IssueKind.FORBIDDEN_OPTION in _kinds(request)
+
+
+# --- 3. String options leave a dashed word alone (nopt-lib.js:279-287, 408-415) -------------
+
+
+@pytest.mark.parametrize(
+    "words",
+    [["--pack-destination", REGISTRY], [f"--pack-destination={REGISTRY}"], [f"--tag={REGISTRY}"]],
+)
+def test_string_options_do_not_hide_a_registry(words: list[str]) -> None:
+    # Probes: npm install --pack-destination --registry=URL A and --tag=--registry=URL A both
+    # fetched A from URL.
+    request = _parse(NPM, ["npm", "install", *words, A])
+    assert IssueKind.SOURCE in _kinds(request), request.issues
+    assert _names(request) == [A]
 
 
 # --- 5. uv add --extra (uv-0.13.16_uv-add--help.txt:37-38; probe) ----------------------------
@@ -88,3 +157,22 @@ def test_pip_only_dependencies_alias() -> None:
     assert not _kinds(request) & STOPS
     prefix = _parse(PIP, ["pip", "install", "--only-dep", A])  # pip: ambiguous, exit 2
     assert IssueKind.UNKNOWN_OPTION in _kinds(prefix)
+
+
+# --- npx pre-scan, step by step ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected"),
+    [
+        (["-y", "cowsay", "hi"], ["--yes", "--", "cowsay", "hi"]),
+        (["-p", "x", "cmd"], ["--package", "x", "--", "cmd"]),
+        (["-p=x", "--shell=sh", "cmd"], ["--package=x", "--script-shell=sh", "--", "cmd"]),
+        (["--no-install", "cmd"], ["--yes=false", "--", "cmd"]),
+        (["-d", "cmd"], ["--loglevel", "info", "--", "cmd"]),
+        (["--cache", "-x", "cmd"], ["--cache", "-x", "--", "cmd"]),
+        (["--", "cmd"], ["--", "cmd"]),
+    ],
+)
+def test_npx_argv_is_what_npm_exec_receives(argv: list[str], expected: list[str]) -> None:
+    assert npx_argv(argv) == (expected, [])

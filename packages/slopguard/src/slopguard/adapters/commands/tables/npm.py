@@ -8,12 +8,21 @@ command, single-dash long options (``-registry=URL``), values on flags (``--save
 strung-together single-letter flags, and unambiguous prefixes of any config name. Prefixes are
 refused here, even with ``--slopguard-allow-unknown``. Names that end in ``registry`` or
 abbreviate ``registry``, ``userconfig`` or ``globalconfig`` are classified as package sources
-even when unknown (``--@scope:registry``). npx stops reading options at the first positional
-(bin/npx-cli.js); ``npm exec`` reads them anywhere unless ``--`` ends them.
+even when unknown (``--@scope:registry``). ``npm exec`` reads options anywhere unless ``--``
+ends them. npx (bin/npx-cli.js) first rewrites its arguments and puts ``--`` before what it
+takes for the package, then runs ``npm exec``: the ``NPX_*`` data below is what that pre-scan
+needs (adapters/commands/npx.py).
+
+A flag takes a following word as its value the way nopt's Boolean branch does
+(nopt-lib.js:338-405): ``true``/``false``, the literal words and ``null`` of its type list,
+a number when the list has ``Number``, any word not starting ``-x`` when it has ``String``.
+``--no-<key>`` always takes that branch with the key's own type list (``--no-color always``,
+``--no-browser word``). A ``String`` option leaves a following ``-x``/``--x`` alone
+(``nodash``, nopt-lib.js:408-415).
 """
 
 import re
-from dataclasses import replace
+from collections.abc import Mapping
 
 from slopguard.adapters.commands.options import (
     Abbreviation,
@@ -31,7 +40,6 @@ SYNTAX = Syntax(
     single_dash_long=True,
     flag_values=True,
 )
-RUNNER_SYNTAX = replace(SYNTAX, stop_at_positional=True)
 _SOURCE = OptionSpec(("<pattern>",), OptionKind.SOURCE, takes_value=True)
 PATTERNS = (
     (
@@ -54,33 +62,33 @@ PATTERNS = (
 CONFIG = specs(
     """
     --_auth                        : value
-    --no-_auth                     : flag
+    --no-_auth                     : flag optional=null +string
     --access                       : value
-    --no-access                    : flag
+    --no-access                    : flag optional=null,public,restricted
     -a --all                       : flag
     --no-all                       : flag
     --allow-git                    : value
-    --no-allow-git                 : flag
+    --no-allow-git                 : flag optional=all,none,root
     --allow-same-version           : flag
     --no-allow-same-version        : flag
     --also                         : value
-    --no-also                      : flag
+    --no-also                      : flag optional=dev,development,null
     --audit                        : flag
     --no-audit                     : flag
     --audit-level                  : value
-    --no-audit-level               : flag
+    --no-audit-level               : flag optional=critical,high,info,low,moderate,none,null
     --auth-type                    : value
-    --no-auth-type                 : flag
+    --no-auth-type                 : flag optional=legacy,web
     --enjoy-by --before            : value
-    --no-before                    : flag
+    --no-before                    : flag optional=null
     --bin-links                    : flag
     --no-bin-links                 : flag
-    --browser                      : value
-    --no-browser                   : flag
+    --browser                      : flag optional=null +string
+    --no-browser                   : flag optional=null +string
     --bypass-2fa                   : flag
     --no-bypass-2fa                : flag
     --ca                           : source
-    --no-ca                        : source-flag
+    --no-ca                        : source-flag optional=null +string
     --cache                        : value
     --no-cache                     : flag
     --cache-max                    : value
@@ -89,26 +97,26 @@ CONFIG = specs(
     --no-cache-min                 : flag
     --cafile                       : source
     --no-cafile                    : source-flag
-    -c --call                      : forbidden
+    -c --call                      : forbidden nodash
     --no-call                      : flag
     --cert                         : source
-    --no-cert                      : source-flag
+    --no-cert                      : source-flag optional=null +string
     --cidr                         : value
-    --no-cidr                      : flag
+    --no-cidr                      : flag optional=null +string
     --color                        : flag optional=always
-    --no-color                     : flag
+    --no-color                     : flag optional=always
     --commit-hooks                 : flag
     --no-commit-hooks              : flag
     --cpu                          : value
-    --no-cpu                       : flag
+    --no-cpu                       : flag optional=null +string
     --depth                        : value
-    --no-depth                     : flag
+    --no-depth                     : flag optional=null +number
     --desc --description           : flag
     --no-description               : flag
     --dev                          : flag
     --no-dev                       : flag
     --diff                         : value
-    --no-diff                      : flag
+    --no-diff                      : flag +string
     --diff-dst-prefix              : value nodash
     --no-diff-dst-prefix           : flag
     --diff-ignore-all-space        : flag
@@ -130,11 +138,11 @@ CONFIG = specs(
     --engine-strict                : flag
     --no-engine-strict             : flag
     --expect-result-count          : value
-    --no-expect-result-count       : flag
+    --no-expect-result-count       : flag optional=null +number
     --expect-results               : flag optional=null
-    --no-expect-results            : flag
+    --no-expect-results            : flag optional=null
     --expires                      : value
-    --no-expires                   : flag
+    --no-expires                   : flag optional=null +number
     --fetch-retries                : value
     --no-fetch-retries             : flag
     --fetch-retry-factor           : value
@@ -166,13 +174,13 @@ CONFIG = specs(
     --heading                      : value nodash
     --no-heading                   : flag
     --https-proxy                  : source
-    --no-https-proxy               : source-flag
+    --no-https-proxy               : source-flag optional=null
     --if-present                   : flag
     --no-if-present                : flag
     --ignore-scripts               : flag
     --no-ignore-scripts            : flag
     --include                      : value
-    --no-include                   : flag
+    --no-include                   : flag optional=dev,optional,peer,prod
     --include-staged               : flag
     --no-include-staged            : flag
     --iwr --include-workspace-root : target-flag
@@ -208,29 +216,29 @@ CONFIG = specs(
     --install-links                : flag
     --no-install-links             : flag
     --install-strategy             : value
-    --no-install-strategy          : flag
+    --no-install-strategy          : flag optional=hoisted,linked,nested,shallow
     --json                         : flag
     --no-json                      : flag
     --key                          : source
-    --no-key                       : source-flag
+    --no-key                       : source-flag optional=null +string
     --legacy-bundling              : flag
     --no-legacy-bundling           : flag
     --legacy-peer-deps             : flag
     --no-legacy-peer-deps          : flag
     --libc                         : value
-    --no-libc                      : flag
+    --no-libc                      : flag optional=null +string
     --link                         : flag
     --no-link                      : flag
     --local-address                : value
-    --no-local-address             : flag
+    --no-local-address             : forbidden-flag  # takes this host's IP addresses
     -L --location                  : target global
-    --no-location                  : flag
+    --no-location                  : flag optional=global,project,user
     --lockfile-version             : value
-    --no-lockfile-version          : flag
+    --no-lockfile-version          : flag optional=1,2,3,null
     --loglevel                     : value
-    --no-loglevel                  : flag
+    --no-loglevel                  : flag optional=error,http,info,notice,silent,silly,verbose,warn
     --logs-dir                     : value
-    --no-logs-dir                  : flag
+    --no-logs-dir                  : flag optional=null
     --logs-max                     : value
     --no-logs-max                  : flag
     -l --long                      : flag
@@ -240,49 +248,49 @@ CONFIG = specs(
     -m --message                   : value nodash
     --no-message                   : flag
     --name                         : value
-    --no-name                      : flag
+    --no-name                      : flag optional=null +string
     --node-gyp                     : value
     --no-node-gyp                  : flag
     --node-options                 : forbidden  # NODE_OPTIONS: --require any code
-    --no-node-options              : flag
+    --no-node-options              : forbidden-flag optional=null +string  # sets node-options
     --noproxy                      : source
-    --no-noproxy                   : source-flag
+    --no-noproxy                   : source-flag +string
     --offline                      : flag
     --no-offline                   : flag
     --omit                         : value
-    --no-omit                      : flag
+    --no-omit                      : flag optional=dev,optional,peer
     --omit-lockfile-registry-resolved : flag
     --no-omit-lockfile-registry-resolved : flag
     --only                         : value
-    --no-only                      : flag
+    --no-only                      : flag optional=null,prod,production
     --optional                     : flag optional=null
-    --no-optional                  : flag
+    --no-optional                  : flag optional=null
     --orgs                         : value
-    --no-orgs                      : flag
+    --no-orgs                      : flag optional=null +string
     --orgs-permission              : value
-    --no-orgs-permission           : flag
+    --no-orgs-permission           : flag optional=no-access,null,read-only,read-write
     --os                           : value
-    --no-os                        : flag
+    --no-os                        : flag optional=null +string
     --otp                          : value
-    --no-otp                       : flag
-    --pack-destination             : target
+    --no-otp                       : flag optional=null +string
+    --pack-destination             : target nodash
     --no-pack-destination          : flag
     --package                      : value package
-    --no-package                   : flag
+    --no-package                   : forbidden-flag +string  # sets package
     --package-lock                 : flag
     --no-package-lock              : flag
     --package-lock-only            : flag
     --no-package-lock-only         : flag
     --packages                     : value
-    --no-packages                  : flag
+    --no-packages                  : flag optional=null +string
     --packages-all                 : flag
     --no-packages-all              : flag
     --packages-and-scopes-permission : value
-    --no-packages-and-scopes-permission : flag
+    --no-packages-and-scopes-permission : flag optional=no-access,null,read-only,read-write
     --porcelain --parseable        : flag
     --no-parseable                 : flag
     --password                     : value
-    --no-password                  : flag
+    --no-password                  : flag optional=null +string
     --prefer-dedupe                : flag
     --no-prefer-dedupe             : flag
     --prefer-offline               : flag
@@ -294,7 +302,7 @@ CONFIG = specs(
     --preid                        : value nodash
     --no-preid                     : flag
     --production                   : flag optional=null
-    --no-production                : flag
+    --no-production                : flag optional=null
     --progress                     : flag
     --no-progress                  : flag
     --provenance                   : flag
@@ -302,7 +310,7 @@ CONFIG = specs(
     --provenance-file              : value
     --no-provenance-file           : flag
     --proxy                        : source
-    --no-proxy                     : source-flag
+    --no-proxy                     : source-flag optional=null
     --readonly --read-only         : flag
     --no-read-only                 : flag
     --rebuild-bundle               : flag
@@ -310,7 +318,7 @@ CONFIG = specs(
     --reg --registry               : source
     --no-registry                  : source-flag
     --replace-registry-host        : source
-    --no-replace-registry-host     : source-flag
+    --no-replace-registry-host     : source-flag optional=always,never,npmjs +string
     -S --save                      : flag
     --no-save                      : flag
     -B --save-bundle               : flag
@@ -328,15 +336,15 @@ CONFIG = specs(
     -P --save-prod                 : flag
     --no-save-prod                 : flag
     --sbom-format                  : value
-    --no-sbom-format               : flag
+    --no-sbom-format               : flag optional=cyclonedx,spdx
     --sbom-type                    : value
-    --no-sbom-type                 : flag
-    --scope                        : source
+    --no-sbom-type                 : flag optional=application,framework,library
+    --scope                        : source nodash
     --no-scope                     : source-flag
     --scopes                       : value
-    --no-scopes                    : flag
+    --no-scopes                    : flag optional=null +string
     --script-shell                 : value
-    --no-script-shell              : flag
+    --no-script-shell              : flag optional=null +string
     --searchexclude                : value nodash
     --no-searchexclude             : flag
     --searchlimit                  : value
@@ -362,7 +370,7 @@ CONFIG = specs(
     --timing                       : flag
     --no-timing                    : flag
     --token-description            : value
-    --no-token-description         : flag
+    --no-token-description         : flag optional=null +string
     --umask                        : value
     --no-umask                     : flag
     --unicode                      : flag
@@ -382,19 +390,19 @@ CONFIG = specs(
     --viewer                       : value nodash
     --no-viewer                    : flag
     --which                        : value
-    --no-which                     : flag
+    --no-which                     : flag optional=null +number
     -w --workspace                 : target workspace
-    --no-workspace                 : flag
-    --ws --workspaces              : target-flag workspace
-    --no-workspaces                : flag
+    --no-workspace                 : target-flag workspace +string  # sets workspace
+    --ws --workspaces              : target-flag workspace optional=null
+    --no-workspaces                : flag optional=null
     --workspaces-update            : flag
     --no-workspaces-update         : flag
     -y --yes                       : flag optional=null
-    --no-yes                       : flag
-    --dd --ddd --local --no --quiet --silent --verbose -d -n -q -s : flag
+    -n --no --no-yes               : flag optional=null
+    --dd --ddd --local --quiet --silent --verbose -d -q -s : flag
     """
 )
-# ``-p`` and ``--shell`` mean something else to bin/npx-cli.js than to npm itself.
+# npm's own meaning; npx rewrites ``-p`` and ``--shell`` before npm reads them (NPX_REWRITES).
 _NPM_ONLY = specs(
     """
     -p                        : flag      # --parseable
@@ -402,14 +410,81 @@ _NPM_ONLY = specs(
     --no-shell                : flag
     """
 )
-_NPX_ONLY = specs(
+
+
+def _shorthands(text: str) -> Mapping[str, tuple[str, ...]]:
+    rows = (line.split() for line in text.splitlines() if line.strip())
+    return {row[0]: tuple(row[1:]) for row in rows}
+
+
+# @npmcli/config shorthands (npm-11.9.0_config-definitions.json): npx expands them itself.
+SHORTHANDS = _shorthands(
     """
-    -p                        : value package  # --package
-    --shell                   : value     # --script-shell
-    --no-shell                : flag
-    --no-install              : flag      # --yes=false
+    enjoy-by --before
+    d --loglevel info
+    dd --loglevel verbose
+    ddd --loglevel silly
+    quiet --loglevel warn
+    q --loglevel warn
+    s --loglevel silent
+    silent --loglevel silent
+    verbose --loglevel verbose
+    desc --description
+    help --usage
+    local --no-global
+    n --no-yes
+    no --no-yes
+    porcelain --parseable
+    readonly --read-only
+    reg --registry
+    iwr --include-workspace-root
+    ws --workspaces
+    a --all
+    c --call
+    f --force
+    g --global
+    L --location
+    l --long
+    m --message
+    p --parseable
+    C --prefix
+    S --save
+    B --save-bundle
+    D --save-dev
+    E --save-exact
+    O --save-optional
+    P --save-prod
+    ? --usage
+    H --usage
+    h --usage
+    v --version
+    w --workspace
+    y --yes
     """
 )
+# bin/npx-cli.js:10-59. npx drops a removed option, and the word after one that took a value.
+NPX_REMOVED = frozenset(
+    {"always-spawn", "ignore-existing", "shell-auto-fallback", "npm", "node-arg", "n"}
+)
+# Keys npx always gives the next argument to, even one starting with "-".
+NPX_VALUE_KEYS = frozenset(
+    {"npm", "node-arg", "n", "package", "p", "cache", "userconfig", "call", "c", "shell"}
+)
+# Keys that never take a separate word: every config key whose type has Boolean (in the table
+# exactly the ``--key`` flags), plus the ones npx lists itself.
+NPX_SWITCHES = frozenset(
+    {
+        name.removeprefix("--")
+        for spec in CONFIG
+        if not spec.takes_value
+        for name in spec.names
+        if name.startswith("--") and not name.startswith("--no-")
+    }
+    | {"always-spawn", "ignore-existing", "shell-auto-fallback", "no-install", "quiet", "q"}
+    | {"version", "v", "help", "h"}
+)
+# npx-cli.js:74-84: rewritten in place (``-p=x`` becomes ``--package=x``).
+NPX_REWRITES = {"p": "--package", "shell": "--script-shell", "no-install": "--yes=false"}
 
 
 def _table(verb: str, extra: tuple[OptionSpec, ...], syntax: Syntax = SYNTAX) -> OptionTable:
@@ -419,5 +494,4 @@ def _table(verb: str, extra: tuple[OptionSpec, ...], syntax: Syntax = SYNTAX) ->
 NPM_INSTALL = _table("install", _NPM_ONLY)
 NPM_CI = _table("ci", _NPM_ONLY)
 NPM_EXEC = _table("exec", _NPM_ONLY)
-NPX = _table("npx", _NPX_ONLY, RUNNER_SYNTAX)
 NPM_ANY = _table("", _NPM_ONLY)  # options before the verb

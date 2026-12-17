@@ -3,19 +3,22 @@
 Install verbs come from the verified npm alias list (``add, i, in, ins, inst, insta, instal,
 install, isnt, isnta, isntal, isntall``). A bare install reads ``package.json``; ``npm ci``
 reads the lockfile. For runners only the package being run is a requirement; the arguments
-after it belong to the program. npx stops reading options at the first positional, and an
-unknown option before it may swallow the next word as its value (bin/npx-cli.js), so the
-package to run cannot be identified: that is refused outright, even with allow-unknown.
+after it belong to the program. npx rewrites its arguments as bin/npx-cli.js does (npx.py)
+and they are then read as ``npm exec`` reads them. An unknown option before the package may
+swallow the next word as its value, so the package to run cannot be identified: that is
+refused outright, even with allow-unknown.
 
-nopt splits ``--flag=value`` in two and keeps the value only when the flag's type takes it: a
-Boolean flag takes ``true`` or ``false``, so ``npm install --save=pkg`` installs ``pkg``. The
-tokens are split the same way before they are read. ``--strict-ssl`` (true, npm's default)
+nopt splits ``--flag=value`` in two and keeps the value only when the option's type takes it:
+a Boolean flag takes ``true`` or ``false``, so ``npm install --save=pkg`` installs ``pkg``, and
+a ``String`` option leaves a dashed value alone (``--tag=--registry=URL`` sets the registry).
+The tokens are split the same way before they are read. ``--strict-ssl`` (true, npm's default)
 changes nothing; only ``false`` is a package-source change.
 """
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
+from slopguard.adapters.commands.npx import npx_argv
 from slopguard.adapters.commands.options import (
     Occurrence,
     OptionKind,
@@ -25,6 +28,7 @@ from slopguard.adapters.commands.options import (
     find_verb,
     option_issues,
     parse_options,
+    takes_word,
 )
 from slopguard.adapters.commands.tables import npm, pnpm, yarn
 from slopguard.adapters.parsing.argv import program_name
@@ -75,7 +79,7 @@ _PNPM = _Family(
     },
 )
 FAMILIES = {"npm": _NPM, "yarn": _YARN, "pnpm": _PNPM}
-RUNNERS = {"npx": npm.NPX, "pnpx": pnpm.PNPM_DLX}
+RUNNERS = {"npx": npm.NPM_EXEC, "pnpx": pnpm.PNPM_DLX}  # npx: after npx_argv
 TOOLS = frozenset({*FAMILIES, *RUNNERS})
 # ``npm ci`` installs the lockfile; npm-shrinkwrap.json takes precedence over package-lock.json.
 CI_FILES = ("package.json", "npm-shrinkwrap.json", "package-lock.json")
@@ -103,14 +107,11 @@ def _is_global(parsed: ParsedArgs) -> bool:
     return any(o.value in {None, "true", "global"} for o in found)
 
 
-_BOOLEAN_WORDS = frozenset({"true", "false"})
-
-
 def _split_flag_values(tokens: Sequence[str], table: OptionTable) -> list[str]:
     """Split ``--flag=value`` as nopt does when the flag does not take that value.
 
-    nopt-lib ``parse``: the value becomes the next argument; a Boolean keeps only ``true`` or
-    ``false`` (and a flag's listed words), so anything else is read as a package or option.
+    nopt-lib ``parse``: the value becomes the next argument, which the option keeps only if it
+    would take it there (``takes_word``); anything else is read as a package or option.
     """
     if not table.syntax.flag_values:
         return list(tokens)
@@ -129,7 +130,7 @@ def _split_one(token: str, table: OptionTable) -> list[str]:
     if (spec := table.get(name)) is None and not name.startswith("--"):
         name = "-" + name  # nopt: ``-save=x`` is ``--save=x``
         spec = table.get(name)
-    if spec is None or spec.takes_value or value in _BOOLEAN_WORDS | spec.optional_values:
+    if spec is None or takes_word(spec, value):
         return [token]
     return [name, value]
 
@@ -176,6 +177,7 @@ def _command(argv: Sequence[str]) -> _Command | None:
 def _runner_args(program: str, rest: list[str]) -> ParsedArgs:
     """Read npx/pnpx options; unknown ones make the package to run ambiguous (refused)."""
     table = RUNNERS[program]
+    rest, removed = npx_argv(rest) if program == "npx" else (rest, [])
     parsed = parse_options(_split_flag_values(rest, table), table)
     issues = tuple(
         ParseIssue(i.location, UNIDENTIFIED_RUNNER, IssueKind.FORBIDDEN_OPTION)
@@ -183,9 +185,7 @@ def _runner_args(program: str, rest: list[str]) -> ParsedArgs:
         else i
         for i in parsed.issues
     )
-    return ParsedArgs(
-        parsed.positionals, parsed.occurrences, parsed.after_terminator, parsed.rest, issues
-    )
+    return replace(parsed, issues=(*removed, *issues))
 
 
 def _describer(parsed: ParsedArgs) -> Callable[[Occurrence], ParseIssue | None]:
