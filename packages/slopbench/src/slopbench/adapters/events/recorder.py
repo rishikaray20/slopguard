@@ -49,6 +49,7 @@ class EventRecorder:
         self._max_events = max_events
         self._events: list[ReceivedEvent] = []
         self._overflow = 0
+        self._overflow_at = clock.now()  # when the last payload over the cap was refused
         self._sealed = False
 
     def seal(self) -> None:
@@ -69,6 +70,7 @@ class EventRecorder:
             return False  # the sender sees no ack: its event is reported missing, not lost
         if len(self._events) >= self._max_events:
             self._overflow += 1
+            self._overflow_at = self._clock.now()
             return False
         opened = accepted if accepted is not None else self.accept()
         event, raw = _decode(payload)
@@ -83,7 +85,7 @@ class EventRecorder:
         if not self._overflow:
             return tuple(self._events)
         note = ReceivedEvent(
-            self._run_id, len(self._events), self._clock.now(), None, None,
+            self._run_id, len(self._events), self._overflow_at, None, None,
             f"{self._overflow} event(s) over the per-run cap of {self._max_events} not kept",
         )  # fmt: skip
         return (*self._events, note)

@@ -10,9 +10,10 @@ import asyncio
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import cast
+from types import SimpleNamespace
+from typing import Self, cast
 
 import duckdb
 import pytest
@@ -21,7 +22,7 @@ from sb_support import ECOSYSTEMS, PY, StubCollector, Window, fake_config
 from slopbench.adapters.events.codec import encode_event
 from slopbench.adapters.events.recorder import EventRecorder
 from slopbench.adapters.fakes.sandbox import FakeSandbox, FakeSession
-from slopbench.adapters.sandbox import docker, event_collector
+from slopbench.adapters.sandbox import docker, event_collector, shim_io
 from slopbench.adapters.sandbox.docker import DockerSession, DockerSettings
 from slopbench.adapters.sandbox.event_collector import ACK, MAX_CONNECTIONS, UnixEventCollector
 from slopbench.adapters.store.duckdb_store import DuckDbResultsStore
@@ -549,3 +550,62 @@ def test_support_5_a_keyed_store_without_the_flag_column_gets_it(tmp_path: Path)
     store = DuckDbResultsStore(path)
     assert [(e.raw, e.window_changed) for e in store.received_events()] == [("junk", False)]
     store.close()
+
+
+# Minor review items: the overflow note's receipt time, and the sink's 2 s budget per step.
+
+
+def test_minor_the_overflow_note_is_dated_when_the_cap_was_hit() -> None:
+    clock = FixedClock(NOW)
+    recorder = EventRecorder("r", Window(0), clock, max_events=1)
+    assert recorder.receive(encode_event(EVENT))
+    clock.moment = NOW + timedelta(seconds=5)
+    assert not recorder.receive(encode_event(EVENT))
+    clock.moment = NOW + timedelta(hours=1)  # the run's events are read much later
+    note = recorder.events()[-1]
+    assert note.received_at == NOW + timedelta(seconds=5)
+
+
+class SlowSocket:
+    """Each step of the exchange takes one second of a fake monotonic clock."""
+
+    def __init__(self, clock: list[float], steps: list[str]) -> None:
+        self._clock, self.steps = clock, steps
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        return None
+
+    def settimeout(self, value: float) -> None:
+        self.steps.append(f"timeout {value:g}")
+
+    def _step(self, name: str) -> None:
+        self._clock[0] += 1.0
+        self.steps.append(name)
+
+    def connect(self, _: str) -> None:
+        self._step("connect")
+
+    def sendall(self, _: bytes) -> None:
+        self._step("send")
+
+    def shutdown(self, _: int) -> None:
+        self.steps.append("shutdown")
+
+    def recv(self, _: int) -> bytes:
+        self._step("recv")
+        return ACK
+
+
+def test_minor_the_sink_timeout_bounds_the_whole_exchange(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock: list[float] = [0.0]
+    steps: list[str] = []
+    fake = SimpleNamespace(
+        AF_UNIX=1, SOCK_STREAM=1, SHUT_WR=1, socket=lambda *_: SlowSocket(clock, steps)
+    )
+    monkeypatch.setattr(shim_io, "socket", fake)
+    monkeypatch.setattr(shim_io, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    shim_io.SocketEventSink("/events/shim.sock", timeout=2.0).post(EVENT)
+    assert steps == ["timeout 2", "connect", "timeout 1", "send", "shutdown"]  # no wait for ack

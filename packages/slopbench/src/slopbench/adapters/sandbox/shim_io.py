@@ -7,6 +7,7 @@
 
 import json
 import socket
+import time
 from pathlib import Path
 
 from slopbench.adapters.events.codec import UNTRUSTED_PARSE_ERRORS, encode_event
@@ -21,10 +22,10 @@ ACK_TIMEOUT = 2.0
 class SocketEventSink:
     """Implements InstallEventSink: one event per connection to the host's AF_UNIX socket.
 
-    The shim sends the event, half-closes and waits up to ``timeout`` seconds for the
-    collector's one-byte acknowledgement, so the event is recorded before the shim exits. Any
-    failure (no socket, no AF_UNIX, refused, timeout) is ignored: the host then sees the
-    command's event as missing.
+    The shim connects, sends the event, half-closes and waits for the collector's one-byte
+    acknowledgement, so the event is recorded before the shim exits. ``timeout`` bounds the
+    whole exchange, not each step. Any failure (no socket, no AF_UNIX, refused, timeout) is
+    ignored: the host then sees the command's event as missing.
     """
 
     def __init__(self, path: str | None, timeout: float = ACK_TIMEOUT) -> None:
@@ -35,15 +36,28 @@ class SocketEventSink:
         family = getattr(socket, "AF_UNIX", None)  # absent on Windows builds of CPython
         if not self._path or family is None:
             return
+        payload = encode_event(event)
+        deadline = time.monotonic() + self._timeout
         try:
             with socket.socket(family, socket.SOCK_STREAM) as connection:
-                connection.settimeout(self._timeout)
+                connection.settimeout(_left(deadline))
                 connection.connect(self._path)
-                connection.sendall(encode_event(event))
+                connection.settimeout(_left(deadline))
+                connection.sendall(payload)
                 connection.shutdown(socket.SHUT_WR)
+                connection.settimeout(_left(deadline))
                 connection.recv(1)
-        except OSError:
+        except OSError:  # TimeoutError included
             return
+
+
+def _left(deadline: float) -> float:
+    """Seconds left before ``deadline``; past it, a timeout (an OSError, like the socket's)."""
+    left = deadline - time.monotonic()
+    if left <= 0:
+        msg = "install event not acknowledged in time"
+        raise TimeoutError(msg)
+    return left
 
 
 def encode_answer(name: PackageName, existence: Existence) -> str:
