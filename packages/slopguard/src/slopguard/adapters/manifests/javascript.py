@@ -9,24 +9,30 @@ import yaml
 
 from slopguard.adapters.parsing.npm_lock import (
     REGISTRY_HOSTS,
+    direct_kind,
     host,
+    is_web,
     locked_identity,
+    off_registry,
     tarball_mismatch,
 )
+from slopguard.adapters.parsing.npm_manifest import dependency_specs, override_specs
 from slopguard.adapters.parsing.npm_spec import parse_npm_spec
 from slopguard.domain.ecosystem import Ecosystem
+from slopguard.domain.errors import DomainError
 from slopguard.domain.names import EcosystemId
-from slopguard.domain.package import PackageRef, Requirement, Source
+from slopguard.domain.package import (
+    DirectReference,
+    PackageRef,
+    Requirement,
+    Source,
+    redact_url,
+)
 from slopguard.ports.parsing import IssueKind, ParsedRequirements, ParseIssue
 
-DEPENDENCY_KEYS = (
-    "dependencies",
-    "devDependencies",
-    "optionalDependencies",
-    "peerDependencies",
-)
 _YARN_ENTRY = re.compile(r'^"?(?P<name>@?[^@"\s,][^@"\s,]*)@')
 SWAPPED_TARBALL = "lockfile entry downloads a registry tarball other than the package it names"
+UNKNOWN_DOWNLOAD = "lockfile entry installs from a source slopguard does not recognise"
 
 
 def _json(filename: str, text: str) -> dict[str, object] | ParseIssue:
@@ -61,24 +67,31 @@ class _JsParser:
 
 
 class PackageJsonParser(_JsParser):
+    """Dependencies and ``overrides`` (which replace specs anywhere in the tree)."""
+
     filenames = frozenset({"package.json"})
 
     def parse(self, filename: str, text: str) -> ParsedRequirements:
         data = _json(filename, text)
         if isinstance(data, ParseIssue):
             return ParsedRequirements((), (data,))
-        pairs = [
-            (name, spec)
-            for key in DEPENDENCY_KEYS
-            if isinstance(section := data.get(key), dict)
-            for name, spec in section.items()
-            if isinstance(spec, str)
-        ]
+        overrides = list(override_specs(data))
+        pairs = [*dependency_specs(data), *((n, s) for n, s in overrides if n is not None)]
+        bad = [ParseIssue(filename, reason) for name, reason in overrides if name is None]
         return ParsedRequirements.of(
-            parse_npm_spec(
-                f"{name}@{spec}" if spec else name, Source.MANIFEST, self._npm, self._pypi, filename
-            )
-            for name, spec in pairs
+            [
+                *(
+                    parse_npm_spec(
+                        f"{name}@{spec}" if spec else name,
+                        Source.MANIFEST,
+                        self._npm,
+                        self._pypi,
+                        filename,
+                    )
+                    for name, spec in pairs
+                ),
+                *bad,
+            ]
         )
 
 
@@ -99,15 +112,48 @@ def _download_issue(filename: str, key: str, entry: dict[str, object]) -> ParseI
     if tarball_mismatch(resolved, *locked_identity(key, entry)):
         return ParseIssue(filename, SWAPPED_TARBALL)
     where = host(resolved) if isinstance(resolved, str) else ""
-    if where in {"", "file", *REGISTRY_HOSTS} or entry.get("link") is True:
+    if where in {"", *REGISTRY_HOSTS}:
         return None
     return ParseIssue(filename, f"lockfile downloads from {where}", IssueKind.SOURCE)
+
+
+def _off_registry_source(entry: dict[str, object], version: object) -> str | None:
+    """Return where an entry installs from when that is not a registry or another web host.
+
+    lockfile v1 writes a git or local source as the ``version`` and may omit ``resolved``.
+    A link inside the project (a workspace member or ``file:`` folder, which package.json
+    already names) is left to package.json.
+    """
+    resolved = entry.get("resolved")
+    if entry.get("link") is True:
+        return _outside(resolved)
+    if not resolved and isinstance(version, str) and direct_kind(version) is not None:
+        return version
+    if not isinstance(resolved, str) or not off_registry(resolved):
+        return None
+    return None if is_web(resolved) else resolved  # another web host is a SOURCE finding
+
+
+def _outside(target: object) -> str | None:
+    """Return a link target that is not a folder inside the project ('' if it is no text)."""
+    if _inside(target):
+        return None
+    return target if isinstance(target, str) else ""
+
+
+def _inside(target: object) -> bool:
+    """Whether a link target is a folder inside the project (relative, without ``..``)."""
+    if not isinstance(target, str) or not target or target.startswith(("/", "\\")):
+        return False
+    return ".." not in target.replace("\\", "/").split("/") and ":" not in target
 
 
 class PackageLockParser(_JsParser):
     """The packages a package-lock.json installs: an alias's real package, never the alias.
 
-    Each entry's ``resolved`` URL is checked too: npm downloads it as is (npm_lock).
+    Each entry's ``resolved`` URL is checked too: npm downloads it as is (npm_lock). An entry
+    installed from a path, a tarball, git or GitHub is a direct reference, whatever it is
+    called; one whose source cannot be read is UNCHECKED.
     """
 
     filenames = frozenset({"package-lock.json", "npm-shrinkwrap.json"})
@@ -116,11 +162,33 @@ class PackageLockParser(_JsParser):
         data = _json(filename, text)
         if isinstance(data, ParseIssue):
             return ParsedRequirements((), (data,))
-        entries = _lock_entries(data)
-        names = [locked_identity(k, v)[0] for k, v in entries]
-        locked = self._locked([n if isinstance(n, str) else "" for n in names], filename)
-        issues = [i for k, v in entries if (i := _download_issue(filename, k, v)) is not None]
-        return ParsedRequirements(locked.requirements, (*locked.issues, *issues))
+        names: list[str] = []
+        found: list[Requirement | ParseIssue] = []
+        for key, entry in _lock_entries(data):
+            name, version = locked_identity(key, entry)
+            source = _off_registry_source(entry, version)
+            if source is not None:
+                found.append(self._direct(filename, name, source))
+                continue
+            names.append(name if isinstance(name, str) else "")
+            found += [i for i in (_download_issue(filename, key, entry),) if i is not None]
+        locked, other = self._locked(names, filename), ParsedRequirements.of(found)
+        return ParsedRequirements(
+            (*locked.requirements, *other.requirements), (*locked.issues, *other.issues)
+        )
+
+    def _direct(self, filename: str, name: object, source: str) -> Requirement | ParseIssue:
+        kind = direct_kind(source)
+        if kind is None:
+            return ParseIssue(filename, UNKNOWN_DOWNLOAD)
+        try:
+            named = self._npm.name(name) if isinstance(name, str) else None
+        except DomainError:
+            named = None
+        try:
+            return DirectReference(self._npm.id, kind, redact_url(source), Source.LOCKFILE, named)
+        except DomainError:
+            return ParseIssue(filename, UNKNOWN_DOWNLOAD)
 
 
 class PnpmLockParser(_JsParser):

@@ -5,6 +5,7 @@ Each test reproduces one re-check finding and the fail-closed outcome decided fo
 "Bypass review round 1, re-check"). The resolver runs on a FakeRunner that runs nothing.
 """
 
+import json
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -15,10 +16,12 @@ import slopguard.bootstrap.cli as composition
 from slopguard.adapters.commands import index_config
 from slopguard.adapters.commands.index_config import index_overrides
 from slopguard.adapters.commands.npm_command import NpmCommandParser
+from slopguard.adapters.manifests.javascript import PackageJsonParser, PackageLockParser
+from slopguard.adapters.parsing.npm_manifest import MAX_OVERRIDE_DEPTH
 from slopguard.domain.ecosystem import NpmEcosystem, PyPIEcosystem
-from slopguard.domain.package import PackageRef
+from slopguard.domain.package import DirectKind, DirectReference, PackageRef
 from slopguard.interfaces import cli
-from slopguard.ports.parsing import IssueKind
+from slopguard.ports.parsing import IssueKind, ParsedRequirements
 
 JS, PY = NpmEcosystem(), PyPIEcosystem()
 
@@ -26,10 +29,20 @@ JS, PY = NpmEcosystem(), PyPIEcosystem()
 PARSER = NpmCommandParser(JS, PY)
 
 
+PACKAGE = {"name": "app", "version": "1.0.0", "dependencies": {"express": "^4.21.2"}}
+
+
 def _write(path: Path, text: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(text.encode("utf-8"))
     return path
+
+
+def _lock(resolved: str, version: int = 3) -> str:
+    entry = {"version": "4.21.2", "resolved": resolved}
+    if version == 1:
+        return json.dumps({"lockfileVersion": 1, "dependencies": {"express": entry}})
+    return json.dumps({"lockfileVersion": 3, "packages": {"node_modules/express": entry}})
 
 
 @pytest.fixture
@@ -44,6 +57,55 @@ def ran(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 
     monkeypatch.setattr(cli, "run_real_installer", record)
     return calls
+
+
+# 1. A lockfile entry installed from a path, tarball, git or GitHub is a direct reference.
+OFF_REGISTRY = [
+    ("file:vendor/zz-evil.tgz", DirectKind.PATH),
+    ("./vendor/zz-evil.tgz", DirectKind.PATH),
+    ("vendor/zz-evil.tgz", DirectKind.VCS),  # npm reads it as GitHub shorthand (probe L1)
+    ("zzattacker/zzrepo", DirectKind.VCS),
+    ("git+ssh://git@github.com/zzattacker/zzrepo.git", DirectKind.VCS),
+    ("C:/zz/evil.tgz", DirectKind.PATH),
+]
+
+
+@pytest.mark.parametrize(("resolved", "kind"), OFF_REGISTRY)
+def test_1_fast_parse_reads_off_registry_lock_entries_as_direct_references(
+    resolved: str, kind: DirectKind
+) -> None:
+    for version in (1, 3):
+        parsed = PackageLockParser(JS, PY).parse("package-lock.json", _lock(resolved, version))
+        assert parsed.issues == ()
+        [direct] = parsed.requirements
+        assert isinstance(direct, DirectReference)
+        assert (direct.kind, str(direct.name)) == (kind, "npm:express")
+
+
+def test_1_fast_parse_v1_sources_written_as_the_version() -> None:
+    entry = {"version": "github:zzattacker/zzrepo#abc", "from": "github:zzattacker/zzrepo"}
+    lock = json.dumps({"lockfileVersion": 1, "dependencies": {"express": entry}})
+    [direct] = PackageLockParser(JS, PY).parse("package-lock.json", lock).requirements
+    assert isinstance(direct, DirectReference)
+    assert direct.kind is DirectKind.VCS
+
+
+def test_1_fast_parse_flags_unknown_sources_and_links_out_of_the_project() -> None:
+    lock = {
+        "packages": {
+            "node_modules/express": {"version": "4.21.2", "resolved": "zz-tag"},
+            "node_modules/a": {"link": True, "resolved": "../outside"},
+            "node_modules/m": {"link": True, "resolved": "packages/m"},
+            "node_modules/b": {"version": "1.0.0"},
+        }
+    }
+    parsed = PackageLockParser(JS, PY).parse("package-lock.json", json.dumps(lock))
+    assert [i.kind for i in parsed.issues] == [IssueKind.UNCHECKED]  # express: "zz-tag"
+    direct = [str(r.name) for r in parsed.requirements if isinstance(r, DirectReference)]
+    names = {r.name.value for r in parsed.requirements if isinstance(r, PackageRef)}
+    assert direct == ["npm:a"]
+    assert "b" in names
+    assert "express" not in names
 
 
 # 3. A config file longer than the cap is UNCHECKED, never read in part.
@@ -71,6 +133,50 @@ def test_3_every_capped_config_file_is_unchecked_when_too_long(tmp_path: Path) -
 def test_3_cli_stops_on_an_oversized_npmrc(ran: list[list[str]], tmp_path: Path) -> None:
     _write(tmp_path / ".npmrc", PADDING + "registry=https://evil.example/\n")
     assert cli.main(["--strict", "--parse-only", "npm", "install", "express"]) == cli.ERROR
+    assert ran == []
+
+
+# 6. package.json "overrides" are read with the same spec reader.
+@pytest.mark.parametrize(
+    ("overrides", "kind"),
+    [
+        ({"express": "file:vendor/a"}, DirectKind.PATH),
+        ({"react": {"express": "evil.example:u/r"}}, DirectKind.VCS),
+        ({"express@4": {".": "https://evil.example/e.tgz"}}, DirectKind.URL),
+        ({"express@file:vendor/a": {"ms": "$ms"}}, DirectKind.PATH),
+    ],
+)
+def test_6_override_sources_are_direct_references(
+    overrides: dict[str, object], kind: DirectKind
+) -> None:
+    text = json.dumps({**PACKAGE, "overrides": overrides})
+    parsed = PackageJsonParser(JS, PY).parse("package.json", text)
+    direct = [r for r in parsed.requirements if isinstance(r, DirectReference)]
+    assert [d.kind for d in direct] == [kind]
+
+
+def _overrides(value: object) -> ParsedRequirements:
+    text = json.dumps({"overrides": value})
+    return PackageJsonParser(JS, PY).parse("package.json", text)
+
+
+def test_6_override_aliases_name_the_real_package_and_bad_entries_are_unchecked() -> None:
+    parsed = _overrides({"express": "npm:zz-slopguard-probe-evil@1", "ms": "$ms", "x": ""})
+    assert [r.name.value for r in parsed.requirements if isinstance(r, PackageRef)] == [
+        "zz-slopguard-probe-evil"
+    ]
+    for bad in ({"express": 1}, ["express"], {"express": "1:x"}, {"": "1"}):
+        assert [i.kind for i in _overrides(bad).issues] == [IssueKind.UNCHECKED], bad
+    deep: dict[str, object] = {"x": "1"}
+    for _ in range(MAX_OVERRIDE_DEPTH):
+        deep = {"a": deep}
+    assert [i.kind for i in _overrides(deep).issues] == [IssueKind.UNCHECKED]
+
+
+def test_6_strict_parse_only_stops_an_override_source(ran: list[list[str]], tmp_path: Path) -> None:
+    package = {**PACKAGE, "overrides": {"express": "file:vendor/a"}}
+    _write(tmp_path / "package.json", json.dumps(package))
+    assert cli.main(["--strict", "--parse-only", "npm", "install"]) == 2
     assert ran == []
 
 
