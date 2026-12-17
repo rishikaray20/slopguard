@@ -444,6 +444,35 @@ Decisions (facts RS50-RS57 in docs/verification/resolvers.md; regressions:
   - Resolution skipped (`--offline`, no network, a package source) still checks only the
     named packages, as before (amendment 2).
 
+### Amendment 5 (R1 conformance check)
+
+A read-only conformance check of the option tables against npm 11.9.0, pip 26.3.1 and uv
+0.13.16 found eight places where slopguard read argv unlike the tool; all were re-verified
+(facts R1C1-R1C11 in option-tables.md; regressions in `tests/unit/test_r1_conformance.py`).
+
+- **npx is modelled, not approximated.** npx arguments are rewritten exactly as
+  `bin/npx-cli.js` does (shorthands, `-p`, `--shell`, `--no-install`, the `--` it inserts) and
+  then read with the `npm exec` table, so the package checked is the first positional nopt sees.
+  The options npx removed (`-n`, `--npm`, `--node-arg` and the removed switches) are forbidden:
+  npx drops them with the word after them.
+- **nopt's word taking, precisely.** A flag whose type list has `Boolean`, and every
+  `--no-<key>` whose key has a type list, takes the words nopt gives it (`true`/`false`, the
+  list's words, `null`, a number, or any word not starting `-x` when the list has `String`).
+  This fits the engine as two spec fields and one predicate (`takes_word`), which also decides
+  how `--name=value` is split. The table is checked against the config-definitions fixture, so
+  the fallback (refusing `--browser` and every `--no-<key>` followed by a word) was not needed.
+  `--no-node-options`, `--no-package` and `--no-local-address` are forbidden, and
+  `--no-workspace` selects a workspace.
+- **`String` options** (`--pack-destination`, `--scope`, `--call`) leave a following option
+  alone, also in the `--name=-x` form (`--tag=--registry=URL` is a source).
+- **Resolution options.** npm `--tag` and `--before` and pip `--use-deprecated` go to the
+  resolver. npm `--package-lock=false` (any spelling) makes the resolver work without the
+  copied lockfiles, which is what the real install reads; contradicting settings stop the
+  install. uv add `--extra X` becomes part of each requirement named on the command line; with
+  `-r` files too it stops the install, because those are read without the extra.
+- **Smaller fixes.** Options before the npm verb are read with the right syntax
+  (`dataclasses.replace`), and pip 26.3.1's hidden `--only-dependencies` is known.
+
 ## Consequences
 
 - A blocked install leaves nothing installed and explains why on stderr.

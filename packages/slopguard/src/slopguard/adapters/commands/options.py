@@ -19,7 +19,7 @@ read as a flag, so the next token is checked as a package (the safe direction).
 
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from slopguard.ports.parsing import IssueKind, ParseIssue
@@ -50,6 +50,7 @@ class Role(StrEnum):
     GLOBAL = "global"  # a global install: no project is read
     INPUT = "input"  # requirements from a format the fast parse does not read (PEP 723)
     ENVIRONMENT = "environment"  # picks the environment installed into (uv ``--python``)
+    EXTRA = "extra"  # an extra enabled on the requirements being added (uv add --extra)
 
 
 class Abbreviation(StrEnum):
@@ -70,6 +71,11 @@ class OptionSpec:
     optional_values: frozenset[str] = frozenset()
     # nopt, ``String`` type: a following ``-x``/``--x`` is not taken as the value (it is "").
     no_dash_value: bool = False
+    # nopt, a flag whose type list has ``String`` (``--browser``, ``--no-browser``): it also takes
+    # any following word that does not start with ``-x`` (``--x`` and ``--`` included).
+    optional_string: bool = False
+    # nopt, a flag whose type list has ``Number`` (``--no-depth``): it also takes a number.
+    optional_number: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,19 +148,24 @@ _KINDS = {
 }
 
 
+_MARKS = frozenset({"nodash", "+string", "+number"})
+
+
 def _spec(line: str) -> OptionSpec:
     names, _, rest = line.partition(":")
-    words = rest.split()
-    kind, takes_value = _KINDS[words[0]]
-    optional = [w.removeprefix("optional=") for w in words[1:] if w.startswith("optional=")]
-    roles = [Role(w) for w in words[1:] if not w.startswith("optional=") and w != "nodash"]
+    kind_word, *words = rest.split()
+    kind, takes_value = _KINDS[kind_word]
+    optional = [w.removeprefix("optional=") for w in words if w.startswith("optional=")]
+    roles = [Role(w) for w in words if not w.startswith("optional=") and w not in _MARKS]
     return OptionSpec(
         tuple(names.split()),
         kind,
         takes_value,
         roles[0] if roles else Role.NONE,
         frozenset(v for word in optional for v in word.split(",")),
-        no_dash_value="nodash" in words[1:],
+        no_dash_value="nodash" in words,
+        optional_string="+string" in words,
+        optional_number="+number" in words,
     )
 
 
@@ -163,8 +174,9 @@ def specs(text: str) -> tuple[OptionSpec, ...]:
 
     ``kind`` is one of flag, value, source, source-flag, target, target-flag, forbidden,
     forbidden-flag; an optional role names a ``Role`` value, ``optional=a,b`` lists the
-    words a flag may still take as its value, and ``nodash`` marks a value option that
-    leaves a following option alone (nopt ``String``).
+    words a flag may still take as its value, ``+string`` and ``+number`` let a flag also take
+    any word not starting ``-x`` or a number (nopt type lists with ``String`` or ``Number``),
+    and ``nodash`` marks a value option that leaves a following option alone (nopt ``String``).
     """
     lines = (raw.split("#", 1)[0].strip() for raw in text.splitlines())
     return tuple(_spec(line) for line in lines if line)
@@ -233,6 +245,32 @@ class _Cursor:
 
 # nopt: a boolean option also takes a following "true" or "false" as its value.
 _BOOLEAN_WORDS = frozenset({"true", "false"})
+_DASHED = re.compile(r"^-{1,2}[^-]")
+_SINGLE_DASHED = re.compile(r"^-[^-]")
+_LONG_DASHED = re.compile(r"^-{2,}[^-]")
+# What JavaScript's Number() reads as a number (after trimming); "" is 0.
+_JS_NUMBER = re.compile(
+    r"[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)"
+    r"|0[xX][\da-fA-F]+|0[oO][0-7]+|0[bB][01]+|"
+)
+
+
+def takes_word(spec: OptionSpec, word: str) -> bool:
+    """nopt: whether ``--name word`` gives ``word`` to the option (nopt-lib.js ``parse``).
+
+    A value option takes it, except that a ``String`` one leaves ``-x``/``--x`` alone. A flag
+    (nopt's Boolean branch, which every ``--no-<key>`` takes) keeps ``true``, ``false`` and
+    its listed words, a number when its type list has ``Number`` (not ``--x``), and any word
+    not starting ``-x`` when the list has ``String``.
+    """
+    if spec.takes_value:
+        return not (spec.no_dash_value and _DASHED.match(word))
+    if word in _BOOLEAN_WORDS or word in spec.optional_values:
+        return True
+    number = _JS_NUMBER.fullmatch(word.strip()) is not None and not _LONG_DASHED.match(word)
+    if spec.optional_number and number:
+        return True
+    return spec.optional_string and not _SINGLE_DASHED.match(word)
 
 
 def _flag(cursor: _Cursor, spec: OptionSpec, typed: str, attached: str | None) -> None:
@@ -240,20 +278,16 @@ def _flag(cursor: _Cursor, spec: OptionSpec, typed: str, attached: str | None) -
     if attached is not None and not syntax.flag_values:
         cursor.issues.append(_unknown(typed, FLAG_WITH_VALUE))
     upcoming = cursor.tokens[cursor.index] if cursor.index < len(cursor.tokens) else None
-    words = spec.optional_values | _BOOLEAN_WORDS
     value = attached
-    if attached is None and syntax.flag_values and upcoming in words:
-        value = cursor.take()
+    if attached is None and syntax.flag_values and upcoming is not None:
+        value = cursor.take() if takes_word(spec, upcoming) else None
     cursor.add(spec, typed, value if syntax.flag_values else None)  # nopt: ``--x false``
-
-
-_DASHED = re.compile(r"^-{1,2}[^-]")
 
 
 def _next_value(cursor: _Cursor, spec: OptionSpec) -> str | None:
     """Take the next token as the value, except where nopt leaves it alone and uses ``""``."""
     upcoming = cursor.tokens[cursor.index] if cursor.index < len(cursor.tokens) else None
-    if upcoming is not None and spec.no_dash_value and _DASHED.match(upcoming):
+    if upcoming is not None and not takes_word(spec, upcoming):
         return ""
     if upcoming == "--" and cursor.table.syntax.flag_values:  # nopt: the value is true
         return "true"
@@ -364,11 +398,7 @@ def find_verb(tokens: Sequence[str], table: OptionTable) -> tuple[int | None, Pa
 
 
 def _stopping(table: OptionTable) -> Syntax:
-    s = table.syntax
-    return Syntax(
-        s.abbreviation, s.combined_short, s.short_attached_value, s.single_dash_long,
-        s.flag_values, stop_at_positional=True,
-    )  # fmt: skip
+    return replace(table.syntax, stop_at_positional=True)
 
 
 def option_issues(
@@ -419,4 +449,5 @@ __all__ = [
     "parse_options",
     "source_issue",
     "specs",
+    "takes_word",
 ]

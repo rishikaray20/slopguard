@@ -3,19 +3,22 @@
 Install verbs come from the verified npm alias list (``add, i, in, ins, inst, insta, instal,
 install, isnt, isnta, isntal, isntall``). A bare install reads ``package.json``; ``npm ci``
 reads the lockfile. For runners only the package being run is a requirement; the arguments
-after it belong to the program. npx stops reading options at the first positional, and an
-unknown option before it may swallow the next word as its value (bin/npx-cli.js), so the
-package to run cannot be identified: that is refused outright, even with allow-unknown.
+after it belong to the program. npx rewrites its arguments as bin/npx-cli.js does (npx.py)
+and they are then read as ``npm exec`` reads them. An unknown option before the package may
+swallow the next word as its value, so the package to run cannot be identified: that is
+refused outright, even with allow-unknown.
 
-nopt splits ``--flag=value`` in two and keeps the value only when the flag's type takes it: a
-Boolean flag takes ``true`` or ``false``, so ``npm install --save=pkg`` installs ``pkg``. The
-tokens are split the same way before they are read. ``--strict-ssl`` (true, npm's default)
+nopt splits ``--flag=value`` in two and keeps the value only when the option's type takes it:
+a Boolean flag takes ``true`` or ``false``, so ``npm install --save=pkg`` installs ``pkg``, and
+a ``String`` option leaves a dashed value alone (``--tag=--registry=URL`` sets the registry).
+The tokens are split the same way before they are read. ``--strict-ssl`` (true, npm's default)
 changes nothing; only ``false`` is a package-source change.
 """
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
+from slopguard.adapters.commands.npx import npx_argv
 from slopguard.adapters.commands.options import (
     Occurrence,
     OptionKind,
@@ -25,6 +28,7 @@ from slopguard.adapters.commands.options import (
     find_verb,
     option_issues,
     parse_options,
+    takes_word,
 )
 from slopguard.adapters.commands.tables import npm, pnpm, yarn
 from slopguard.adapters.parsing.argv import program_name
@@ -75,7 +79,7 @@ _PNPM = _Family(
     },
 )
 FAMILIES = {"npm": _NPM, "yarn": _YARN, "pnpm": _PNPM}
-RUNNERS = {"npx": npm.NPX, "pnpx": pnpm.PNPM_DLX}
+RUNNERS = {"npx": npm.NPM_EXEC, "pnpx": pnpm.PNPM_DLX}  # npx: after npx_argv
 TOOLS = frozenset({*FAMILIES, *RUNNERS})
 # ``npm ci`` installs the lockfile; npm-shrinkwrap.json takes precedence over package-lock.json.
 CI_FILES = ("package.json", "npm-shrinkwrap.json", "package-lock.json")
@@ -89,6 +93,11 @@ IMPLICIT = {
 PROJECT_DIR_ISSUE = "the install targets another project directory, which is not read"
 WORKSPACE_ISSUE = "the install selects workspace members, which are not read"
 UNIDENTIFIED_RUNNER = "unknown option before the package to run: the package cannot be identified"
+# package-lock=false (or shrinkwrap=false): npm ignores the lockfiles (definitions.js:1518-1531);
+# the resolver then resolves the project without them. ``npm ci`` always reads them (ci.js:43).
+NO_LOCKFILE = "--package-lock=false"
+LOCKFILE_UNKNOWN = "--package-lock and --shrinkwrap disagree: whether npm reads the lockfile"
+_LOCKFILE_ON = frozenset({"--package-lock", "--shrinkwrap"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,14 +112,11 @@ def _is_global(parsed: ParsedArgs) -> bool:
     return any(o.value in {None, "true", "global"} for o in found)
 
 
-_BOOLEAN_WORDS = frozenset({"true", "false"})
-
-
 def _split_flag_values(tokens: Sequence[str], table: OptionTable) -> list[str]:
     """Split ``--flag=value`` as nopt does when the flag does not take that value.
 
-    nopt-lib ``parse``: the value becomes the next argument; a Boolean keeps only ``true`` or
-    ``false`` (and a flag's listed words), so anything else is read as a package or option.
+    nopt-lib ``parse``: the value becomes the next argument, which the option keeps only if it
+    would take it there (``takes_word``); anything else is read as a package or option.
     """
     if not table.syntax.flag_values:
         return list(tokens)
@@ -129,7 +135,7 @@ def _split_one(token: str, table: OptionTable) -> list[str]:
     if (spec := table.get(name)) is None and not name.startswith("--"):
         name = "-" + name  # nopt: ``-save=x`` is ``--save=x``
         spec = table.get(name)
-    if spec is None or spec.takes_value or value in _BOOLEAN_WORDS | spec.optional_values:
+    if spec is None or takes_word(spec, value):
         return [token]
     return [name, value]
 
@@ -140,13 +146,6 @@ def _strict_ssl_default(occurrence: Occurrence) -> bool:
     if "--strict-ssl" in names:
         return occurrence.value != "false"
     return "--no-strict-ssl" in names and occurrence.value == "false"
-
-
-def _resolver_options(parsed: ParsedArgs) -> tuple[str, ...]:
-    """Options that decide whether npm reads the lockfile, by canonical name (R2-r2-2)."""
-    found = (o for o in parsed.occurrences if o.spec.role is Role.RESOLUTION)
-    named = ((o.spec.names[0], o.value) for o in found)
-    return tuple(name if value is None else f"{name}={value}" for name, value in named)
 
 
 def _source_changes(parsed: ParsedArgs) -> ParsedArgs:
@@ -183,6 +182,7 @@ def _command(argv: Sequence[str]) -> _Command | None:
 def _runner_args(program: str, rest: list[str]) -> ParsedArgs:
     """Read npx/pnpx options; unknown ones make the package to run ambiguous (refused)."""
     table = RUNNERS[program]
+    rest, removed = npx_argv(rest) if program == "npx" else (rest, [])
     parsed = parse_options(_split_flag_values(rest, table), table)
     issues = tuple(
         ParseIssue(i.location, UNIDENTIFIED_RUNNER, IssueKind.FORBIDDEN_OPTION)
@@ -190,9 +190,7 @@ def _runner_args(program: str, rest: list[str]) -> ParsedArgs:
         else i
         for i in parsed.issues
     )
-    return ParsedArgs(
-        parsed.positionals, parsed.occurrences, parsed.after_terminator, parsed.rest, issues
-    )
+    return replace(parsed, issues=(*removed, *issues))
 
 
 def _describer(parsed: ParsedArgs) -> Callable[[Occurrence], ParseIssue | None]:
@@ -229,6 +227,29 @@ def _specs(command: _Command) -> tuple[tuple[str, ...], list[ParseIssue]]:
     return specs, issues
 
 
+def _lockfile_on(occurrence: Occurrence) -> bool:
+    """nopt: ``--no-x true`` is false and ``--no-x false`` true (nopt-lib.js:363-375)."""
+    return (occurrence.spec.names[-1] in _LOCKFILE_ON) != (occurrence.value == "false")
+
+
+def _resolution(command: _Command) -> tuple[tuple[str, ...], list[ParseIssue]]:
+    """Options that change what npm resolves, as the resolver takes them, and conflicts."""
+    found = [o for o in command.parsed.occurrences if o.spec.role is Role.RESOLUTION]
+    values = tuple(f"{o.spec.names[-1]}={o.value or ''}" for o in found if o.spec.takes_value)
+    lockfile, issues = _lockfile(command.kind, [o for o in found if not o.spec.takes_value])
+    return (*values, *lockfile), issues
+
+
+def _lockfile(kind: str, found: Sequence[Occurrence]) -> tuple[tuple[str, ...], list[ParseIssue]]:
+    """``NO_LOCKFILE`` when the install ignores the lockfiles; an issue when that is unclear."""
+    settings = {_lockfile_on(o) for o in found}
+    if kind != "install" or settings <= {True}:
+        return (), []
+    if settings == {False}:
+        return (NO_LOCKFILE,), []
+    return (), [ParseIssue("argv", LOCKFILE_UNKNOWN)]
+
+
 def _implicit(command: _Command) -> tuple[str, ...]:
     if command.kind == "ci":
         return CI_FILES
@@ -250,7 +271,8 @@ class NpmCommandParser:
         specs, issues = _specs(command)
         requirements, bad = self._parse_specs(specs)
         options = _source_changes(command.parsed)
-        issues += [*bad, *option_issues(options, _describer(command.parsed))]
+        resolution, conflicts = _resolution(command)
+        issues += [*bad, *conflicts, *option_issues(options, _describer(command.parsed))]
         return InstallRequest(
             program_name(argv[0]),
             self._npm.id,
@@ -258,7 +280,7 @@ class NpmCommandParser:
             (),
             tuple(issues),
             optional_manifests=_implicit(command),
-            resolver_options=_resolver_options(command.parsed),
+            resolver_options=resolution,
         )
 
     def _parse_specs(

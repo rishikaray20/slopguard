@@ -93,6 +93,13 @@ def test_pip_non_install_commands(argv: list[str]) -> None:
         (["npx", "create-vite@latest", "my-app", "--template", "react"], ["create-vite"]),
         (["npx", "-p", "typescript", "-p", "ts-node", "tsc", "--init"], ["typescript", "ts-node"]),
         (["npm", "exec", "--", "cowsay", "hi"], ["cowsay"]),
+        (["npm", "install", "left-pad@^1.3.0"], ["left-pad"]),
+        (["npx", "-y", "cowsay", "hi"], ["cowsay"]),
+        (["npx", "--yes", "--loglevel", "warn", "cowsay@1", "-f", "tux"], ["cowsay"]),
+        (["npx", "-yq", "cowsay", "hi"], ["cowsay"]),
+        (["npx", "--no-install", "cowsay"], ["cowsay"]),
+        (["npx", "--no", "--", "commitlint", "--edit"], ["commitlint"]),
+        (["npm", "exec", "-n", "cowsay", "hi"], ["cowsay"]),  # -n is --no-yes to npm exec
         (["pnpm", "dlx", "degit", "user/repo"], ["degit"]),
     ],
 )
@@ -155,3 +162,30 @@ def test_argv_helpers() -> None:
     assert sources == ["https://x", None]
     assert split.positionals == ("pkg",)
     assert split.issues  # "-i" at the end has no value
+
+
+@pytest.mark.parametrize("option", ["--n", "--npm", "--node-arg", "-npm", "--always-spawn"])
+def test_npx_removed_options_stay_refused(option: str) -> None:
+    """Refused before the npx pre-scan too (as unknown); now as options npx removed."""
+    request = NPMP.parse(["npx", option, "a", "b"])
+    assert request is not None
+    assert IssueKind.FORBIDDEN_OPTION in {i.kind for i in request.issues}
+
+
+def test_ordinary_python_installs_keep_working() -> None:
+    for argv, expected in (
+        (["pip", "install", "requests==2.32.3"], ["requests"]),
+        (["uv", "add", "requests"], ["requests"]),
+        (["pip", "install", "--only-deps", "requests"], ["requests"]),
+    ):
+        request = PIP.parse(argv)
+        assert names(request) == expected
+        assert request is not None
+        assert not request.issues
+        assert request.resolver_options == ()
+
+
+def test_npm_ci_ignores_package_lock_false() -> None:
+    request = NPMP.parse(["npm", "ci", "--no-package-lock"])  # ci.js:43 forces it on
+    assert request is not None
+    assert request.resolver_options == ()

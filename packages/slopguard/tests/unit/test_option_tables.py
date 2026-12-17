@@ -76,11 +76,15 @@ def _union(names: str | tuple[str, ...]) -> Options:
     return found
 
 
+PIP_PARSERS = ("pip-25.3_install_parser_options.json", "pip-26.3.1_install_parser_options.json")
+
+
 def pip_parser(*parsers: str) -> Options:
-    """Every option string pip 25.3's parsers register, hidden aliases included."""
-    dump = json.loads(fixture("pip-25.3_install_parser_options.json"))
+    """Every option string pip 25.3's and 26.3.1's parsers register, hidden aliases included."""
+    dumps = [json.loads(fixture(name)) for name in PIP_PARSERS]
     return {
         name: option["takes_value"]
+        for dump in dumps
         for parser in parsers
         for option in dump[parser]
         for name in option["short"] + option["long"]
@@ -165,18 +169,64 @@ def test_npm_config_md_documents_the_same_names() -> None:
     assert npm.NPM_ANY.names == npm_config()
 
 
-def test_npx_adds_only_what_npx_cli_rewrites() -> None:
+def test_npx_pre_scan_data_is_npx_cli_and_the_config_definitions() -> None:
+    """The npx pre-scan (npx.py) uses npm's shorthands, Boolean keys and npx-cli's lists."""
     source = fixture("npm-11.9.0_bin_npx-cli.js.txt")
-    assert npm.NPX.names - npm.NPM_EXEC.names == {"--no-install"}
-    assert all(f"case '{n}':" in source for n in ("no-install", "shell"))
-    assert "'--script-shell'" in source
-    shell = npm.NPX.get("--shell")  # npx-cli: --script-shell, which takes any next word
-    assert shell is not None
-    assert not shell.no_dash_value
-    package = npm.NPX.get("-p")  # npx-cli turns -p into --package; in npm it is --parseable
-    assert package is not None
-    assert package.role is Role.PACKAGE
-    assert "case 'p':" in source
+    config = json.loads(fixture("npm-11.9.0_config-definitions.json"))
+    assert {k: tuple(v) for k, v in config["shorthands"].items()} == npm.SHORTHANDS
+    boolean = {k for k, d in config["definitions"].items() if "Boolean" in _types(d["type"])}
+    assert npm.NPX_SWITCHES & set(config["definitions"]) == boolean
+    listed = re.findall(r"'([\w-]+)',", source)
+    assert set(listed) >= npm.NPX_REMOVED | npm.NPX_VALUE_KEYS
+    assert {"no-install", "quiet", "q", "version", "v", "help", "h"} <= npm.NPX_SWITCHES
+    assert all(f"case '{k}':" in source for k in npm.NPX_REWRITES)
+    assert all(f"'{v.partition('=')[0]}" in source for v in npm.NPX_REWRITES.values())
+
+
+_TYPE_NAMES = {"Boolean", "String", "Number", "Array", "path", "url", "semver", "Date", "Umask"}
+# --no-local-address takes this host's own IP addresses (redacted in the fixture): refused.
+_NOT_MODELLED = {"--no-local-address"}
+
+
+def _types(declared: object) -> list[object]:
+    return declared if isinstance(declared, list) else [declared]
+
+
+def _words(types: list[object]) -> frozenset[str]:
+    """Return the literal words of a nopt type list (``null`` for None; ``""`` not modelled)."""
+    literal = (t for t in types if not isinstance(t, bool) and t not in _TYPE_NAMES)
+    return frozenset("null" if t is None else str(t) for t in literal if t != "")
+
+
+def _nopt_flag(types: list[object]) -> tuple[bool, frozenset[str], bool, bool]:
+    """How nopt's Boolean branch reads the next word for a key of these types (nopt-lib.js)."""
+    listed = len(types) > 1
+    if not listed:
+        return False, frozenset(), False, False
+    return False, _words(types), "String" in types, "Number" in types
+
+
+def _consumes(name: str, table: OptionTable) -> tuple[bool, frozenset[str], bool, bool] | None:
+    spec = table.get(name)
+    if spec is None or name in _NOT_MODELLED:
+        return None
+    return spec.takes_value, spec.optional_values, spec.optional_string, spec.optional_number
+
+
+def test_npm_options_take_a_following_word_as_nopt_does() -> None:
+    """``--key`` and ``--no-key`` take the words nopt gives them, by the key's own type."""
+    config = json.loads(fixture("npm-11.9.0_config-definitions.json"))
+    for key, definition in config["definitions"].items():
+        types = _types(definition["type"])
+        negative = _consumes(f"--no-{key}", npm.NPM_INSTALL)
+        assert negative in {None, _nopt_flag(types)}, key
+        spec = npm.NPM_INSTALL.get(f"--{key}")
+        assert spec is not None, key
+        if "Boolean" in types:
+            assert _consumes(f"--{key}", npm.NPM_INSTALL) == _nopt_flag(types), key
+        else:
+            assert spec.takes_value, key
+            assert spec.no_dash_value == (types == ["String"]), key
 
 
 DOCS = [
@@ -216,7 +266,7 @@ def test_yarn_and_pnpm_tables_match_their_docs(
 
 ALL_TABLES = [
     pip.PIP_GENERAL, pip.PIP_INSTALL, uv.UV_GLOBAL, uv.UV_PIP, uv.UV_PIP_INSTALL, uv.UV_ADD,
-    npm.NPM_INSTALL, npm.NPM_CI, npm.NPM_EXEC, npm.NPX, npm.NPM_ANY, yarn.YARN_ADD,
+    npm.NPM_INSTALL, npm.NPM_CI, npm.NPM_EXEC, npm.NPM_ANY, yarn.YARN_ADD,
     yarn.YARN_INSTALL, yarn.YARN_DLX, pnpm.PNPM_ADD, pnpm.PNPM_INSTALL, pnpm.PNPM_DLX,
 ]  # fmt: skip
 

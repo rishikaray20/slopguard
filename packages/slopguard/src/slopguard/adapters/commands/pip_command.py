@@ -6,6 +6,7 @@ anything the tables do not know is an issue, never guessed.
 
 import re
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import PurePath
 
 from slopguard.adapters.commands.options import (
@@ -23,7 +24,7 @@ from slopguard.adapters.commands.tables.uv import UV_ADD, UV_GLOBAL, UV_PIP, UV_
 from slopguard.adapters.parsing.argv import program_name
 from slopguard.adapters.parsing.pep508 import parse_requirement
 from slopguard.domain.ecosystem import Ecosystem
-from slopguard.domain.package import DirectKind, DirectReference, Requirement, Source
+from slopguard.domain.package import DirectKind, DirectReference, PackageRef, Requirement, Source
 from slopguard.ports.parsing import InstallRequest, ParseIssue
 
 _PIP = re.compile(r"^pip(?:3(?:\.\d+)?)?$")
@@ -37,6 +38,11 @@ _NO_BINARY_NONE = frozenset({":none:"})
 # setup.py/.cfg, .py and .pyw scripts in any case, environment.yml); every other name is a
 # requirements file. pip reads every ``-r`` file as one (option-tables.md, BR1-BR2, BR9).
 _UV_OWN_FORMAT = re.compile(r"(?:\.toml|\.pyw?|^setup\.cfg|^environment\.yml)$", re.IGNORECASE)
+# ``uv add --extra X`` enables X on every requirement it adds, those of ``-r`` files included
+# (probe, option-tables.md R1C7); only the command line's are rewritten here.
+EXTRA_IN_FILES = "uv add --extra also applies to the -r files' requirements, read here without it"
+_EXTRA_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?")
+_MAX_EXTRA = 200  # PackageRef refuses extras of 256 characters or more
 
 
 def _after_verb(
@@ -124,6 +130,23 @@ def _requirement_files(tool: str, paths: Sequence[str]) -> tuple[str, ...]:
     return tuple(p for p in paths if not _UV_OWN_FORMAT.search(PurePath(p).name))
 
 
+def _with_extras(
+    named: list[Requirement | ParseIssue], every: Sequence[ParsedArgs]
+) -> list[Requirement | ParseIssue]:
+    """``uv add --extra X``: each package named on the command line is added as ``name[X]``."""
+    extras = _values(every, Role.EXTRA)
+    if not extras:
+        return named
+    issues = [ParseIssue("argv", EXTRA_IN_FILES)] if _values(every, Role.REQUIREMENTS) else []
+    if bad := [e for e in extras if not _EXTRA_NAME.fullmatch(e) or len(e) > _MAX_EXTRA]:
+        return [*named, *issues, ParseIssue("argv", f"--extra {bad[0][:60]!r} is not an extra")]
+    added = [
+        replace(r, extras=tuple(sorted({*r.extras, *extras}))) if isinstance(r, PackageRef) else r
+        for r in named
+    ]
+    return [*added, *issues]
+
+
 def _options(parsed: Sequence[ParsedArgs], role: Role) -> tuple[str, ...]:
     """Options with ``role``, as ``--name`` or ``--name=value`` (resolver mode passes them on)."""
     found = (o for p in parsed for o in p.occurrences if o.spec.role is role)
@@ -159,9 +182,9 @@ class PipCommandParser:
             return None
         tool, table, head, tail = found
         every = [*head, parse_options(tail, table)]
-        named = self._named(every[-1])
-        parsed = named + self._editables(every)
         adding = table is UV_ADD
+        named = self._named(every[-1])
+        parsed = (_with_extras(named, every) if adding else named) + self._editables(every)
         files = _values(every, Role.REQUIREMENTS)
         return InstallRequest(
             tool=tool,
