@@ -136,6 +136,9 @@ def audit() -> int:
         return code or run(["pip-audit", *audit_flags, "-r", str(reqs)])
 
 
+_SECRETS_BATCH = 150
+
+
 def secrets() -> int:
     listed = subprocess.run(
         # tracked plus untracked-but-not-ignored files, so new files are scanned before commit
@@ -144,8 +147,11 @@ def secrets() -> int:
         capture_output=True,
         text=True,
         check=True,
-    ).stdout.split()
-    return run(["detect-secrets-hook", "--baseline", ".secrets.baseline", *listed])
+    ).stdout.splitlines()
+    # Batches keep each command line under Windows' 32,767-character limit.
+    batches = [listed[i : i + _SECRETS_BATCH] for i in range(0, len(listed), _SECRETS_BATCH)]
+    hook = ["detect-secrets-hook", "--baseline", ".secrets.baseline"]
+    return max((run([*hook, *batch]) for batch in batches), default=0)
 
 
 def workflows() -> int:

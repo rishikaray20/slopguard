@@ -69,3 +69,6 @@ dataset/
 # Default outputs are relative to the current directory, so these match at any depth.
 # slopguard export-snapshot default output (about 1M generated names)
 snapshots/
+
+# Claude Code's local state and agent worktrees
+.claude/
