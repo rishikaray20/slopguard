@@ -183,3 +183,9 @@ def test_ordinary_python_installs_keep_working() -> None:
         assert request is not None
         assert not request.issues
         assert request.resolver_options == ()
+
+
+def test_npm_ci_ignores_package_lock_false() -> None:
+    request = NPMP.parse(["npm", "ci", "--no-package-lock"])  # ci.js:43 forces it on
+    assert request is not None
+    assert request.resolver_options == ()

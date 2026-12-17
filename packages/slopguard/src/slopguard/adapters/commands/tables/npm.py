@@ -79,7 +79,7 @@ CONFIG = specs(
     --no-audit-level               : flag optional=critical,high,info,low,moderate,none,null
     --auth-type                    : value
     --no-auth-type                 : flag optional=legacy,web
-    --enjoy-by --before            : value
+    --enjoy-by --before            : value resolution
     --no-before                    : flag optional=null
     --bin-links                    : flag
     --no-bin-links                 : flag
@@ -277,8 +277,8 @@ CONFIG = specs(
     --no-pack-destination          : flag
     --package                      : value package
     --no-package                   : forbidden-flag +string  # sets package
-    --package-lock                 : flag
-    --no-package-lock              : flag
+    --package-lock                 : flag resolution
+    --no-package-lock              : flag resolution
     --package-lock-only            : flag
     --no-package-lock-only         : flag
     --packages                     : value
@@ -353,8 +353,8 @@ CONFIG = specs(
     --no-searchopts                : flag
     --searchstaleness              : value
     --no-searchstaleness           : flag
-    --shrinkwrap                   : flag
-    --no-shrinkwrap                : flag
+    --shrinkwrap                   : flag resolution
+    --no-shrinkwrap                : flag resolution
     --sign-git-commit              : flag
     --no-sign-git-commit           : flag
     --sign-git-tag                 : flag
@@ -363,7 +363,7 @@ CONFIG = specs(
     --no-strict-peer-deps          : flag
     --strict-ssl                   : source-flag
     --no-strict-ssl                : source-flag
-    --tag                          : value nodash
+    --tag                          : value nodash resolution
     --no-tag                       : flag
     --tag-version-prefix           : value nodash
     --no-tag-version-prefix        : flag

@@ -93,6 +93,11 @@ IMPLICIT = {
 PROJECT_DIR_ISSUE = "the install targets another project directory, which is not read"
 WORKSPACE_ISSUE = "the install selects workspace members, which are not read"
 UNIDENTIFIED_RUNNER = "unknown option before the package to run: the package cannot be identified"
+# package-lock=false (or shrinkwrap=false): npm ignores the lockfiles (definitions.js:1518-1531);
+# the resolver then resolves the project without them. ``npm ci`` always reads them (ci.js:43).
+NO_LOCKFILE = "--package-lock=false"
+LOCKFILE_UNKNOWN = "--package-lock and --shrinkwrap disagree: whether npm reads the lockfile"
+_LOCKFILE_ON = frozenset({"--package-lock", "--shrinkwrap"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,6 +227,29 @@ def _specs(command: _Command) -> tuple[tuple[str, ...], list[ParseIssue]]:
     return specs, issues
 
 
+def _lockfile_on(occurrence: Occurrence) -> bool:
+    """nopt: ``--no-x true`` is false and ``--no-x false`` true (nopt-lib.js:363-375)."""
+    return (occurrence.spec.names[-1] in _LOCKFILE_ON) != (occurrence.value == "false")
+
+
+def _resolution(command: _Command) -> tuple[tuple[str, ...], list[ParseIssue]]:
+    """Options that change what npm resolves, as the resolver takes them, and conflicts."""
+    found = [o for o in command.parsed.occurrences if o.spec.role is Role.RESOLUTION]
+    values = tuple(f"{o.spec.names[-1]}={o.value or ''}" for o in found if o.spec.takes_value)
+    lockfile, issues = _lockfile(command.kind, [o for o in found if not o.spec.takes_value])
+    return (*values, *lockfile), issues
+
+
+def _lockfile(kind: str, found: Sequence[Occurrence]) -> tuple[tuple[str, ...], list[ParseIssue]]:
+    """``NO_LOCKFILE`` when the install ignores the lockfiles; an issue when that is unclear."""
+    settings = {_lockfile_on(o) for o in found}
+    if kind != "install" or settings <= {True}:
+        return (), []
+    if settings == {False}:
+        return (NO_LOCKFILE,), []
+    return (), [ParseIssue("argv", LOCKFILE_UNKNOWN)]
+
+
 def _implicit(command: _Command) -> tuple[str, ...]:
     if command.kind == "ci":
         return CI_FILES
@@ -243,7 +271,8 @@ class NpmCommandParser:
         specs, issues = _specs(command)
         requirements, bad = self._parse_specs(specs)
         options = _source_changes(command.parsed)
-        issues += [*bad, *option_issues(options, _describer(command.parsed))]
+        resolution, conflicts = _resolution(command)
+        issues += [*bad, *conflicts, *option_issues(options, _describer(command.parsed))]
         return InstallRequest(
             program_name(argv[0]),
             self._npm.id,
@@ -251,6 +280,7 @@ class NpmCommandParser:
             (),
             tuple(issues),
             optional_manifests=_implicit(command),
+            resolver_options=resolution,
         )
 
     def _parse_specs(

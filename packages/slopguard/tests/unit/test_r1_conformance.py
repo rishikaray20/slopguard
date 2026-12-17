@@ -5,16 +5,21 @@ verified from their source and by offline probes (option-tables.md R1C1-R1C11), 
 before the fix. ADR 0008 amendment 5 records the decisions.
 """
 
-from collections.abc import Sequence
+import json
+from collections.abc import Callable, Sequence
+from pathlib import Path
 
 import pytest
+from resolver_support import FakeRunner, ok
 
-from slopguard.adapters.commands.npm_command import NpmCommandParser
+from slopguard.adapters.commands.npm_command import LOCKFILE_UNKNOWN, NO_LOCKFILE, NpmCommandParser
 from slopguard.adapters.commands.npx import npx_argv
 from slopguard.adapters.commands.pip_command import EXTRA_IN_FILES, PipCommandParser
+from slopguard.adapters.resolvers.npm import NpmResolver
 from slopguard.domain.ecosystem import NpmEcosystem, PyPIEcosystem
 from slopguard.domain.package import PackageRef
 from slopguard.ports.parsing import InstallRequest, IssueKind
+from slopguard.ports.resolving import ProcessResult
 
 PY, JS = PyPIEcosystem(), NpmEcosystem()
 PIP = PipCommandParser(PY)
@@ -111,6 +116,65 @@ def test_string_options_do_not_hide_a_registry(words: list[str]) -> None:
     request = _parse(NPM, ["npm", "install", *words, A])
     assert IssueKind.SOURCE in _kinds(request), request.issues
     assert _names(request) == [A]
+
+
+# --- 4. npm options that change what is resolved ---------------------------------------------
+
+
+def test_npm_tag_and_before_go_to_the_resolver() -> None:
+    # definitions.js:2164-2181 (defaultTag), 245-260; npm-pick-manifest lib/index.js:118-131.
+    request = _parse(NPM, ["npm", "install", A, "--tag", "next", "--enjoy-by=2020-01-01"])
+    assert request.resolver_options == ("--tag=next", "--before=2020-01-01")
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        ["--no-package-lock"],
+        ["--package-lock=false"],
+        ["--no-shrinkwrap"],
+        ["--shrinkwrap", "false"],
+    ],
+)
+def test_npm_package_lock_false_resolves_without_the_lockfile(words: list[str]) -> None:
+    request = _parse(NPM, ["npm", "install", *words])
+    assert request.resolver_options == (NO_LOCKFILE,)
+
+
+def test_npm_package_lock_settings_that_disagree_stop_the_install() -> None:
+    request = _parse(NPM, ["npm", "install", "--no-shrinkwrap", "--package-lock", A])
+    assert [i.message for i in request.issues] == [LOCKFILE_UNKNOWN]
+
+
+def _lock_writer(seen: list[bool]) -> Callable[[Path], ProcessResult]:
+    def write(cwd: Path) -> ProcessResult:
+        seen.append((cwd / "package-lock.json").exists() or (cwd / "npm-shrinkwrap.json").exists())
+        lock = {"lockfileVersion": 3, "packages": {"": {"name": "x"}}}
+        (cwd / "package-lock.json").write_text(json.dumps(lock), encoding="utf-8")
+        return ok('{"added": 0}')
+
+    return write
+
+
+def test_npm_resolver_forwards_options_and_drops_the_lockfiles(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    for name in ("package.json", "package-lock.json", "npm-shrinkwrap.json"):
+        (project / name).write_text('{"name": "p", "lockfileVersion": 3}', encoding="utf-8")
+    cli = tmp_path / "nodejs" / "node_modules" / "npm" / "bin" / "npm-cli.js"
+    cli.parent.mkdir(parents=True)
+    cli.write_text("// not run", encoding="utf-8")
+    programs = {"npm": str(tmp_path / "nodejs" / "npm.cmd"), "node": str(tmp_path / "node.exe")}
+    seen: list[bool] = []
+    config = ok('{"registry": "https://registry.npmjs.org/"}')
+    runner = FakeRunner([config, _lock_writer(seen)], programs)
+    request = _parse(NPM, ["npm", "install", "--no-package-lock", "--tag=next"])
+    NpmResolver(runner, JS, project).resolve(request, ())
+    argv, _, _ = runner.calls[1]
+    assert "--tag=next" in argv
+    assert NO_LOCKFILE not in argv
+    assert seen == [False]
+    assert (project / "package-lock.json").exists()  # the user's tree is untouched
 
 
 # --- 5. uv add --extra (uv-0.13.16_uv-add--help.txt:37-38; probe) ----------------------------

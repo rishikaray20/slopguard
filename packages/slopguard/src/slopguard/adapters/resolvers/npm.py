@@ -13,7 +13,9 @@ entry npm would install from anywhere but a registry host (a path, tarball, git 
 host); one that downloads another package's registry tarball, or links a folder outside the
 copy, fails closed.
 On Windows npm is a ``.cmd`` file that cmd.exe would re-parse, so npm's own ``npm-cli.js`` is
-run with node instead.
+run with node instead. The install's ``--tag`` and ``--before`` are passed on; with
+``--package-lock=false`` the copy holds no lockfile, because ``--package-lock-only`` turns
+package-lock back on (definitions.js:1527-1531) and npm would otherwise read it.
 """
 
 import json
@@ -78,6 +80,8 @@ FLAGS = (
     "--allow-git=none", "--json",
 )  # fmt: skip
 QUIET_ENV = {"npm_config_update_notifier": "false", "npm_config_fund": "false"}
+NO_LOCKFILE = "--package-lock=false"  # set by the npm command parser
+LOCKFILES = ("package-lock.json", "npm-shrinkwrap.json")
 _NOT_FOUND = re.compile(r"404 Not Found - GET https?://[^/\s]+/(\S+?) - ")
 _NETWORK_CODES = frozenset({"ENOTFOUND", "ECONNREFUSED", "ETIMEDOUT", "EAI_AGAIN", "ECONNRESET"})
 _CACHE_MISS = "ENOTCACHED"  # a cache miss is never "no network" (R2-r1-7)
@@ -113,7 +117,8 @@ class NpmResolver:
             if local is None:
                 reason = "npm: the project could not be copied"
                 return unresolved_all("npm", self._npm.id, refs, reason, direct)
-            step = _NpmStep(self._runner, self._npm, tuple(command), work, cache)
+            options = tuple(o for o in request.resolver_options if o != NO_LOCKFILE)
+            step = _NpmStep(self._runner, self._npm, tuple(command), work, cache, options)
             return attempts(step, refs, [*direct, *local])
 
     def _copy(self, request: InstallRequest, root: Path, work: Path) -> list[Unresolved] | None:
@@ -123,6 +128,9 @@ class NpmResolver:
         manifests = copy_project(root, work)
         if manifests is None:
             return None
+        if NO_LOCKFILE in request.resolver_options:
+            for name in LOCKFILES:
+                (work / name).unlink(missing_ok=True)
         return [_local(self._npm, n, s) for n, s in local_dependencies(work, manifests)]
 
     def _prepare(self, tool: str) -> tuple[list[str], Path] | Resolution | None:
@@ -223,6 +231,7 @@ class _NpmStep:
     command: tuple[str, ...]
     work: Path
     cache: Path  # fresh and empty: a cache named by the project is never read
+    options: tuple[str, ...] = ()  # the install's resolution options (--tag, --before)
     tool: str = "npm"
     without_names: bool = True  # a bare install resolves the copied project
 
@@ -232,7 +241,7 @@ class _NpmStep:
 
     def run(self, refs: Sequence[PackageRef]) -> ProcessResult:
         specs = ["--", *map(_spec, refs)] if refs else []
-        flags = [*FLAGS, "--prefer-online", f"--cache={self.cache}"]
+        flags = [*FLAGS, "--prefer-online", f"--cache={self.cache}", *self.options]
         return self.runner.run([*self.command, *flags, *specs], self.work, env=_env())
 
     def offline(self, result: ProcessResult) -> bool:
