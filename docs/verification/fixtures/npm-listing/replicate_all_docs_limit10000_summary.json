@@ -1,0 +1,66 @@
+{
+ "_slopguard_note": {
+  "request": "GET https://replicate.npmjs.com/registry/_all_docs?limit=10000 with Accept-Encoding: gzip",
+  "probed": "2026-12-17T03:3xZ",
+  "trimmed": "rows trimmed to first 3 and last 3 of 10000; counts computed over the full page before trimming",
+  "status": 200,
+  "content_encoding": "gzip",
+  "bytes_on_wire_gzip": 321129,
+  "bytes_decoded": 1009477,
+  "curl_time_total_s": 0.95379,
+  "cache_control": "public, max-age=14400"
+ },
+ "total_rows": 4738444,
+ "offset": 0,
+ "row_count_in_page": 10000,
+ "scoped_names_in_page": 0,
+ "value_keys_seen": [
+  "rev"
+ ],
+ "rows_first3": [
+  {
+   "id": "-",
+   "key": "-",
+   "value": {
+    "rev": "8-d02f61e9f739c26132be6f8f337ec174"
+   }
+  },
+  {
+   "id": "--------------------------------------------------------------------------------------------------------------------------------whynunu",
+   "key": "--------------------------------------------------------------------------------------------------------------------------------whynunu",
+   "value": {
+    "rev": "1-1d26131b0f8f9702c444e061278d24f2"
+   }
+  },
+  {
+   "id": "-----hsad-----",
+   "key": "-----hsad-----",
+   "value": {
+    "rev": "1-47778a3a6f9d8ce1e0530611c78c4ab4"
+   }
+  }
+ ],
+ "rows_last3": [
+  {
+   "id": "4-nauhadas",
+   "key": "4-nauhadas",
+   "value": {
+    "rev": "1-1a3f56875c22259ce189879a4813f367"
+   }
+  },
+  {
+   "id": "4-npm-modules",
+   "key": "4-npm-modules",
+   "value": {
+    "rev": "2-efe05add06c9d0778d20657986404e9c"
+   }
+  },
+  {
+   "id": "4-oy-1-dars-uyga-vazifa",
+   "key": "4-oy-1-dars-uyga-vazifa",
+   "value": {
+    "rev": "1-64eeaa1c4dfa1a29bd74fbc1cf97e238"
+   }
+  }
+ ]
+}

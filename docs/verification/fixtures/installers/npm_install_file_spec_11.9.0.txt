@@ -1,0 +1,41 @@
+# npm `file:` spec on the command line, 2026-12-17, npm 11.9.0, Windows 11, Git Bash
+# scratch dir <scratch>/probes/npm-i11 (new): package.json {"name":"zz-probe-root",...,"private":true}; sub-folder zz-slopguard-probe-local/ holding only package.json {"name":"zz-slopguard-probe-local","version":"0.0.1"} (no scripts, no code)
+
+$ npm install --dry-run --ignore-scripts --no-audit --no-fund --no-update-notifier --userconfig ./empty.npmrc --cache ./cache --registry https://registry.npmjs.org/ file:./zz-slopguard-probe-local
+exit code: 0
+--- stdout ---
+add zz-slopguard-probe-local 0.0.1
+
+added 1 package in 1s
+--- stderr (empty) ---
+package.json unchanged (dry run).
+
+$ npm install --dry-run ... file:./zz-slopguard-probe-missing   (folder does not exist)
+exit code as reported by Git Bash: 127 (cause not investigated; npm reports errno -4058 below)
+--- stderr ---
+npm error code ENOENT
+npm error syscall open
+npm error path <scratch>\zz-slopguard-probe-missing\package.json
+npm error errno -4058
+npm error enoent Could not read package.json: Error: ENOENT: no such file or directory, open '<scratch>\zz-slopguard-probe-missing\package.json'
+npm error enoent This is related to npm not being able to find a file.
+npm error enoent
+npm error A complete log of this run can be found in: <path>
+
+# Bundled parser: C:/Program Files/nodejs/node_modules/npm/node_modules/npm-package-arg (version 13.0.2), lib/npa.js
+function isFileSpec (spec) {
+  if (!spec) {
+    return false
+  }
+  if (spec.toLowerCase().startsWith('file:')) {
+    return true
+  }
+...
+function fromFile (res, where) {
+  res.type = isFileType.test(res.rawSpec) ? 'file' : 'directory'
+
+# Bundled docs: C:/Program Files/nodejs/node_modules/npm/docs/content/commands/npm-install.md (npm 11.9.0)
+grep -n -i 'file:' -> only line 739: 'When set file: protocol dependencies will be packed and installed as regular' (under `install-links`)
+line 64: '* `npm install <folder>`:'
+using-npm/package-spec.md line 46-51: '* `<folder>`' ... 'npm currently will parse a string with more than one `/` in it as a folder, but this is legacy behavior that may be removed in a future version.'
+configuring-npm/package-json.md lines 619, 705, 991: `file:` used in package.json dependency examples ("dyl": "file:../dyl", "bar": "file:../foo/bar", "package-name": "file:../local-fork")

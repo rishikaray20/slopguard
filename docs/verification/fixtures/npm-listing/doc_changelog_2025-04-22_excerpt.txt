@@ -1,0 +1,12 @@
+# Source: https://github.blog/changelog/2025-04-22-reminder-for-changes-to-npm-replication-feeds-apis/ (301 -> blog.github.com)
+# Fetched 2026-12-17 with curl -sS --max-time 20 -L, User-Agent: slopguard-verification/0.1 -> HTTP 200 after one 301
+# Excerpt: HTML converted to text (tags stripped); only the lines quoted below were kept
+
+April 22, 2025•1 minute read
+Reminder for changes to npm replication feeds APIs
+This is a follow-up to our previous announcement about npm replication APIs.
+The new replication feed APIs are now live. While the legacy feeds will remain available—with limitations and scheduled brownout periods—until May 29, 2025, we strongly encourage all users to begin transitioning to the new APIs as soon as possible.
+To access the updated feeds ahead of the deprecation, include the 
+npm-replication-opt-in header with a value of 
+true in your requests. This will route your traffic to the new APIs, bypassing the legacy feeds and avoiding any disruptions during brownout phases.
+Please note that starting May 29, 2025, the legacy feeds will be fully deprecated. After this date, all requests to the replication feeds will automatically be served by the new APIs, regardless of header usage.

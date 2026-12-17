@@ -1,0 +1,19 @@
+# https://docs.github.com/en/actions/how-tos/create-and-publish-actions/publish-in-github-marketplace -> 200, fetched 2026-12-17
+# Prerequisites section, tags stripped, verbatim text
+
+You must accept the terms of service to publish actions in GitHub Marketplace.
+Before you can publish an action, you'll need to create an action in your repository. For more information, see Reusing automations .
+When you plan to publish your action to GitHub Marketplace, you'll need to ensure that the repository only includes the metadata file, code, and files necessary for the action. Creating a single repository for the action allows you to tag, release, and package the code in a single unit. GitHub also uses the action's metadata on your GitHub Marketplace page.
+Actions are published to GitHub Marketplace immediately and aren't reviewed by GitHub as long as they meet these requirements:
+The action must be in a public repository.
+Each repository must contain a single action metadata file ( action.yml or action.yaml ) at the root.
+Repositories may include other actions metadata files in sub-folders, but they will not be automatically listed in the marketplace.
+The name in the action's metadata file must be unique.
+The name cannot match an existing action name published on GitHub Marketplace.
+The name cannot match a user or organization on GitHub, unless the user or organization owner is publishing the action. For example, only the GitHub organization can publish an action named github .
+The name cannot match an existing GitHub Marketplace category.
+GitHub reserves the names of GitHub features.
+Publishing an action
+You can add the action you've created to GitHub Marketplace by tagging it as a new release and publishing it.
+
+(The word 'workflow' occurs once in the whole article text, and not in the Prerequisites section.)

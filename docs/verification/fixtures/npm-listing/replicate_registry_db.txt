@@ -1,0 +1,17 @@
+# Probed 2026-12-17 (server Date header shown below), curl -sS --max-time 20, User-Agent: slopguard-verification/0.1
+# Request: GET https://replicate.npmjs.com/registry/
+# set-cookie values redacted
+
+HTTP/1.1 200 OK
+Date: Thu, 17 Dec 2026 03:35:31 GMT
+Content-Type: application/json
+Content-Length: 90
+Connection: keep-alive
+set-cookie: <redacted-by-slopguard-verification>
+Server: cloudflare
+X-Content-Type-Options: nosniff
+cf-cache-status: DYNAMIC
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+CF-RAY: a6b2e0d0c80b90d6-DEL
+
+{"db_name":"registry","engine":"npm-replicate","doc_count":4738442,"update_seq":153279239}

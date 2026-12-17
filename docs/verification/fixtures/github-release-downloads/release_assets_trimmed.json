@@ -1,0 +1,77 @@
+{
+  "_slopguard_note": "Trimmed: from GET https://api.github.com/repos/astral-sh/uv/releases/tags/0.13.16 and GET https://api.github.com/repos/gitleaks/gitleaks/releases/tags/v8.30.1 (2026-12-17, no token). Only selected assets and fields kept; uploader/author objects, release body and all other assets removed.",
+  "astral-sh/uv 0.13.16": {
+    "tag_name": "0.13.16",
+    "published_at": "2026-12-16T03:51:36Z",
+    "asset_count": 42,
+    "assets": [
+      {
+        "id": 888527386,
+        "name": "dist-manifest.json",
+        "size": 50067,
+        "content_type": "application/json",
+        "digest": "sha256:6c791290db33f4196e1ef956a73329de6fd84b9f8281f1a7bbca79e2231feefd",
+        "browser_download_url": "https://github.com/astral-sh/uv/releases/download/0.13.16/dist-manifest.json",
+        "url": "https://api.github.com/repos/astral-sh/uv/releases/assets/888527386",
+        "created_at": "2026-12-16T03:51:24Z",
+        "updated_at": "2026-12-16T03:51:25Z",
+        "state": "uploaded"
+      },
+      {
+        "id": 888527434,
+        "name": "sha256.sum",
+        "size": 1901,
+        "content_type": "application/octet-stream",
+        "digest": "sha256:be387d0c6877a42ea2ae164a3a12b79663893624cae8ca65f33fdf45b09bb2c6",
+        "browser_download_url": "https://github.com/astral-sh/uv/releases/download/0.13.16/sha256.sum",
+        "url": "https://api.github.com/repos/astral-sh/uv/releases/assets/888527434",
+        "created_at": "2026-12-16T03:51:25Z",
+        "updated_at": "2026-12-16T03:51:26Z",
+        "state": "uploaded"
+      },
+      {
+        "id": 888527384,
+        "name": "uv-installer.ps1",
+        "size": 23293,
+        "content_type": "application/x-powershell",
+        "digest": "sha256:d7b01a154c2540706188531eb2ac608fbccda36b24e038a8b404bddb11a3f5f0",
+        "browser_download_url": "https://github.com/astral-sh/uv/releases/download/0.13.16/uv-installer.ps1",
+        "url": "https://api.github.com/repos/astral-sh/uv/releases/assets/888527384",
+        "created_at": "2026-12-16T03:51:24Z",
+        "updated_at": "2026-12-16T03:51:25Z",
+        "state": "uploaded"
+      },
+      {
+        "id": 888527388,
+        "name": "uv-installer.sh",
+        "size": 71308,
+        "content_type": "application/x-shellscript",
+        "digest": "sha256:dfc0f16c69c46a5c94a153d6f77c36705a272dbb98b0ec6ce5dcfc0d6bf3742a",
+        "browser_download_url": "https://github.com/astral-sh/uv/releases/download/0.13.16/uv-installer.sh",
+        "url": "https://api.github.com/repos/astral-sh/uv/releases/assets/888527388",
+        "created_at": "2026-12-16T03:51:24Z",
+        "updated_at": "2026-12-16T03:51:25Z",
+        "state": "uploaded"
+      }
+    ]
+  },
+  "gitleaks/gitleaks v8.30.1": {
+    "tag_name": "v8.30.1",
+    "published_at": "2026-03-21T02:17:58Z",
+    "asset_count": 11,
+    "assets": [
+      {
+        "id": 378333193,
+        "name": "gitleaks_8.30.1_checksums.txt",
+        "size": 999,
+        "content_type": "text/plain; charset=utf-8",
+        "digest": "sha256:061476c21adaf5441516f96f185c1a4706a83cd6329b9b38762271b3d4a52fae",
+        "browser_download_url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt",
+        "url": "https://api.github.com/repos/gitleaks/gitleaks/releases/assets/378333193",
+        "created_at": "2026-03-21T02:17:03Z",
+        "updated_at": "2026-03-21T02:17:04Z",
+        "state": "uploaded"
+      }
+    ]
+  }
+}

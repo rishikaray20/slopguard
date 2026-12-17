@@ -1,0 +1,63 @@
+# Probed 2026-12-17 (UTC times in Date headers) with curl 8.15.0 (Schannel), -sS --max-time 20, User-Agent: slopguard-verification/0.1, no -L (hops followed by hand).
+# Location query strings are replaced by ?<redacted>; only the parameter NAMES are listed. Content-Security-Policy header omitted (long). Set-Cookie values replaced by <redacted>.
+
+## hop 1: HEAD https://api.github.com/repos/astral-sh/uv/releases/assets/888527388  (Accept: application/octet-stream, no token)
+HTTP/1.1 302 Found
+Date: Thu, 17 Dec 2026 03:34:46 GMT
+Content-Type: text/html;charset=utf-8
+Content-Length: 0
+Location: https://release-assets.githubusercontent.com/github-production-release-asset/699532645/d183444d-8e2f-4f19-99a4-6f7fb14aa09b?<redacted>
+x-github-api-version-selected: 2022-11-28
+Access-Control-Expose-Headers: ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Used, X-RateLimit-Resource, X-RateLimit-Reset, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, X-GitHub-SSO, X-GitHub-Request-Id, Deprecation, Sunset, Warning
+Access-Control-Allow-Origin: *
+Strict-Transport-Security: max-age=31536000; includeSubdomains; preload
+X-Frame-Options: deny
+X-Content-Type-Options: nosniff
+X-XSS-Protection: 0
+Referrer-Policy: origin-when-cross-origin, strict-origin-when-cross-origin
+Content-Security-Policy: <omitted, long>
+Vary: Accept-Encoding, Accept, X-Requested-With
+Server: github.com
+X-RateLimit-Limit: 60
+X-RateLimit-Remaining: 50
+X-RateLimit-Used: 10
+X-RateLimit-Resource: core
+X-RateLimit-Reset: 1797480464
+X-GitHub-Request-Id: 620A:28575:2D65F4:49FE36:6B235856
+x-github-edge-region: centralindia
+
+# location query parameter names: jwt, response-content-disposition, response-content-type, rscd, rsct, se, sig, ske, skoid, sks, skt, sktid, skv, sp, spr, sr, sv
+
+## hop 2: HEAD <hop-1 Location>
+HTTP/1.1 200 OK
+Connection: keep-alive
+Content-Length: 71308
+Last-Modified: Wed, 16 Dec 2026 03:51:25 GMT
+ETag: "0x8DF5B27DB3E36DB"
+Server: Windows-Azure-Blob/1.0 Microsoft-HTTPAPI/2.0
+x-ms-request-id: 7fed3bd5-601e-0003-3d10-8d0031000000
+x-ms-version: 2018-11-09
+x-ms-creation-time: Wed, 16 Dec 2026 03:51:25 GMT
+x-ms-blob-content-md5: SRNSwmlTSSZG2jitIKBsSA==
+x-ms-lease-status: unlocked
+x-ms-lease-state: available
+x-ms-blob-type: BlockBlob
+x-ms-server-encrypted: true
+x-ms-access-tier: Hot
+x-ms-access-tier-inferred: true
+Via: 1.1 varnish, 1.1 varnish
+Accept-Ranges: bytes
+Date: Thu, 17 Dec 2026 03:34:47 GMT
+Age: 3374
+X-Served-By: cache-iad-kiad7000163-IAD, cache-del-vibw2260036-DEL
+X-Cache: HIT, HIT
+X-Cache-Hits: 279, 1
+X-Timer: S1797478488.873272,VS0,VE1
+Content-Disposition: attachment; filename=uv-installer.sh
+Content-Type: application/octet-stream
+
+
+## same API URL without the octet-stream Accept header (HEAD)
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+X-GitHub-Media-Type: github.v3; format=json

@@ -1,0 +1,73 @@
+# Excerpt of https://pip.pypa.io/en/stable/reference/installation-report/ (fetched 2026-12-17, HTTP 200, page title 'pip documentation v26.3.1'); HTML tags stripped, lines 89-160 of the text rendering; example JSON cut after first item
+Added in version 22.2.
+Changed in version 23.0: version has been bumped to 1 and the format declared stable.
+The --report option of the pip install command produces a detailed JSON report of what
+it did install (or what it would have installed, if used with the --dry-run option).
+Note
+When considering use cases, please bear in mind that
+while the --report option may be used to implement requirement locking tools (among
+other use cases), this format is not meant to be a lock file format as such;
+there is no plan for pip to accept an installation report as input for the install,
+download or wheel commands;
+while the --report option and this format is a supported pip feature,
+it is not a PyPA interoperability standard and as such its evolution is governed by
+the pip processes and not the PyPA standardization processes.
+Specification¶
+The report is a JSON object with the following properties:
+version: the string 1. It will change only if
+and when backward incompatible changes are introduced, such as removing mandatory
+fields or changing the semantics or data type of existing fields. The introduction of
+backward incompatible changes will follow the usual pip processes such as the
+deprecation cycle or feature flags. Tools must check this field to ensure they support
+the corresponding version.
+pip_version: a string with the version of pip used to produce the report.
+install: an array of InstallationReportItem representing
+the distribution packages (to be) installed.
+environment: an object describing the environment where the installation report was
+generated. See PEP 508 environment
+markers for more information.
+Values have a string type.
+An InstallationReportItem is an object describing a (to be) installed distribution
+package with the following properties:
+metadata: the metadata of the distribution, converted to a JSON object according to
+the PEP 566
+transformation.
+is_direct: true if the requirement was provided as, or constrained to, a direct
+URL reference. false if the requirements was provided as a name and version
+specifier.
+is_yanked: true if the requirement was yanked from the index, but was still
+selected by pip conform to PEP 592.
+download_info: Information about the artifact (to be) downloaded for installation,
+using the direct URL data
+structure.
+When is_direct is true, this field is the same as the
+direct_url.json
+metadata, otherwise it represents the URL of the artifact obtained from the index or
+--find-links.
+Note
+For source archives, download_info.archive_info.hashes may
+be absent when the requirement was installed from the wheel cache
+and the cache entry was populated by an older pip version that did not
+record the origin URL of the downloaded artifact.
+requested: true if the requirement was explicitly provided by the user, either
+directly via a command line argument or indirectly via a requirements file. false
+if the requirement was installed as a dependency of another requirement.
+requested_extras: extras requested by the user. This field is only present when the
+requested field is true.
+Example¶
+The following command:
+pip install \
+  --ignore-installed --dry-run --quiet \
+  --report - \
+  "pydantic>=1.9" git+https://github.com/pypa/packaging@main
+will produce an output similar to this (metadata abriged for brevity):
+{
+  "version": "1",
+  "pip_version": "22.2",
+  "install": [
+    {
+      "download_info": {
+        "url": "https://files.pythonhosted.org/packages/a4/0c/fbaa7319dcb5eecd3484686eb5a5c5702a6445adb566f01aee6de3369bc4/pydantic-1.9.1-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+        "archive_info": {
+          "hashes": {
+            "sha256": "18f3e912f9ad1bdec27fb06b8198a2ccc32f201e24174cec1b3424dda605a310"

@@ -1,0 +1,47 @@
+# pip 25.3 'pip config' probes, 2026-12-17, run in an empty temp dir. probe-pip.ini contains:
+#   [global]
+#   index-url = https://example.invalid/simple
+#   [install]
+#   only-binary = :all:
+# PIP_* vars in base environment: 0
+$ pip config list
+exit=0
+$ pip config debug
+env_var:
+env:
+global:
+  C:\ProgramData\pip\pip.ini, exists: False
+site:
+  C:\Python314\pip.ini, exists: False
+user:
+  C:\Users\<user>\pip\pip.ini, exists: False
+  C:\Users\<user>\AppData\Roaming\pip\pip.ini, exists: False
+exit=0
+$ PIP_CONFIG_FILE=<probe>/probe-pip.ini PIP_NO_BINARY=:all: PIP_EXTRA_INDEX_URL=https://example.invalid/extra pip config list
+:env:.config-file='C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/pip-a6/probe-pip.ini'
+:env:.extra-index-url='https://example.invalid/extra'
+:env:.no-binary=':all:'
+global.index-url='https://example.invalid/simple'
+install.only-binary=':all:'
+exit=0
+$ (same env) pip config debug
+env_var:
+  PIP_CONFIG_FILE='C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/pip-a6/probe-pip.ini'
+  PIP_EXTRA_INDEX_URL='https://example.invalid/extra'
+  PIP_NO_BINARY=':all:'
+env:
+  C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/pip-a6/probe-pip.ini, exists: True
+    global.index-url: https://example.invalid/simple
+    install.only-binary: :all:
+global:
+  C:\ProgramData\pip\pip.ini, exists: False
+site:
+  C:\Python314\pip.ini, exists: False
+exit=0
+$ PIP_CONFIG_FILE=<probe>/probe-pip.ini PIP_NO_BINARY=:all: pip --isolated config list
+global.index-url='https://example.invalid/simple'
+install.only-binary=':all:'
+exit=0
+$ pip config get global.index-url   (no config present)
+ERROR: No such key - global.index-url
+exit=1

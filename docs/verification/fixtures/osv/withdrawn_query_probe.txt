@@ -1,0 +1,33 @@
+# Withdrawn MAL records vs OSV query endpoints, 2026-12-17 (UA slopguard-verification/0.1)
+
+## GET https://api.github.com/repos/ossf/malicious-packages/contents/osv -> 200: ['malicious', 'unmergable', 'withdrawn']
+## https://raw.githubusercontent.com/ossf/malicious-packages/main/osv/withdrawn/README.md
+# Withdrawn OSV Reports for Malicious Packages
+
+This directory contains OSV reports for malicious packages that have been
+withdrawn because they are false positives, or otherwise incorrectly assigned to
+non-malicious packages.
+
+See the [README](../README.md) for how to report false positives.
+
+## osv/withdrawn/pypi has 26 package folders; osv/withdrawn/pypi/fastapi/ -> MAL-2026-4750.json
+## GitHub copy: id MAL-2026-4750, published 2026-05-23T19:14:13Z, withdrawn 2026-05-26T13:04:03Z, affected PyPI fastapi versions ['0.136.3']
+## GET https://api.osv.dev/v1/vulns/MAL-2026-4750 -> 200, has withdrawn: 2026-05-26T13:04:03Z (full body: vuln_withdrawn_MAL-2026-4750.json)
+
+## POST https://api.osv.dev/v1/query {"package":{"name":"fastapi","ecosystem":"PyPI"}} -> 200
+vulns ids: ["GHSA-8h2j-cgx8-6xv7", "PYSEC-2021-100", "PYSEC-2024-38"]  (MAL-2026-4750 absent; full bodies trimmed)
+## POST https://api.osv.dev/v1/query {"version":"0.136.3","package":{"name":"fastapi","ecosystem":"PyPI"}} -> 200
+{}
+## POST https://api.osv.dev/v1/querybatch {"queries":[{"package":{"name":"fastapi","ecosystem":"PyPI"}}]} -> 200
+{"results":[{"vulns":[{"id":"GHSA-8h2j-cgx8-6xv7","modified":"2026-07-08T06:28:18.554408Z"},{"id":"PYSEC-2021-100","modified":"2023-11-08T04:05:56.616377Z"},{"id":"PYSEC-2024-38","modified":"2026-07-07T17:56:49.144644Z"}]}]}
+
+## Second record (npm): osv/withdrawn/npm has 240 package folders; osv/withdrawn/npm/0x2ai-demo1/ -> MAL-2026-5587.json
+GET https://api.osv.dev/v1/vulns/MAL-2026-5587 -> 200, published 2026-06-11T07:16:13Z, withdrawn 2026-07-16T00:38:53Z, affected npm 0x2ai-demo1
+POST https://api.osv.dev/v1/query {"package":{"name":"0x2ai-demo1","ecosystem":"npm"}} -> 200
+{}
+POST https://api.osv.dev/v1/querybatch {"queries":[{"package":{"name":"0x2ai-demo1","ecosystem":"npm"}}]} -> 200
+{"results":[{}]}
+
+## https://ossf.github.io/osv-schema/ (withdrawn field)
+The withdrawn field gives the time the entry should be considered to have been withdrawn, as an RFC3339-formatted timestamp in UTC (ending in "Z"). If the field is missing, then the entry has not been withdrawn. Any rationale for why the vulnerability has been withdrawn should go into the summary text.
+## google.github.io/osv.dev pages post-v1-query, post-v1-querybatch, api, get-v1-vulns: the word 'withdrawn' does not occur (grep count 0)

@@ -1,0 +1,27 @@
+# Sources for the npm error-line prefix (`npm ERR!` vs `npm error`), fetched 2026-12-17
+
+## https://raw.githubusercontent.com/npm/cli/v10.9.2/CHANGELOG.md -> 200
+350: ## [10.6.0](https://github.com/npm/cli/compare/v10.5.2...v10.6.0) (2024-04-25)
+* [`0708b3b`](https://github.com/npm/cli/commit/0708b3b2dbfc811b0e692133557b6b2e698519fd) [#7414](https://github.com/npm/cli/pull/7414) use name of level instead of label for logging prefixes (#7414) (@lukekarrys)
+* [`9123de4`](https://github.com/npm/cli/commit/9123de4d282bfd19ea17ad613f5a2acab0e0e162) [#7373](https://github.com/npm/cli/pull/7373) do all ouput over proc-log events (@lukekarrys)
+
+## https://raw.githubusercontent.com/npm/cli/v10.5.2/lib/utils/display.js (also v9.9.4: line 2 `const npmlog = require('npmlog')`)
+2: const npmlog = require('npmlog')
+3: const log = require('./log-shim.js')
+126:       heading = 'npm',
+## https://raw.githubusercontent.com/npm/cli/v10.5.2/package.json: "npmlog": "^7.0.1"; v10.6.0/package.json: no npmlog dependency
+## https://raw.githubusercontent.com/npm/npmlog/v7.0.1/lib/log.js
+396: log.addLevel('error', 5000, { fg: 'red', bg: 'black' }, 'ERR!')
+
+## https://raw.githubusercontent.com/npm/cli/v10.6.0/lib/utils/display.js (prefix uses the level NAME)
+      const prefix = [
+        this.#logColors.heading(this.#heading),
+        this.#logColors[level](level),
+        title ? this.#logColors.title(title) : null,
+      ]
+
+## Bundled npm 11.9.0 docs still contain an old example: docs/content/commands/npm-ping.md lines 26-28
+npm notice PING http://foo.com/
+npm ERR! code E404
+npm ERR! 404 Not Found - GET http://www.foo.com/-/ping?write=true
+(stale example: the live npm 11.9.0 run in npm_install_notfound_11.9.0.txt prints `npm error`)

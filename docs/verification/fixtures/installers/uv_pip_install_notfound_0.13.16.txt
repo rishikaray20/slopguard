@@ -1,0 +1,13 @@
+# uv not-found probe, 2026-12-17, Windows 11, Git Bash
+# scratch dir: <scratch>/probes/uv-i19 (new, empty)
+
+$ uv --version
+uv 0.13.16 (8787597ab 2026-12-15 x86_64-pc-windows-msvc)
+$ UV_NO_CONFIG=1 uv venv --no-config .venv -q   -> exit 0
+$ UV_NO_CONFIG=1 uv pip install --no-config --python .venv --dry-run --no-build --no-cache zz-slopguard-probe-404
+exit code: 1
+--- stdout (empty) ---
+
+--- stderr (verbatim; stderr not a TTY, no ANSI codes) ---
+error: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the package registry and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.

@@ -1,0 +1,82 @@
+# npm 11.9.0 (node 24.14.0), 2026-12-17, fresh empty temp dir
+# package.json BEFORE:
+{"name":"probe","version":"1.0.0","dependencies":{"is-number":"^7.0.0"}}
+$ npm install --package-lock-only --ignore-scripts --no-audit --no-fund --allow-git=none left-pad
+exit=0
+--- stdout:
+
+up to date in 1s
+--- stderr: (empty)
+--- directory listing after (find . -mindepth 1, probe's own out.txt/err.txt/.stamp excluded):
+./package-lock.json
+./package.json
+# node_modules: NOT created
+--- package.json AFTER (rewritten by npm; left-pad saved as ^1.3.0):
+{"name":"probe","version":"1.0.0","dependencies":{"is-number":"^7.0.0","left-pad":"^1.3.0"}}
+--- package-lock.json:
+{
+  "name": "probe",
+  "version": "1.0.0",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {
+      "name": "probe",
+      "version": "1.0.0",
+      "dependencies": {
+        "is-number": "^7.0.0",
+        "left-pad": "^1.3.0"
+      }
+    },
+    "node_modules/is-number": {
+      "version": "7.0.0",
+      "resolved": "https://registry.npmjs.org/is-number/-/is-number-7.0.0.tgz",
+      "integrity": "sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng==",
+      "license": "MIT",
+      "engines": {
+        "node": ">=0.12.0"
+      }
+    },
+    "node_modules/left-pad": {
+      "version": "1.3.0",
+      "resolved": "https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz",
+      "integrity": "sha512-XI5MPzVNApjAyhQzphX8BkmKsKUxD4LdyK24iZeQGinBN9yTQT3bFlCBy/aVx2HrNcqQGsdot8ghrjyrvMCoEA==",
+      "deprecated": "use String.prototype.padStart()",
+      "license": "WTFPL"
+    }
+  }
+}
+
+--- outside the project dir: npm cache (npm config get cache = %LOCALAPPDATA%\npm-cache) gained 3 _cacache files (2 index entries + 1 content blob of 22573 bytes = left-pad packument) and a debug log in _logs. No tarball was fetched.
+--- npm debug log of this run (user name replaced by <user>):
+0 verbose cli C:\Program Files\nodejs\node.exe C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js
+1 info using npm@11.9.0
+2 info using node@v24.14.0
+3 silly config load:file:C:\Program Files\nodejs\node_modules\npm\npmrc
+4 silly config load:file:C:\Users\<user>\AppData\Local\Temp\claude\s\121408549918\scratchpad\probes\npm-b1\.npmrc
+5 silly config load:file:C:\Users\<user>\.npmrc
+6 silly config load:file:C:\Users\<user>\AppData\Roaming\npm\etc\npmrc
+7 verbose title npm install left-pad
+8 verbose argv "install" "--package-lock-only" "--ignore-scripts" "--no-audit" "--no-fund" "--allow-git" "none" "left-pad"
+9 verbose logfile logs-max:10 dir:C:\Users\<user>\AppData\Local\npm-cache\_logs\2026-12-17T03_38_50_154Z-
+10 verbose logfile C:\Users\<user>\AppData\Local\npm-cache\_logs\2026-12-17T03_38_50_154Z-debug-0.log
+11 silly logfile start cleaning logs, removing 15 files
+12 silly packumentCache heap:4496293888 maxSize:1124073472 maxEntrySize:562036736
+13 silly idealTree buildDeps
+14 silly fetch manifest is-number@^7.0.0
+15 silly packumentCache full:https://registry.npmjs.org/is-number cache-miss
+16 silly logfile done cleaning log files
+17 http fetch GET 200 https://registry.npmjs.org/is-number 110ms (cache revalidated)
+18 silly packumentCache full:https://registry.npmjs.org/is-number set size:36183 disposed:false
+19 silly fetch manifest left-pad@*
+20 silly packumentCache full:https://registry.npmjs.org/left-pad cache-miss
+21 http fetch GET 200 https://registry.npmjs.org/left-pad 45ms (cache miss)
+22 silly packumentCache full:https://registry.npmjs.org/left-pad set size:undefined disposed:false
+23 silly placeDep ROOT is-number@7.0.0 OK for: probe@1.0.0 want: ^7.0.0
+24 silly placeDep ROOT left-pad@1.3.0 OK for: probe@1.0.0 want: *
+25 verbose cwd C:\Users\<user>\AppData\Local\Temp\claude\s\121408549918\scratchpad\probes\npm-b1
+26 verbose os Windows_NT 10.0.26300
+27 verbose node v24.14.0
+28 verbose npm  v11.9.0
+29 verbose exit 0
+30 info ok

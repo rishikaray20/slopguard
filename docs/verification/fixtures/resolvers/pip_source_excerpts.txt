@@ -1,0 +1,381 @@
+# pip 25.3 installed source excerpts (C:/Python314/Lib/site-packages/pip/_internal/...), read 2026-12-17
+
+## pip/_internal/models/format_control.py lines 38-71
+  38      @staticmethod
+  39      def handle_mutual_excludes(value: str, target: set[str], other: set[str]) -> None:
+  40          if value.startswith("-"):
+  41              raise CommandError(
+  42                  "--no-binary / --only-binary option requires 1 argument."
+  43              )
+  44          new = value.split(",")
+  45          while ":all:" in new:
+  46              other.clear()
+  47              target.clear()
+  48              target.add(":all:")
+  49              del new[: new.index(":all:") + 1]
+  50              # Without a none, we want to discard everything as :all: covers it
+  51              if ":none:" not in new:
+  52                  return
+  53          for name in new:
+  54              if name == ":none:":
+  55                  target.clear()
+  56                  continue
+  57              name = canonicalize_name(name)
+  58              other.discard(name)
+  59              target.add(name)
+  60  
+  61      def get_allowed_formats(self, canonical_name: str) -> frozenset[str]:
+  62          result = {"binary", "source"}
+  63          if canonical_name in self.only_binary:
+  64              result.discard("source")
+  65          elif canonical_name in self.no_binary:
+  66              result.discard("binary")
+  67          elif ":all:" in self.only_binary:
+  68              result.discard("source")
+  69          elif ":all:" in self.no_binary:
+  70              result.discard("binary")
+  71          return frozenset(result)
+
+## pip/_internal/cli/cmdoptions.py lines 536-573
+ 536  def _handle_only_binary(
+ 537      option: Option, opt_str: str, value: str, parser: OptionParser
+ 538  ) -> None:
+ 539      existing = _get_format_control(parser.values, option)
+ 540      FormatControl.handle_mutual_excludes(
+ 541          value,
+ 542          existing.only_binary,
+ 543          existing.no_binary,
+ 544      )
+ 545  
+ 546  
+ 547  def no_binary() -> Option:
+ 548      format_control = FormatControl(set(), set())
+ 549      return Option(
+ 550          "--no-binary",
+ 551          dest="format_control",
+ 552          action="callback",
+ 553          callback=_handle_no_binary,
+ 554          type="str",
+ 555          default=format_control,
+ 556          help="Do not use binary packages. Can be supplied multiple times, and "
+ 557          'each time adds to the existing value. Accepts either ":all:" to '
+ 558          'disable all binary packages, ":none:" to empty the set (notice '
+ 559          "the colons), or one or more package names with commas between "
+ 560          "them (no colons). Note that some packages are tricky to compile "
+ 561          "and may fail to install when this option is used on them.",
+ 562      )
+ 563  
+ 564  
+ 565  def only_binary() -> Option:
+ 566      format_control = FormatControl(set(), set())
+ 567      return Option(
+ 568          "--only-binary",
+ 569          dest="format_control",
+ 570          action="callback",
+ 571          callback=_handle_only_binary,
+ 572          type="str",
+ 573          default=format_control,
+
+## pip/_internal/cli/parser.py lines 207-208
+ 207          for section in override_order:
+ 208              yield from section_items[section]
+
+## pip/_internal/cli/parser.py lines 255-263
+ 255              elif option.action == "callback":
+ 256                  assert option.callback is not None
+ 257                  late_eval.add(option.dest)
+ 258                  opt_str = option.get_opt_string()
+ 259                  val = option.convert_value(opt_str, val)
+ 260                  # From take_action
+ 261                  args = option.callback_args or ()
+ 262                  kwargs = option.callback_kwargs or {}
+ 263                  option.callback(option, opt_str, val, self, *args, **kwargs)
+
+## pip/_internal/index/package_finder.py lines 221-224
+ 221          # This should be up by the self.ok_binary check, but see issue 2700.
+ 222          if "source" not in self._formats and ext != WHEEL_EXTENSION:
+ 223              reason = f"No sources permitted for {self.project_name}"
+ 224              return (LinkType.format_unsupported, reason)
+
+## pip/_internal/index/package_finder.py lines 731-738
+ 731      def make_link_evaluator(self, project_name: str) -> LinkEvaluator:
+ 732          canonical_name = canonicalize_name(project_name)
+ 733          formats = self.format_control.get_allowed_formats(canonical_name)
+ 734  
+ 735          return LinkEvaluator(
+ 736              project_name=project_name,
+ 737              canonical_name=canonical_name,
+ 738              formats=formats,
+
+## pip/_internal/resolution/resolvelib/factory.py lines 484-512
+ 484          elif not ireq.link:
+ 485              if ireq.extras and ireq.req is not None and ireq.req.specifier:
+ 486                  yield SpecifierWithoutExtrasRequirement(ireq)
+ 487              yield SpecifierRequirement(ireq)
+ 488          else:
+ 489              self._fail_if_link_is_unsupported_wheel(ireq.link)
+ 490              # Always make the link candidate for the base requirement to make it
+ 491              # available to `find_candidates` for explicit candidate lookup for any
+ 492              # set of extras.
+ 493              # The extras are required separately via a second requirement.
+ 494              cand = self._make_base_candidate_from_link(
+ 495                  ireq.link,
+ 496                  template=install_req_drop_extras(ireq) if ireq.extras else ireq,
+ 497                  name=canonicalize_name(ireq.name) if ireq.name else None,
+ 498                  version=None,
+ 499              )
+ 500              if cand is None:
+ 501                  # There's no way we can satisfy a URL requirement if the underlying
+ 502                  # candidate fails to build. An unnamed URL must be user-supplied, so
+ 503                  # we fail eagerly. If the URL is named, an unsatisfiable requirement
+ 504                  # can make the resolver do the right thing, either backtrack (and
+ 505                  # maybe find some other requirement that's buildable) or raise a
+ 506                  # ResolutionImpossible eventually.
+ 507                  if not ireq.name:
+ 508                      raise self._build_failures[ireq.link]
+ 509                  yield UnsatisfiableRequirement(canonicalize_name(ireq.name))
+ 510              else:
+ 511                  # require the base from the link
+ 512                  yield self.make_requirement_from_candidate(cand)
+
+## pip/_internal/resolution/resolvelib/candidates.py lines 263-269
+ 263      def iter_dependencies(self, with_requires: bool) -> Iterable[Requirement | None]:
+ 264          # Emit the Requires-Python requirement first to fail fast on
+ 265          # unsupported candidates and avoid pointless downloads/preparation.
+ 266          yield self._factory.make_requires_python_requirement(self.dist.requires_python)
+ 267          requires = self.dist.iter_dependencies() if with_requires else ()
+ 268          for r in requires:
+ 269              yield from self._factory.make_requirements_from_spec(str(r), self._ireq)
+
+## pip/_internal/resolution/resolvelib/candidates.py lines 327-329
+ 327      def _prepare_distribution(self) -> BaseDistribution:
+ 328          preparer = self._factory.preparer
+ 329          return preparer.prepare_linked_requirement(self._ireq, parallel_builds=True)
+
+## pip/_internal/resolution/resolvelib/candidates.py lines 352-353
+ 352      def _prepare_distribution(self) -> BaseDistribution:
+ 353          return self._factory.preparer.prepare_editable_requirement(self._ireq)
+
+## pip/_internal/req/constructors.py lines 454-469
+ 454      domains_not_allowed = [
+ 455          PyPI.file_storage_domain,
+ 456          TestPyPI.file_storage_domain,
+ 457      ]
+ 458      if (
+ 459          req.url
+ 460          and comes_from
+ 461          and comes_from.link
+ 462          and comes_from.link.netloc in domains_not_allowed
+ 463      ):
+ 464          # Explicitly disallow pypi packages that depend on external urls
+ 465          raise InstallationError(
+ 466              "Packages installed from PyPI cannot depend on packages "
+ 467              "which are not also hosted on PyPI.\n"
+ 468              f"{comes_from.name} depends on {req} "
+ 469          )
+
+## pip/_internal/models/index.py lines 25-28
+  25  PyPI = PackageIndex("https://pypi.org/", file_storage_domain="files.pythonhosted.org")
+  26  TestPyPI = PackageIndex(
+  27      "https://test.pypi.org/", file_storage_domain="test-files.pythonhosted.org"
+  28  )
+
+## pip/_internal/operations/prepare.py lines 65-80
+  65  def _get_prepared_distribution(
+  66      req: InstallRequirement,
+  67      build_tracker: BuildTracker,
+  68      build_env_installer: BuildEnvironmentInstaller,
+  69      build_isolation: bool,
+  70      check_build_deps: bool,
+  71  ) -> BaseDistribution:
+  72      """Prepare a distribution for installation."""
+  73      abstract_dist = make_distribution_for_install_requirement(req)
+  74      tracker_id = abstract_dist.build_tracker_id
+  75      if tracker_id is not None:
+  76          with build_tracker.track(req, tracker_id):
+  77              abstract_dist.prepare_distribution_metadata(
+  78                  build_env_installer, build_isolation, check_build_deps
+  79              )
+  80      return abstract_dist.get_metadata_distribution()
+
+## pip/_internal/operations/prepare.py lines 152-192
+ 152  def unpack_url(
+ 153      link: Link,
+ 154      location: str,
+ 155      download: Downloader,
+ 156      verbosity: int,
+ 157      download_dir: str | None = None,
+ 158      hashes: Hashes | None = None,
+ 159  ) -> File | None:
+ 160      """Unpack link into location, downloading if required.
+ 161  
+ 162      :param hashes: A Hashes object, one of whose embedded hashes must match,
+ 163          or HashMismatch will be raised. If the Hashes is empty, no matches are
+ 164          required, and unhashable types of requirements (like VCS ones, which
+ 165          would ordinarily raise HashUnsupported) are allowed.
+ 166      """
+ 167      # non-editable vcs urls
+ 168      if link.is_vcs:
+ 169          unpack_vcs_link(link, location, verbosity=verbosity)
+ 170          return None
+ 171  
+ 172      assert not link.is_existing_dir()
+ 173  
+ 174      # file urls
+ 175      if link.is_file:
+ 176          file = get_file_url(link, download_dir, hashes=hashes)
+ 177  
+ 178      # http urls
+ 179      else:
+ 180          file = get_http_url(
+ 181              link,
+ 182              download,
+ 183              download_dir,
+ 184              hashes=hashes,
+ 185          )
+ 186  
+ 187      # unpack the archive to the build dir location. even when only downloading
+ 188      # archives, they have to be unpacked to parse dependencies, except wheels
+ 189      if not link.is_wheel:
+ 190          unpack_file(file.path, location, file.content_type)
+ 191  
+ 192      return file
+
+## pip/_internal/operations/prepare.py lines 608-621
+ 608          self._ensure_link_req_src_dir(req, parallel_builds)
+ 609  
+ 610          if link.is_existing_dir():
+ 611              local_file = None
+ 612          elif link.url not in self._downloaded:
+ 613              try:
+ 614                  local_file = unpack_url(
+ 615                      link,
+ 616                      req.source_dir,
+ 617                      self._download,
+ 618                      self.verbosity,
+ 619                      self.download_dir,
+ 620                      hashes,
+ 621                  )
+
+## pip/_internal/distributions/__init__.py lines 7-21
+   7  def make_distribution_for_install_requirement(
+   8      install_req: InstallRequirement,
+   9  ) -> AbstractDistribution:
+  10      """Returns a Distribution for the given InstallRequirement"""
+  11      # Editable requirements will always be source distributions. They use the
+  12      # legacy logic until we create a modern standard for them.
+  13      if install_req.editable:
+  14          return SourceDistribution(install_req)
+  15  
+  16      # If it's a wheel, it's a WheelDistribution
+  17      if install_req.is_wheel:
+  18          return WheelDistribution(install_req)
+  19  
+  20      # Otherwise, a SourceDistribution
+  21      return SourceDistribution(install_req)
+
+## pip/_internal/distributions/sdist.py lines 35-48
+  35      def prepare_distribution_metadata(
+  36          self,
+  37          build_env_installer: BuildEnvironmentInstaller,
+  38          build_isolation: bool,
+  39          check_build_deps: bool,
+  40      ) -> None:
+  41          # Load pyproject.toml
+  42          self.req.load_pyproject_toml()
+  43  
+  44          # Set up the build isolation, if this requirement should be isolated
+  45          if build_isolation:
+  46              # Setup an isolated environment and install the build backend static
+  47              # requirements in it.
+  48              self._prepare_build_backend(build_env_installer)
+
+## pip/_internal/distributions/sdist.py lines 71-71
+  71          self.req.prepare_metadata()
+
+## pip/_internal/req/req_file.py lines 425-444
+ 425  def get_line_parser(finder: PackageFinder | None) -> LineParser:
+ 426      def parse_line(line: str) -> tuple[str, Values]:
+ 427          # Build new parser for each line since it accumulates appendable
+ 428          # options.
+ 429          parser = build_parser()
+ 430          defaults = parser.get_default_values()
+ 431          defaults.index_url = None
+ 432          if finder:
+ 433              defaults.format_control = finder.format_control
+ 434  
+ 435          args_str, options_str = break_args_options(line)
+ 436  
+ 437          try:
+ 438              options = shlex.split(options_str)
+ 439          except ValueError as e:
+ 440              raise OptionParsingError(f"Could not split options: {options_str}") from e
+ 441  
+ 442          opts, _ = parser.parse_args(options, defaults)
+ 443  
+ 444          return args_str, opts
+
+## pip/_internal/build_env.py lines 182-189
+ 182          for format_control in ("no_binary", "only_binary"):
+ 183              formats = getattr(finder.format_control, format_control)
+ 184              args.extend(
+ 185                  (
+ 186                      "--" + format_control.replace("_", "-"),
+ 187                      ",".join(sorted(formats or {":none:"})),
+ 188                  )
+ 189              )
+
+## pip/_internal/commands/install.py lines 286-296
+ 286          # the EXTERNALLY-MANAGED file for those cases. An exception is also
+ 287          # made specifically for "--dry-run --report" for convenience.
+ 288          installing_into_current_environment = (
+ 289              not (options.dry_run and options.json_report_file)
+ 290              and options.root_path is None
+ 291              and options.target_dir is None
+ 292              and options.prefix_path is None
+ 293          )
+ 294          if (
+ 295              installing_into_current_environment
+ 296              and not options.override_externally_managed
+
+## pip/_internal/commands/install.py lines 339-354
+ 339          finder = self._build_package_finder(
+ 340              options=options,
+ 341              session=session,
+ 342              target_python=target_python,
+ 343              ignore_requires_python=options.ignore_requires_python,
+ 344          )
+ 345          build_tracker = self.enter_context(get_build_tracker())
+ 346  
+ 347          directory = TempDirectory(
+ 348              delete=not options.no_clean,
+ 349              kind="install",
+ 350              globally_managed=True,
+ 351          )
+ 352  
+ 353          try:
+ 354              reqs = self.get_requirements(args, options, finder, session)
+
+## pip/_internal/commands/install.py lines 388-409
+ 388              requirement_set = resolver.resolve(
+ 389                  reqs, check_supported_wheels=not options.target_dir
+ 390              )
+ 391  
+ 392              if options.json_report_file:
+ 393                  report = InstallationReport(requirement_set.requirements_to_install)
+ 394                  if options.json_report_file == "-":
+ 395                      print_json(data=report.to_dict())
+ 396                  else:
+ 397                      with open(options.json_report_file, "w", encoding="utf-8") as f:
+ 398                          json.dump(report.to_dict(), f, indent=2, ensure_ascii=False)
+ 399  
+ 400              if options.dry_run:
+ 401                  would_install_items = sorted(
+ 402                      (r.metadata["name"], r.metadata["version"])
+ 403                      for r in requirement_set.requirements_to_install
+ 404                  )
+ 405                  if would_install_items:
+ 406                      write_output(
+ 407                          "Would install %s",
+ 408                          " ".join("-".join(item) for item in would_install_items),
+ 409                      )

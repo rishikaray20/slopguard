@@ -1,0 +1,38 @@
+# Probed 2026-12-17 (server Date header shown below), curl -sS --max-time 20, User-Agent: slopguard-verification/0.1
+# Request: GET https://replicate.npmjs.com/_all_docs?limit=3
+# set-cookie values redacted
+
+HTTP/1.1 200 OK
+Date: Thu, 17 Dec 2026 03:33:47 GMT
+Content-Type: application/json
+Content-Length: 558
+Connection: keep-alive
+Server: cloudflare
+Accept-Ranges: bytes
+set-cookie: <redacted-by-slopguard-verification>
+last-modified: Thu, 17 Dec 2026 03:33:47 GMT
+expires: Thu, 17 Dec 2026 07:33:47 GMT
+Cache-Control: public, max-age=14400
+cf-cache-status: EXPIRED
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+X-Content-Type-Options: nosniff
+CF-RAY: a6b2de45eac60c2e-DEL
+
+{"total_rows":4738438,"offset":0,"rows":[{"id":"-","key":"-","value":{"rev":"8-d02f61e9f739c26132be6f8f337ec174"}},{"id":"--------------------------------------------------------------------------------------------------------------------------------whynunu","key":"--------------------------------------------------------------------------------------------------------------------------------whynunu","value":{"rev":"1-1d26131b0f8f9702c444e061278d24f2"}},{"id":"-----hsad-----","key":"-----hsad-----","value":{"rev":"1-47778a3a6f9d8ce1e0530611c78c4ab4"}}]}
+
+# ---- Verifier re-probe (adversarial verification pass), same client and User-Agent, set-cookie removed ----
+# GET https://replicate.npmjs.com/_all_docs?limit=3          -> 200, Date 03:40:35 GMT, Content-Length 558, Cache-Control: public, max-age=14400, cf-cache-status: EXPIRED
+# GET https://replicate.npmjs.com/registry/_all_docs?limit=3 -> 200, Date 03:40:36 GMT, Content-Length 558, Cache-Control: public, max-age=14400, cf-cache-status: EXPIRED
+# Both bodies were byte-identical:
+{"total_rows":4738476,"offset":0,"rows":[{"id":"-","key":"-","value":{"rev":"8-d02f61e9f739c26132be6f8f337ec174"}},{"id":"--------------------------------------------------------------------------------------------------------------------------------whynunu","key":"--------------------------------------------------------------------------------------------------------------------------------whynunu","value":{"rev":"1-1d26131b0f8f9702c444e061278d24f2"}},{"id":"-----hsad-----","key":"-----hsad-----","value":{"rev":"1-47778a3a6f9d8ce1e0530611c78c4ab4"}}]}
+# (total_rows 4738476 equals the /registry/ doc_count 4738476 read at 03:40:34, see replicate_root.txt)
+
+# GET https://replicate.npmjs.com/registry/_all_docs?limit=10001 (Accept-Encoding: gzip)
+HTTP/1.1 400 Bad Request
+Date: Thu, 17 Dec 2026 03:41:21 GMT
+Content-Type: application/json
+Content-Length: 13
+Server: cloudflare
+cf-cache-status: EXPIRED
+
+"Bad Request"

@@ -1,0 +1,14 @@
+# GitHub Marketplace search for 'slopguard', fetched 2026-12-17 03:3x UTC, anonymous (not signed in), UA slopguard-verification/0.1
+
+## GET https://github.com/marketplace?type=actions&query=slopguard -> 200 (430,626 bytes; trimmed to the result list text)
+Search results for “slopguard” 3 results Filter: All By: All creators Sort: Popularity SlopGuard dependency admission Action Verify dependency references against public registries and apply package-age rules slopguard package check Action Check dependencies added in a pull request for hallucinated, typosquatted, brand-new or risky packages SlopGuard PyPI Dependency Check Action Check pull-request Python dependencies for missing and look-alike PyPI packages Footer © 2026 GitHub, Inc. Footer navigation Terms Privacy 
+
+Listing links found in the page:
+/marketplace/actions/slopguard-dependency-admission
+/marketplace/actions/slopguard-package-check
+/marketplace/actions/slopguard-pypi-dependency-check
+
+## GET https://github.com/marketplace/actions/slopguard -> 404
+
+## GET https://api.github.com/users/slopguard -> 200 (only these fields kept)
+{"login": "slopguard", "type": "Organization", "created_at": "2026-02-25T22:09:00Z"}

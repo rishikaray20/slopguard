@@ -1,0 +1,48 @@
+# Probed 2026-12-17 (server Date header shown below), curl -sS --max-time 20, User-Agent: slopguard-verification/0.1
+# Request: GET https://replicate.npmjs.com/
+# set-cookie values redacted
+
+HTTP/1.1 200 OK
+Date: Thu, 17 Dec 2026 03:33:46 GMT
+Content-Type: application/json
+Content-Length: 90
+Connection: keep-alive
+Server: cloudflare
+Accept-Ranges: bytes
+set-cookie: <redacted-by-slopguard-verification>
+last-modified: Thu, 17 Dec 2026 03:33:46 GMT
+expires: Thu, 17 Dec 2026 07:33:46 GMT
+Cache-Control: public, max-age=14400
+cf-cache-status: HIT
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+X-Content-Type-Options: nosniff
+CF-RAY: a6b2de418e9297f7-DEL
+
+{"db_name":"registry","engine":"npm-replicate","doc_count":4738438,"update_seq":153279081}
+
+# ---- Verifier re-probe (adversarial verification pass), same client and User-Agent, set-cookie removed ----
+# Request: GET https://replicate.npmjs.com/registry/   then   GET https://replicate.npmjs.com/   (same second)
+
+HTTP/1.1 200 OK
+Date: Thu, 17 Dec 2026 03:40:34 GMT
+Content-Type: application/json
+Content-Length: 90
+Server: cloudflare
+cf-cache-status: DYNAMIC
+(no Cache-Control, no last-modified, no expires, no ETag)
+
+{"db_name":"registry","engine":"npm-replicate","doc_count":4738476,"update_seq":153279903}
+
+HTTP/1.1 200 OK
+Date: Thu, 17 Dec 2026 03:40:34 GMT
+Content-Type: application/json
+Content-Length: 90
+Server: cloudflare
+last-modified: Thu, 17 Dec 2026 03:40:34 GMT
+expires: Thu, 17 Dec 2026 07:40:34 GMT
+Cache-Control: public, max-age=14400
+cf-cache-status: HIT
+
+{"db_name":"registry","engine":"npm-replicate","doc_count":4738476,"update_seq":153279899}
+
+# Note: the cached root (HIT) reported an update_seq 4 lower than the uncached /registry/ (DYNAMIC) read in the same second.

@@ -1,0 +1,17 @@
+# Probed 2026-12-17 (server Date header shown below), curl -sS --max-time 20, User-Agent: slopguard-verification/0.1
+# Request: POST https://replicate.npmjs.com/registry/_all_docs  Content-Type: application/json  body: {"keys":["left-pad","is-number","zz-slopguard-probe-404"]}
+# set-cookie values redacted
+
+HTTP/1.1 200 OK
+Date: Thu, 17 Dec 2026 03:35:27 GMT
+Content-Type: application/json
+Content-Length: 222
+Connection: keep-alive
+set-cookie: <redacted-by-slopguard-verification>
+Server: cloudflare
+X-Content-Type-Options: nosniff
+cf-cache-status: DYNAMIC
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+CF-RAY: a6b2e0b9483b550e-DEL
+
+{"total_rows":4738442,"offset":0,"rows":[{"id":"is-number","key":"is-number","value":{"rev":"44-03f750aee29b5a54366f37e91906d48d"}},{"id":"left-pad","key":"left-pad","value":{"rev":"50-a7236221d35eab1754052cf653ff78d8"}}]}

@@ -1,0 +1,82 @@
+# DeepSeek-Coder 6.7B public-release timeline evidence, fetched 2026-12-17 (UA slopguard-verification/0.1)
+
+## GET https://huggingface.co/api/models/deepseek-ai/deepseek-coder-6.7b-instruct -> 200
+{"id": "deepseek-ai/deepseek-coder-6.7b-instruct", "createdAt": "2023-10-29T11:01:36.000Z", "lastModified": "2024-02-02T03:02:26.000Z", "sha": "e5d64addd26a6a1db0f9b863abf6ee3141936807", "gated": false, "private": false}
+
+## GET https://huggingface.co/api/models/deepseek-ai/deepseek-coder-6.7b-instruct/commits/main -> 200 (all 27 commits; id[:12] date title)
+e5d64addd26a 2024-02-02T03:02:26.000Z Update README.md
+bbbe9aed5e87 2024-01-05T14:55:49.000Z Update README.md
+522ee63993a2 2024-01-05T10:11:01.000Z Update README.md
+cbb77d7448ea 2023-12-13T07:10:35.000Z Update tokenizer_config.json
+b56e98991f35 2023-12-10T11:00:51.000Z Update tokenizer_config.json
+d7720c2ae4ac 2023-12-03T12:53:09.000Z Adding `safetensors` variant of this model (#6)
+88da11d30cb8 2023-11-29T06:00:29.000Z Update tokenizer_config.json
+1fafe1f371ed 2023-11-28T13:02:39.000Z Update tokenizer_config.json
+42c3b9743585 2023-11-05T16:22:22.000Z Update tokenizer_config.json (#2)
+549dcd66f041 2023-11-05T16:17:08.000Z Update generation_config.json
+263fe0226284 2023-11-05T16:16:34.000Z Update config.json
+73d5f26b5ee3 2023-11-05T14:31:51.000Z Upload LICENSE
+97631800d83d 2023-11-05T14:31:30.000Z Delete LICENSE
+7dc2b6c5ec00 2023-11-05T10:28:22.000Z Update README.md
+2aab9dd77674 2023-11-04T06:33:24.000Z Update tokenizer_config.json
+c32b8dfac33c 2023-11-04T02:42:40.000Z Update README.md
+7ecb2ce3b257 2023-11-03T15:41:48.000Z Update README.md
+f119beee678f 2023-11-02T16:24:22.000Z Update config.json
+e3d82cd111b8 2023-11-02T14:21:39.000Z Update README.md
+509e48ea5c63 2023-11-02T05:13:48.000Z Update README.md
+0ed36bf679c8 2023-11-01T16:35:53.000Z Update tokenizer_config.json
+505e2a103d91 2023-11-01T10:47:32.000Z Update README.md
+c0503273b8e0 2023-11-01T10:47:09.000Z Update README.md
+cd9c9d5c3829 2023-11-01T10:19:25.000Z change tokenizer
+ea05533a987c 2023-10-29T12:32:54.000Z upload models
+4a6c861c9028 2023-10-29T11:30:13.000Z upload models
+c5454845c133 2023-10-29T11:01:36.000Z initial commit
+
+## GET https://huggingface.co/api/models/deepseek-ai/deepseek-coder-6.7b-instruct/discussions?p=0 -> 200 (count 23; first 4 by number)
+#1 2023-11-05T15:41:45.000Z isPullRequest=False Confirming the EOS token? 32021 or 32014? Or both?
+#2 2023-11-05T16:20:35.000Z isPullRequest=True Update tokenizer_config.json
+#4 2023-11-08T08:56:29.000Z isPullRequest=False Enhancement Request: Model Sharding for DeepSeek-Coder-6.7b-Instruct
+#5 2023-11-28T17:11:43.000Z isPullRequest=False Trained on Code Search Net
+
+## GET https://api.github.com/repos/deepseek-ai/DeepSeek-Coder -> 200
+{"created_at": "2023-10-20T06:38:01Z", "private": false}
+
+## GET https://api.github.com/repos/deepseek-ai/DeepSeek-Coder/commits?path=README.md&per_page=100 -> 200 (57 commits; oldest 4)
+0119ae577997 2023-11-02T15:16:57Z Update README.md
+78570cb79d7f 2023-11-02T14:23:07Z update result.png
+8762a24e103d 2023-11-02T14:11:25Z update result.jpeg
+a4ba628dfdc2 2023-11-02T14:07:09Z init project
+
+## GET https://api.github.com/repos/deepseek-ai/DeepSeek-Coder/issues?state=all&direction=asc&sort=created&per_page=5 -> 200
+#1 2023-10-27T03:52:03Z PR author_association=COLLABORATOR add readme zh
+#2 2023-11-01T08:53:16Z PR author_association=COLLABORATOR Ydj/update evaluation
+#3 2023-11-02T15:15:18Z issue author_association=NONE Discussion about possible contamination?
+#4 2023-11-02T16:59:14Z issue author_association=NONE 建议提供全中文的注释和使用手册 ：）
+#5 2023-11-02T19:14:26Z issue author_association=NONE Reproducing HumanEval scores
+
+## README at the oldest README commit (a4ba628dfdc2) and at 0119ae577997, 1af85c9ad616: grep -i -E 'news|release|2023|announce' -> no matches (no news section, no date)
+## Current README (fixtures/ollama/release-dates/DeepSeek-Coder.README.md): no news section, no date
+
+## GET https://arxiv.org/abs/2401.14196 -> 200
+Submitted on 25 Jan 2024 (v1), last revised 26 Jan 2024 (this version, v2)
+## GET https://arxiv.org/html/2401.14196v2 -> 200: text searched for 'November|October|released|publicly': only hits are 'This particular problem was released in November 2023, after our data collection' (a LeetCode problem) and 'our released LeetCode data'. No model release date stated.
+
+## GET https://deepseekcoder.github.io/ -> 200 (official project page): no date anywhere in the page text
+
+## GET https://ollama.com/library/deepseek-coder -> 200
+<span class="flex items-center" title="Dec 28, 2023 1:05 AM UTC"> ... Updated 2 years ago
+## GET https://ollama.com/library/deepseek-coder/tags -> 200
+deepseek-coder:6.7b ce298d984115 • 3.8GB • 16K context window • Text input • 2 years ago
+
+## Verifier re-check 2026-12-17 (UA slopguard-verification/0.1)
+## GET https://api.github.com/repos/deepseek-ai/DeepSeek-Coder/commits?path=README.md&per_page=100 -> 200, 57 commits; oldest first:
+#0 a4ba628dfdc2 2023-11-02T14:07:09Z init project
+#1 8762a24e103d 2023-11-02T14:11:25Z update result.jpeg
+#2 78570cb79d7f 2023-11-02T14:23:07Z update result.png
+#3 0119ae577997 2023-11-02T15:16:57Z Update README.md
+#11 1af85c9ad616 2023-11-03T15:43:08Z (12th oldest; NOT among the three oldest)
+## raw.githubusercontent.com/deepseek-ai/DeepSeek-Coder/<sha>/README.md, grep -c -i -E 'news|release|2023|announce':
+a4ba628dfdc2 200 11419 bytes -> 0 | 8762a24e103d 200 11420 -> 0 | 78570cb79d7f 200 11419 -> 0 | 0119ae577997 200 11418 -> 0 | 1af85c9ad616 200 12059 -> 0
+## GET https://huggingface.co/deepseek-ai/deepseek-coder-6.7b-instruct/raw/main/README.md -> 200, 3574 bytes; grep -i -E 'news|release|announce|20[0-9][0-9]' -> no match
+## HF discussions #1 and #2 (2023-11-05): author is an individual HF user account (type "user"), not the deepseek-ai organisation.
+## Re-fetched GitHub issues #1-#5, HF commits (27), HF discussions (23) and the Ollama tooltip ("Dec 28, 2023 1:05 AM UTC", 1 occurrence) and tag row: all identical to the rows above.

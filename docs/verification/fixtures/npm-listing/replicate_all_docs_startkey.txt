@@ -1,0 +1,21 @@
+# Probed 2026-12-17 (server Date header shown below), curl -sS --max-time 20, User-Agent: slopguard-verification/0.1
+# Request: GET https://replicate.npmjs.com/registry/_all_docs?startkey=%22left-pad%22&limit=3
+# set-cookie values redacted
+
+HTTP/1.1 200 OK
+Date: Thu, 17 Dec 2026 03:35:28 GMT
+Content-Type: application/json
+Content-Length: 337
+Connection: keep-alive
+Server: cloudflare
+Accept-Ranges: bytes
+set-cookie: <redacted-by-slopguard-verification>
+last-modified: Thu, 17 Dec 2026 03:35:28 GMT
+expires: Thu, 17 Dec 2026 07:35:28 GMT
+Cache-Control: public, max-age=14400
+cf-cache-status: MISS
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+X-Content-Type-Options: nosniff
+CF-RAY: a6b2e0be3ecf101a-DEL
+
+{"total_rows":4738442,"offset":3223502,"rows":[{"id":"left-pad","key":"left-pad","value":{"rev":"50-a7236221d35eab1754052cf653ff78d8"}},{"id":"left-pad-ai","key":"left-pad-ai","value":{"rev":"3-71b655ae6801c51b68df9764f39acf07"}},{"id":"left-pad-ai-local","key":"left-pad-ai-local","value":{"rev":"2-b903b7561dd0c2ae3ccb27df863c8d2b"}}]}

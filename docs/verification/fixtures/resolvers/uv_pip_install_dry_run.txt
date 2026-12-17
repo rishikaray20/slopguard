@@ -1,0 +1,55 @@
+# uv 0.13.16 (8787597ab 2026-12-15 x86_64-pc-windows-msvc), 2026-12-17, fresh temp dir; venv created with 'uv venv .venv' (Using CPython 3.12.16)
+$ VIRTUAL_ENV=<probe>/.venv uv pip install --dry-run --no-build idna
+exit=0
+--- stdout: (empty)
+--- stderr:
+Resolved 1 package in 149ms
+Would install 1 package
+ + idna==3.22
+
+$ VIRTUAL_ENV=<probe>/.venv uv pip install --dry-run --no-build zz-slopguard-probe-404
+exit=1
+--- stdout: (empty)
+--- stderr:
+error: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the package registry and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+
+# venv after both runs: only .venv/.lock touched; site-packages unchanged (nothing installed)
+
+$ VIRTUAL_ENV=<probe>/.venv uv pip install --dry-run --no-build --cache-dir <probe>/cache -v idna   (fresh cache)
+exit=0; stdout empty; full stderr:
+DEBUG Searching for user configuration in: C:\Users\<user>\AppData\Roaming\uv\uv.toml
+DEBUG uv 0.13.16 (8787597ab 2026-12-15 x86_64-pc-windows-msvc)
+DEBUG Searching for default Python interpreter in virtual environments
+DEBUG Found `cpython-3.12.16-windows-x86_64-none` at `C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/uv-c1/.venv\Scripts\python.exe` (active virtual environment)
+DEBUG Using Python 3.12.16 environment at: .venv
+DEBUG At least one requirement is not satisfied: idna
+DEBUG Using request connect timeout of 10s and read timeout of 30s
+DEBUG Solving with installed Python version: 3.12.16
+DEBUG Solving with target Python version: >=3.12.16
+DEBUG Adding direct dependency: idna*
+DEBUG No cache entry for: https://pypi.org/simple/idna/
+DEBUG Sending fresh GET request for: https://pypi.org/simple/idna/
+DEBUG Searching for a compatible version of idna (*)
+DEBUG Selecting: idna==3.22 [compatible] (idna-3.22-py3-none-any.whl)
+DEBUG No cache entry for: https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl.metadata
+DEBUG Sending fresh GET request for: https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl.metadata
+DEBUG Tried 1 versions: idna 1
+DEBUG marker environment resolution took 0.161s
+Resolved 1 package in 163ms
+DEBUG Identified uncached distribution: idna==3.22
+Would download 1 package
+Would install 1 package
+ + idna==3.22
+# fresh cache contents afterwards (bytes path):
+1 cache/.gitignore
+0 cache/.lock
+43 cache/CACHEDIR.TAG
+3403 cache/interpreter-v6/36bbdaf7909037f2/d54a1b920adcdd7b.msgpack
+0 cache/sdists-v11/.git
+0 cache/sdists-v11/.gitignore
+0 cache/simple-v28/pypi/idna.lock
+22668 cache/simple-v28/pypi/idna.rkyv
+0 cache/wheels-v8/pypi/idna/3.22-py3-none-any.lock
+660 cache/wheels-v8/pypi/idna/3.22-py3-none-any.msgpack
+# -> only the simple index page and the PEP 658 .whl.metadata were fetched; no wheel body (wheels-v8 holds a 660-byte metadata msgpack)

@@ -1,0 +1,3260 @@
+{
+ "_slopguard_note": {
+  "source": "GET https://registry.npmjs.org/-/v1/search?text=keywords:framework&size=250&popularity=1.0 -> 200, fetched 2026-12-17",
+  "trimmed": "each object reduced to package.name, downloads.weekly, searchScore and score; other fields dropped"
+ },
+ "total": 39184,
+ "time": "2026-12-17T03:39:19.003Z",
+ "objects": [
+  {
+   "name": "vite",
+   "weekly": 317389986,
+   "searchScore": 55.297886,
+   "score": {
+    "final": 55.297886,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "express",
+   "weekly": 227455182,
+   "searchScore": 53.758297,
+   "score": {
+    "final": 53.758297,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "hono",
+   "weekly": 127590657,
+   "searchScore": 52.290855,
+   "score": {
+    "final": 52.290855,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "preact",
+   "weekly": 64892886,
+   "searchScore": 51.06068,
+   "score": {
+    "final": 51.06068,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "next",
+   "weekly": 95983522,
+   "searchScore": 51.00022,
+   "score": {
+    "final": 51.00022,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "connect",
+   "weekly": 34479804,
+   "searchScore": 49.309772,
+   "score": {
+    "final": 49.309772,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "vitefu",
+   "weekly": 39326018,
+   "searchScore": 48.53282,
+   "score": {
+    "final": 48.53282,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "fastify",
+   "weekly": 25426322,
+   "searchScore": 48.453568,
+   "score": {
+    "final": 48.453568,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "socket.io-client",
+   "weekly": 24171196,
+   "searchScore": 47.930897,
+   "score": {
+    "final": 47.930897,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@nestjs/common",
+   "weekly": 27703488,
+   "searchScore": 47.660583,
+   "score": {
+    "final": 47.660583,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "socket.io",
+   "weekly": 27699905,
+   "searchScore": 47.592922,
+   "score": {
+    "final": 47.592922,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@nestjs/core",
+   "weekly": 26904565,
+   "searchScore": 47.338245,
+   "score": {
+    "final": 47.338245,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@envelop/core",
+   "weekly": 13763252,
+   "searchScore": 46.369232,
+   "score": {
+    "final": 46.369232,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "koa",
+   "weekly": 10981951,
+   "searchScore": 46.141865,
+   "score": {
+    "final": 46.141865,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "quill",
+   "weekly": 8284865,
+   "searchScore": 45.51049,
+   "score": {
+    "final": 45.51049,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "bootstrap",
+   "weekly": 8733400,
+   "searchScore": 45.130585,
+   "score": {
+    "final": 45.130585,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "svelte",
+   "weekly": 11477302,
+   "searchScore": 44.961735,
+   "score": {
+    "final": 44.961735,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "swiper",
+   "weekly": 5869454,
+   "searchScore": 44.517094,
+   "score": {
+    "final": 44.517094,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "antd",
+   "weekly": 5875484,
+   "searchScore": 44.10095,
+   "score": {
+    "final": 44.10095,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@mastra/core",
+   "weekly": 3916642,
+   "searchScore": 43.399395,
+   "score": {
+    "final": 43.399395,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "grammy",
+   "weekly": 2657038,
+   "searchScore": 43.356117,
+   "score": {
+    "final": 43.356117,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@assistant-ui/react",
+   "weekly": 3806201,
+   "searchScore": 42.931274,
+   "score": {
+    "final": 42.931274,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "react-native-nitro-modules",
+   "weekly": 4301123,
+   "searchScore": 42.60539,
+   "score": {
+    "final": 42.60539,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@sveltejs/kit",
+   "weekly": 5405122,
+   "searchScore": 41.914062,
+   "score": {
+    "final": 41.914062,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "rtlcss",
+   "weekly": 3162285,
+   "searchScore": 41.75225,
+   "score": {
+    "final": 41.75225,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "infima",
+   "weekly": 2013903,
+   "searchScore": 41.615685,
+   "score": {
+    "final": 41.615685,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@hapi/hapi",
+   "weekly": 2051208,
+   "searchScore": 41.4139,
+   "score": {
+    "final": 41.4139,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ckeditor/ckeditor5-engine",
+   "weekly": 1598735,
+   "searchScore": 40.984737,
+   "score": {
+    "final": 40.984737,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@architect/asap",
+   "weekly": 1705688,
+   "searchScore": 40.917747,
+   "score": {
+    "final": 40.917747,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "wxt",
+   "weekly": 1503803,
+   "searchScore": 40.60307,
+   "score": {
+    "final": 40.60307,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "ckeditor5",
+   "weekly": 1260930,
+   "searchScore": 40.310307,
+   "score": {
+    "final": 40.310307,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "payload",
+   "weekly": 1572085,
+   "searchScore": 39.82171,
+   "score": {
+    "final": 39.82171,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "daisyui",
+   "weekly": 1558835,
+   "searchScore": 39.810894,
+   "score": {
+    "final": 39.810894,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@platejs/core",
+   "weekly": 895297,
+   "searchScore": 39.409252,
+   "score": {
+    "final": 39.409252,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@tinyhttp/app",
+   "weekly": 1083380,
+   "searchScore": 39.33751,
+   "score": {
+    "final": 39.33751,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@nuxt/ui",
+   "weekly": 1128573,
+   "searchScore": 39.25606,
+   "score": {
+    "final": 39.25606,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "platejs",
+   "weekly": 907605,
+   "searchScore": 39.076363,
+   "score": {
+    "final": 39.076363,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ckeditor/ckeditor5-core",
+   "weekly": 1600081,
+   "searchScore": 38.912724,
+   "score": {
+    "final": 38.912724,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/utils",
+   "weekly": 721961,
+   "searchScore": 38.76992,
+   "score": {
+    "final": 38.76992,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/node-bundle-require",
+   "weekly": 682644,
+   "searchScore": 38.600418,
+   "score": {
+    "final": 38.600418,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@pothos/core",
+   "weekly": 953204,
+   "searchScore": 38.54947,
+   "score": {
+    "final": 38.54947,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ionic/core",
+   "weekly": 711457,
+   "searchScore": 38.399765,
+   "score": {
+    "final": 38.399765,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "single-spa",
+   "weekly": 608315,
+   "searchScore": 37.9845,
+   "score": {
+    "final": 37.9845,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "bulma",
+   "weekly": 564872,
+   "searchScore": 37.790775,
+   "score": {
+    "final": 37.790775,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "worktop",
+   "weekly": 487268,
+   "searchScore": 37.463074,
+   "score": {
+    "final": 37.463074,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@quasar/extras",
+   "weekly": 459103,
+   "searchScore": 37.19982,
+   "score": {
+    "final": 37.19982,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "tap",
+   "weekly": 474317,
+   "searchScore": 36.97292,
+   "score": {
+    "final": 36.97292,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "inferno-vnode-flags",
+   "weekly": 360019,
+   "searchScore": 36.95655,
+   "score": {
+    "final": 36.95655,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "inferno",
+   "weekly": 391943,
+   "searchScore": 36.80708,
+   "score": {
+    "final": 36.80708,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@adonisjs/core",
+   "weekly": 393759,
+   "searchScore": 36.598694,
+   "score": {
+    "final": 36.598694,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ionic/angular",
+   "weekly": 371892,
+   "searchScore": 36.33838,
+   "score": {
+    "final": 36.33838,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "inferno-create-element",
+   "weekly": 287447,
+   "searchScore": 35.951164,
+   "score": {
+    "final": 35.951164,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@iabtcf/core",
+   "weekly": 290780,
+   "searchScore": 35.930435,
+   "score": {
+    "final": 35.930435,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@zapier/kitcore",
+   "weekly": 453130,
+   "searchScore": 35.855854,
+   "score": {
+    "final": 35.855854,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@iabtechlabtcf/core",
+   "weekly": 269671,
+   "searchScore": 35.85043,
+   "score": {
+    "final": 35.85043,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@rozenite/runtime",
+   "weekly": 532930,
+   "searchScore": 35.758118,
+   "score": {
+    "final": 35.758118,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@strapi/strapi",
+   "weekly": 335520,
+   "searchScore": 35.685253,
+   "score": {
+    "final": 35.685253,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "plasmo",
+   "weekly": 511882,
+   "searchScore": 35.667995,
+   "score": {
+    "final": 35.667995,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "angular-mocks",
+   "weekly": 233963,
+   "searchScore": 35.458786,
+   "score": {
+    "final": 35.458786,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ionic/react",
+   "weekly": 232284,
+   "searchScore": 35.291996,
+   "score": {
+    "final": 35.291996,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "rivetkit",
+   "weekly": 256179,
+   "searchScore": 35.25203,
+   "score": {
+    "final": 35.25203,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@tolgee/web",
+   "weekly": 248278,
+   "searchScore": 35.24158,
+   "score": {
+    "final": 35.24158,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@expressots/shared",
+   "weekly": 98983,
+   "searchScore": 35.21022,
+   "score": {
+    "final": 35.21022,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "ng-zorro-antd",
+   "weekly": 252415,
+   "searchScore": 35.131527,
+   "score": {
+    "final": 35.131527,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "primus",
+   "weekly": 275083,
+   "searchScore": 35.1263,
+   "score": {
+    "final": 35.1263,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ckeditor/ckeditor5-collaboration-core",
+   "weekly": 224550,
+   "searchScore": 35.083794,
+   "score": {
+    "final": 35.083794,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ckeditor/ckeditor5-comments",
+   "weekly": 223645,
+   "searchScore": 35.066757,
+   "score": {
+    "final": 35.066757,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@coreui/coreui",
+   "weekly": 202743,
+   "searchScore": 35.026463,
+   "score": {
+    "final": 35.026463,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ckeditor/ckeditor5-operations-compressor",
+   "weekly": 183345,
+   "searchScore": 34.8952,
+   "score": {
+    "final": 34.8952,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@expressots/core",
+   "weekly": 89647,
+   "searchScore": 34.855255,
+   "score": {
+    "final": 34.855255,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "inferno-hydrate",
+   "weekly": 215858,
+   "searchScore": 34.83849,
+   "score": {
+    "final": 34.83849,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ckeditor/ckeditor-cloud-services-collaboration",
+   "weekly": 200934,
+   "searchScore": 34.780487,
+   "score": {
+    "final": 34.780487,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@11ty/eleventy",
+   "weekly": 351831,
+   "searchScore": 34.715702,
+   "score": {
+    "final": 34.715702,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ckeditor/ckeditor5-real-time-collaboration",
+   "weekly": 198123,
+   "searchScore": 34.711216,
+   "score": {
+    "final": 34.711216,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ckeditor/ckeditor5-revision-history",
+   "weekly": 196537,
+   "searchScore": 34.705273,
+   "score": {
+    "final": 34.705273,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ckeditor/ckeditor5-ai",
+   "weekly": 177946,
+   "searchScore": 34.67371,
+   "score": {
+    "final": 34.67371,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@comunica/core",
+   "weekly": 268180,
+   "searchScore": 34.528934,
+   "score": {
+    "final": 34.528934,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ckeditor/ckeditor5-uploadcare",
+   "weekly": 161448,
+   "searchScore": 34.451626,
+   "score": {
+    "final": 34.451626,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "restify",
+   "weekly": 171936,
+   "searchScore": 34.427944,
+   "score": {
+    "final": 34.427944,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ckeditor/ckeditor5-track-changes",
+   "weekly": 205299,
+   "searchScore": 34.33765,
+   "score": {
+    "final": 34.33765,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "ant-design-vue",
+   "weekly": 252106,
+   "searchScore": 34.193165,
+   "score": {
+    "final": 34.193165,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ant-design/x",
+   "weekly": 168081,
+   "searchScore": 34.191963,
+   "score": {
+    "final": 34.191963,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "foundation-sites",
+   "weekly": 133022,
+   "searchScore": 34.11688,
+   "score": {
+    "final": 34.11688,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@codama/nodes",
+   "weekly": 124218,
+   "searchScore": 33.9309,
+   "score": {
+    "final": 33.9309,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@expressots/adapter-express",
+   "weekly": 85138,
+   "searchScore": 33.87562,
+   "score": {
+    "final": 33.87562,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "angular-messages",
+   "weekly": 140924,
+   "searchScore": 33.816277,
+   "score": {
+    "final": 33.816277,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@web/test-runner-mocha",
+   "weekly": 215519,
+   "searchScore": 33.814552,
+   "score": {
+    "final": 33.814552,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@tabler/core",
+   "weekly": 118488,
+   "searchScore": 33.810894,
+   "score": {
+    "final": 33.810894,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "benny",
+   "weekly": 181754,
+   "searchScore": 33.583534,
+   "score": {
+    "final": 33.583534,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@netlify/framework-info",
+   "weekly": 118173,
+   "searchScore": 33.57925,
+   "score": {
+    "final": 33.57925,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@codama/validators",
+   "weekly": 110316,
+   "searchScore": 33.390553,
+   "score": {
+    "final": 33.390553,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "ccxt",
+   "weekly": 141182,
+   "searchScore": 33.389256,
+   "score": {
+    "final": 33.389256,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ionic/vue-router",
+   "weekly": 92159,
+   "searchScore": 33.325943,
+   "score": {
+    "final": 33.325943,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@craftjs/core",
+   "weekly": 108301,
+   "searchScore": 33.26576,
+   "score": {
+    "final": 33.26576,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ionic/vue",
+   "weekly": 126354,
+   "searchScore": 33.24423,
+   "score": {
+    "final": 33.24423,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "ckeditor5-collaboration",
+   "weekly": 159273,
+   "searchScore": 33.14507,
+   "score": {
+    "final": 33.14507,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@codama/node-types",
+   "weekly": 124381,
+   "searchScore": 33.081795,
+   "score": {
+    "final": 33.081795,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@codama/errors",
+   "weekly": 124325,
+   "searchScore": 33.080627,
+   "score": {
+    "final": 33.080627,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "inferno-server",
+   "weekly": 123376,
+   "searchScore": 33.068848,
+   "score": {
+    "final": 33.068848,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ionic/react-router",
+   "weekly": 138434,
+   "searchScore": 33.04429,
+   "score": {
+    "final": 33.04429,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@codama/visitors-core",
+   "weekly": 123998,
+   "searchScore": 32.986507,
+   "score": {
+    "final": 32.986507,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "admin-lte",
+   "weekly": 95001,
+   "searchScore": 32.959988,
+   "score": {
+    "final": 32.959988,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@itwin/itwinui-react",
+   "weekly": 84357,
+   "searchScore": 32.89055,
+   "score": {
+    "final": 32.89055,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@codama/renderers-js",
+   "weekly": 78817,
+   "searchScore": 32.73963,
+   "score": {
+    "final": 32.73963,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "moleculer",
+   "weekly": 85554,
+   "searchScore": 32.713524,
+   "score": {
+    "final": 32.713524,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@codama/visitors",
+   "weekly": 87967,
+   "searchScore": 32.688774,
+   "score": {
+    "final": 32.688774,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "openapi-framework",
+   "weekly": 73764,
+   "searchScore": 32.654324,
+   "score": {
+    "final": 32.654324,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "waku",
+   "weekly": 117128,
+   "searchScore": 32.63736,
+   "score": {
+    "final": 32.63736,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@codama/nodes-from-anchor",
+   "weekly": 75151,
+   "searchScore": 32.602287,
+   "score": {
+    "final": 32.602287,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@videogular/ngx-videogular",
+   "weekly": 65565,
+   "searchScore": 32.592594,
+   "score": {
+    "final": 32.592594,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@comunica/utils-query-operation",
+   "weekly": 60844,
+   "searchScore": 32.585976,
+   "score": {
+    "final": 32.585976,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "mcp-framework",
+   "weekly": 64728,
+   "searchScore": 32.385,
+   "score": {
+    "final": 32.385,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@codama/renderers-core",
+   "weekly": 95455,
+   "searchScore": 32.308804,
+   "score": {
+    "final": 32.308804,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "dva-core",
+   "weekly": 86719,
+   "searchScore": 32.28359,
+   "score": {
+    "final": 32.28359,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@comunica/utils-data-factory",
+   "weekly": 59509,
+   "searchScore": 32.252464,
+   "score": {
+    "final": 32.252464,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@comunica/utils-iterator",
+   "weekly": 58916,
+   "searchScore": 32.24688,
+   "score": {
+    "final": 32.24688,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "codama",
+   "weekly": 84671,
+   "searchScore": 32.22809,
+   "score": {
+    "final": 32.22809,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/plugin",
+   "weekly": 61810,
+   "searchScore": 31.743734,
+   "score": {
+    "final": 31.743734,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@architect/functions",
+   "weekly": 95965,
+   "searchScore": 31.701729,
+   "score": {
+    "final": 31.701729,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/types",
+   "weekly": 47948,
+   "searchScore": 31.636696,
+   "score": {
+    "final": 31.636696,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "fastify-graceful-shutdown",
+   "weekly": 60064,
+   "searchScore": 31.628426,
+   "score": {
+    "final": 31.628426,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@rdlabo/ionic-theme-utils",
+   "weekly": 73685,
+   "searchScore": 31.614128,
+   "score": {
+    "final": 31.614128,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@lobehub/chat",
+   "weekly": 45847,
+   "searchScore": 31.570955,
+   "score": {
+    "final": 31.570955,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@coreui/coreui-pro",
+   "weekly": 74935,
+   "searchScore": 31.549643,
+   "score": {
+    "final": 31.549643,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@builder.io/qwik",
+   "weekly": 52154,
+   "searchScore": 31.507893,
+   "score": {
+    "final": 31.507893,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@aws-blocks/core",
+   "weekly": 21072,
+   "searchScore": 31.464495,
+   "score": {
+    "final": 31.464495,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "craft-native",
+   "weekly": 46821,
+   "searchScore": 31.423494,
+   "score": {
+    "final": 31.423494,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "grommet",
+   "weekly": 50224,
+   "searchScore": 31.419743,
+   "score": {
+    "final": 31.419743,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@lynx-js/internal-preact",
+   "weekly": 70300,
+   "searchScore": 31.419388,
+   "score": {
+    "final": 31.419388,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@codama/fragments",
+   "weekly": 65003,
+   "searchScore": 31.336346,
+   "score": {
+    "final": 31.336346,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ant-design/x-markdown",
+   "weekly": 72781,
+   "searchScore": 31.29234,
+   "score": {
+    "final": 31.29234,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "gulp-mocha",
+   "weekly": 58453,
+   "searchScore": 31.269075,
+   "score": {
+    "final": 31.269075,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@nitrostack/core",
+   "weekly": 757,
+   "searchScore": 31.216125,
+   "score": {
+    "final": 31.216125,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "hexo-log",
+   "weekly": 43437,
+   "searchScore": 31.055176,
+   "score": {
+    "final": 31.055176,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "framework7",
+   "weekly": 51885,
+   "searchScore": 31.0184,
+   "score": {
+    "final": 31.0184,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/server-core",
+   "weekly": 53823,
+   "searchScore": 30.96816,
+   "score": {
+    "final": 30.96816,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/utils",
+   "weekly": 42468,
+   "searchScore": 30.821884,
+   "score": {
+    "final": 30.821884,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/runtime-utils",
+   "weekly": 48821,
+   "searchScore": 30.788483,
+   "score": {
+    "final": 30.788483,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@codama/renderers-rust",
+   "weekly": 41424,
+   "searchScore": 30.704378,
+   "score": {
+    "final": 30.704378,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "loopback",
+   "weekly": 68854,
+   "searchScore": 30.699507,
+   "score": {
+    "final": 30.699507,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@stacksjs/types",
+   "weekly": 36261,
+   "searchScore": 30.642311,
+   "score": {
+    "final": 30.642311,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "zitejs",
+   "weekly": 14679,
+   "searchScore": 30.610075,
+   "score": {
+    "final": 30.610075,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "maz-ui",
+   "weekly": 35057,
+   "searchScore": 30.59216,
+   "score": {
+    "final": 30.59216,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/server-utils",
+   "weekly": 41532,
+   "searchScore": 30.46998,
+   "score": {
+    "final": 30.46998,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "hexo-cli",
+   "weekly": 35216,
+   "searchScore": 30.44674,
+   "score": {
+    "final": 30.44674,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@stacksjs/security",
+   "weekly": 33452,
+   "searchScore": 30.396107,
+   "score": {
+    "final": 30.396107,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@stacksjs/actions",
+   "weekly": 33381,
+   "searchScore": 30.35355,
+   "score": {
+    "final": 30.35355,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "oc-vite",
+   "weekly": 41464,
+   "searchScore": 30.317265,
+   "score": {
+    "final": 30.317265,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "dva",
+   "weekly": 37998,
+   "searchScore": 30.264742,
+   "score": {
+    "final": 30.264742,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/plugin-data-loader",
+   "weekly": 40548,
+   "searchScore": 30.26377,
+   "score": {
+    "final": 30.26377,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "inferno-compat",
+   "weekly": 32608,
+   "searchScore": 30.210114,
+   "score": {
+    "final": 30.210114,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "directus",
+   "weekly": 32181,
+   "searchScore": 30.116953,
+   "score": {
+    "final": 30.116953,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/plugin-i18n",
+   "weekly": 41425,
+   "searchScore": 30.07399,
+   "score": {
+    "final": 30.07399,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@stacksjs/build",
+   "weekly": 31506,
+   "searchScore": 30.064693,
+   "score": {
+    "final": 30.064693,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@stacksjs/dns",
+   "weekly": 31795,
+   "searchScore": 30.043076,
+   "score": {
+    "final": 30.043076,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "egg",
+   "weekly": 29416,
+   "searchScore": 29.98442,
+   "score": {
+    "final": 29.98442,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/runtime",
+   "weekly": 41693,
+   "searchScore": 29.946482,
+   "score": {
+    "final": 29.946482,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/tsconfig",
+   "weekly": 47069,
+   "searchScore": 29.931217,
+   "score": {
+    "final": 29.931217,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/prod-server",
+   "weekly": 50918,
+   "searchScore": 29.929314,
+   "score": {
+    "final": 29.929314,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "base-cwd",
+   "weekly": 26452,
+   "searchScore": 29.912603,
+   "score": {
+    "final": 29.912603,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "hexo",
+   "weekly": 58038,
+   "searchScore": 29.90648,
+   "score": {
+    "final": 29.90648,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@iabtechlabtcf/cmpapi",
+   "weekly": 35130,
+   "searchScore": 29.842968,
+   "score": {
+    "final": 29.842968,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/server",
+   "weekly": 40589,
+   "searchScore": 29.809137,
+   "score": {
+    "final": 29.809137,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@stacksjs/logging",
+   "weekly": 29899,
+   "searchScore": 29.750656,
+   "score": {
+    "final": 29.750656,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "base-task",
+   "weekly": 24148,
+   "searchScore": 29.666248,
+   "score": {
+    "final": 29.666248,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "vorpal",
+   "weekly": 32975,
+   "searchScore": 29.662022,
+   "score": {
+    "final": 29.662022,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@stacksjs/queue",
+   "weekly": 31094,
+   "searchScore": 29.585632,
+   "score": {
+    "final": 29.585632,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@stacksjs/router",
+   "weekly": 34468,
+   "searchScore": 29.580805,
+   "score": {
+    "final": 29.580805,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/lodash",
+   "weekly": 24240,
+   "searchScore": 29.578041,
+   "score": {
+    "final": 29.578041,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/aspnetcore.mvc.ui.theme.shared",
+   "weekly": 24424,
+   "searchScore": 29.565466,
+   "score": {
+    "final": 29.565466,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "assemble-fs",
+   "weekly": 23528,
+   "searchScore": 29.549652,
+   "score": {
+    "final": 29.549652,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@codama/renderers-js-umi",
+   "weekly": 28137,
+   "searchScore": 29.546528,
+   "score": {
+    "final": 29.546528,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/sweetalert2",
+   "weekly": 23789,
+   "searchScore": 29.522259,
+   "score": {
+    "final": 29.522259,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "base-option",
+   "weekly": 22956,
+   "searchScore": 29.501436,
+   "score": {
+    "final": 29.501436,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@computesdk/provider",
+   "weekly": 38140,
+   "searchScore": 29.49046,
+   "score": {
+    "final": 29.49046,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/moment",
+   "weekly": 23212,
+   "searchScore": 29.490294,
+   "score": {
+    "final": 29.490294,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/jquery-validation-unobtrusive",
+   "weekly": 23468,
+   "searchScore": 29.487303,
+   "score": {
+    "final": 29.487303,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/jquery-validation",
+   "weekly": 23473,
+   "searchScore": 29.479052,
+   "score": {
+    "final": 29.479052,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@textjs/app",
+   "weekly": 33379,
+   "searchScore": 29.47764,
+   "score": {
+    "final": 29.47764,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "base-routes",
+   "weekly": 22632,
+   "searchScore": 29.477026,
+   "score": {
+    "final": 29.477026,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "ionic-angular",
+   "weekly": 28176,
+   "searchScore": 29.460083,
+   "score": {
+    "final": 29.460083,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "assemble-handle",
+   "weekly": 22931,
+   "searchScore": 29.45573,
+   "score": {
+    "final": 29.45573,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "vanilla-framework",
+   "weekly": 25484,
+   "searchScore": 29.415619,
+   "score": {
+    "final": 29.415619,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/babel-compiler",
+   "weekly": 29709,
+   "searchScore": 29.40881,
+   "score": {
+    "final": 29.40881,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/bootstrap-daterangepicker",
+   "weekly": 22222,
+   "searchScore": 29.40154,
+   "score": {
+    "final": 29.40154,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/core",
+   "weekly": 34943,
+   "searchScore": 29.380882,
+   "score": {
+    "final": 29.380882,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "base-data",
+   "weekly": 23900,
+   "searchScore": 29.379623,
+   "score": {
+    "final": 29.379623,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@directus/api",
+   "weekly": 29854,
+   "searchScore": 29.363688,
+   "score": {
+    "final": 29.363688,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@aws-cdk-blocks/core",
+   "weekly": 57508,
+   "searchScore": 29.355236,
+   "score": {
+    "final": 29.355236,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/malihu-custom-scrollbar-plugin",
+   "weekly": 21667,
+   "searchScore": 29.337614,
+   "score": {
+    "final": 29.337614,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/bff-core",
+   "weekly": 36930,
+   "searchScore": 29.334343,
+   "score": {
+    "final": 29.334343,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "blade",
+   "weekly": 28923,
+   "searchScore": 29.302504,
+   "score": {
+    "final": 29.302504,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "base-engines",
+   "weekly": 22892,
+   "searchScore": 29.27674,
+   "score": {
+    "final": 29.27674,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@iabtechlabtcf/stub",
+   "weekly": 18911,
+   "searchScore": 29.272312,
+   "score": {
+    "final": 29.272312,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/jquery",
+   "weekly": 23736,
+   "searchScore": 29.26959,
+   "score": {
+    "final": 29.26959,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/render",
+   "weekly": 32000,
+   "searchScore": 29.262218,
+   "score": {
+    "final": 29.262218,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/aspnetcore.mvc.ui",
+   "weekly": 23902,
+   "searchScore": 29.23774,
+   "score": {
+    "final": 29.23774,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@elgato/streamdeck",
+   "weekly": 44403,
+   "searchScore": 29.235334,
+   "score": {
+    "final": 29.235334,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "markdown-it-directive",
+   "weekly": 19741,
+   "searchScore": 29.229227,
+   "score": {
+    "final": 29.229227,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/timeago",
+   "weekly": 24620,
+   "searchScore": 29.222128,
+   "score": {
+    "final": 29.222128,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/bootstrap-datepicker",
+   "weekly": 23142,
+   "searchScore": 29.216988,
+   "score": {
+    "final": 29.216988,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@coreui/angular",
+   "weekly": 22120,
+   "searchScore": 29.190512,
+   "score": {
+    "final": 29.190512,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "base-config-process",
+   "weekly": 22398,
+   "searchScore": 29.179018,
+   "score": {
+    "final": 29.179018,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "base-questions",
+   "weekly": 25645,
+   "searchScore": 29.156088,
+   "score": {
+    "final": 29.156088,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@siemens/element-theme",
+   "weekly": 26368,
+   "searchScore": 29.150116,
+   "score": {
+    "final": 29.150116,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/luxon",
+   "weekly": 23531,
+   "searchScore": 29.148094,
+   "score": {
+    "final": 29.148094,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@cyanheads/mcp-ts-core",
+   "weekly": 29214,
+   "searchScore": 29.145588,
+   "score": {
+    "final": 29.145588,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "base-cli-process",
+   "weekly": 22691,
+   "searchScore": 29.1245,
+   "score": {
+    "final": 29.1245,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@bunli/core",
+   "weekly": 24239,
+   "searchScore": 29.093166,
+   "score": {
+    "final": 29.093166,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/core",
+   "weekly": 25950,
+   "searchScore": 29.077065,
+   "score": {
+    "final": 29.077065,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@uiw/react-signature",
+   "weekly": 34135,
+   "searchScore": 29.02831,
+   "score": {
+    "final": 29.02831,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@grammyjs/conversations",
+   "weekly": 20394,
+   "searchScore": 28.991491,
+   "score": {
+    "final": 28.991491,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@antelopejs/core",
+   "weekly": 29260,
+   "searchScore": 28.982021,
+   "score": {
+    "final": 28.982021,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/bootstrap",
+   "weekly": 24434,
+   "searchScore": 28.932657,
+   "score": {
+    "final": 28.932657,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "nestjs",
+   "weekly": 20655,
+   "searchScore": 28.912148,
+   "score": {
+    "final": 28.912148,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "base-helpers",
+   "weekly": 22978,
+   "searchScore": 28.892101,
+   "score": {
+    "final": 28.892101,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/ng.core",
+   "weekly": 23202,
+   "searchScore": 28.890505,
+   "score": {
+    "final": 28.890505,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "assemble-loader",
+   "weekly": 23346,
+   "searchScore": 28.881182,
+   "score": {
+    "final": 28.881182,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/select2",
+   "weekly": 23576,
+   "searchScore": 28.832996,
+   "score": {
+    "final": 28.832996,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "base-plugins",
+   "weekly": 23737,
+   "searchScore": 28.8212,
+   "score": {
+    "final": 28.8212,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "stitchkit",
+   "weekly": 24824,
+   "searchScore": 28.793058,
+   "score": {
+    "final": 28.793058,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/datatables.net",
+   "weekly": 24180,
+   "searchScore": 28.75954,
+   "score": {
+    "final": 28.75954,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "assemble-render-file",
+   "weekly": 23419,
+   "searchScore": 28.73408,
+   "score": {
+    "final": 28.73408,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "assemble-streams",
+   "weekly": 23377,
+   "searchScore": 28.729698,
+   "score": {
+    "final": 28.729698,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "base-runtimes",
+   "weekly": 22196,
+   "searchScore": 28.70694,
+   "score": {
+    "final": 28.70694,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/font-awesome",
+   "weekly": 23854,
+   "searchScore": 28.703762,
+   "score": {
+    "final": 28.703762,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/datatables.net-bs5",
+   "weekly": 23532,
+   "searchScore": 28.70005,
+   "score": {
+    "final": 28.70005,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "base-pkg",
+   "weekly": 22439,
+   "searchScore": 28.64223,
+   "score": {
+    "final": 28.64223,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "inferno-create-class",
+   "weekly": 32357,
+   "searchScore": 28.630861,
+   "score": {
+    "final": 28.630861,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "base-generators",
+   "weekly": 21219,
+   "searchScore": 28.606115,
+   "score": {
+    "final": 28.606115,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "fomantic-ui",
+   "weekly": 20499,
+   "searchScore": 28.58537,
+   "score": {
+    "final": 28.58537,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/app-tools",
+   "weekly": 29095,
+   "searchScore": 28.58173,
+   "score": {
+    "final": 28.58173,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "base-config-schema",
+   "weekly": 22415,
+   "searchScore": 28.572323,
+   "score": {
+    "final": 28.572323,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "bootstrap-material-design",
+   "weekly": 19158,
+   "searchScore": 28.546076,
+   "score": {
+    "final": 28.546076,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@cosmicdrift/kumiko-framework",
+   "weekly": 19052,
+   "searchScore": 28.51998,
+   "score": {
+    "final": 28.51998,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "aiplug",
+   "weekly": 24982,
+   "searchScore": 28.517775,
+   "score": {
+    "final": 28.517775,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/ng.schematics",
+   "weekly": 16551,
+   "searchScore": 28.509022,
+   "score": {
+    "final": 28.509022,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "inferno-clone-vnode",
+   "weekly": 30669,
+   "searchScore": 28.508537,
+   "score": {
+    "final": 28.508537,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/plugin-bff",
+   "weekly": 35416,
+   "searchScore": 28.444174,
+   "score": {
+    "final": 28.444174,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/babel-plugin-module-resolver",
+   "weekly": 19195,
+   "searchScore": 28.403158,
+   "score": {
+    "final": 28.403158,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@ant-design/x-sdk",
+   "weekly": 27542,
+   "searchScore": 28.401684,
+   "score": {
+    "final": 28.401684,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "restana",
+   "weekly": 26464,
+   "searchScore": 28.37086,
+   "score": {
+    "final": 28.37086,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/create-request",
+   "weekly": 17253,
+   "searchScore": 28.294645,
+   "score": {
+    "final": 28.294645,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "stacks",
+   "weekly": 21490,
+   "searchScore": 28.245756,
+   "score": {
+    "final": 28.245756,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/server-runtime",
+   "weekly": 20892,
+   "searchScore": 28.223246,
+   "score": {
+    "final": 28.223246,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@enact/core",
+   "weekly": 18165,
+   "searchScore": 28.222157,
+   "score": {
+    "final": 28.222157,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "anychart",
+   "weekly": 14964,
+   "searchScore": 28.202438,
+   "score": {
+    "final": 28.202438,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "choerodon-ui",
+   "weekly": 16381,
+   "searchScore": 28.167341,
+   "score": {
+    "final": 28.167341,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@modern-js/i18n-utils",
+   "weekly": 18083,
+   "searchScore": 28.132072,
+   "score": {
+    "final": 28.132072,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  },
+  {
+   "name": "@abp/ng.setting-management",
+   "weekly": 16801,
+   "searchScore": 28.100748,
+   "score": {
+    "final": 28.100748,
+    "detail": {
+     "popularity": 1,
+     "quality": 1,
+     "maintenance": 1
+    }
+   }
+  }
+ ]
+}

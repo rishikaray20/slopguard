@@ -1,0 +1,128 @@
+# pypi/warehouse source excerpts, fetched 2026-12-17 from raw.githubusercontent.com/pypi/warehouse/main/...
+# metadata.py: HTTP 200, 19181 bytes; latest commit touching it: 147871ddfb3e 2026-12-02 'Add support for Core Metadata 2.6 (#21083)'
+# artifact-level check added by: 597ae0c7a125 2026-10-01T18:45:36Z 'fix(forklift): reject direct dependencies in artifact metadata (#20643)'
+# legacy.py: HTTP 200, 82213 bytes; latest commit touching it: 107c33978b3e17935775883a67248ed3ae576f53 2026-12-03T21:15:34Z upload: reject contiguous tar members (#21088)
+
+## warehouse/forklift/metadata.py lines 39-40
+# The *-Dist fields that may not carry a direct reference (PEP 440 ``name @ url``).
+_DEPENDENCY_FIELDS: typing.Final = ("requires_dist", "provides_dist", "obsoletes_dist")
+
+## warehouse/forklift/metadata.py lines 116-171
+def _direct_dependency_errors(
+    field: str, req_strs: typing.Iterable[str]
+) -> list[InvalidMetadata]:
+    """
+    Validate the requirement strings of a *-Dist field: each must parse, and
+    none may be a direct reference (PEP 440 ``name @ url``).
+    """
+    header = _RAW_TO_EMAIL_MAPPING[field]
+    errors: list[InvalidMetadata] = []
+    for req_str in req_strs:
+        try:
+            req = Requirement(req_str)
+        # A deeply nested marker overflows the parser's recursion; that is as
+        # invalid as a syntax error. Keep only the first line of the parser
+        # message, the rest is caret art that does not survive a status line.
+        except (InvalidRequirement, RecursionError) as exc:
+            reason = str(exc).partition("\n")[0]
+            errors.append(InvalidMetadata(header, f"{req_str!r} is invalid: {reason}"))
+        else:
+            # NOTE: This part should not be lifted to packaging.metadata
+            if req.url is not None:
+                errors.append(
+                    InvalidMetadata(
+                        header, f"Can't have direct dependency: {req_str!r}"
+                    )
+                )
+    return errors
+
+
+def validate_artifact_dependencies(content: bytes) -> None:
+    """
+    Reject direct references in the dependency fields of an artifact's own
+    metadata file (a wheel's METADATA or an sdist's PKG-INFO).
+
+    The upload form is validated by `parse`, but the form is supplied by the
+    uploader and can omit dependencies that the artifact still declares.
+    Installers read the artifact's metadata, so it has to be checked too.
+
+    This is deliberately narrow. The other PyPI-specific rules in
+    `_validate_metadata` still bind only the form; applying them to the
+    artifact, and storing the artifact's metadata per file, belongs to the
+    per-file metadata work rather than to this check.
+    See: https://github.com/pypi/warehouse/issues/8090
+    """
+    raw, unparsed = parse_email(content)
+    for field in _DEPENDENCY_FIELDS:
+        header = _RAW_TO_EMAIL_MAPPING[field]
+        # parse_email sets aside fields it could not decode; fail closed rather
+        # than treat an undecodable dependency list as an empty one.
+        if header in unparsed:
+            raise InvalidMetadata(header, f"{header!r} could not be parsed")
+        if field in raw:
+            errors = _direct_dependency_errors(field, raw[field])
+            if errors:
+                raise errors[0]
+
+
+## warehouse/forklift/metadata.py lines 310-329 (upload form validation)
+    # Validate that the *-Dist fields that packaging.metadata didn't validate are valid.
+    # TODO: This probably should be pulled up into packaging.metadata.
+    for field in ("provides_dist", "obsoletes_dist"):
+        if (value := getattr(metadata, field)) is not None:
+            errors.extend(_direct_dependency_errors(field, value))
+
+    # Ensure that the *-Dist fields are not referencing any direct dependencies.
+    # NOTE: Because packaging.metadata doesn't parse Provides-Dist and Obsoletes-Dist
+    #       we skip those here and check that elsewhere. However, if packaging.metadata
+    #       starts to parse those, then we can add them here.
+    for field in ("requires_dist",):
+        if (value := getattr(metadata, field)) is not None:
+            for req in value:
+                if req.url is not None:
+                    errors.append(  # noqa: PERF401
+                        InvalidMetadata(
+                            _RAW_TO_EMAIL_MAPPING.get(field, field),
+                            f"Can't have direct dependency: {req}",
+                        )
+                    )
+
+## warehouse/forklift/legacy.py lines 548-569
+def _validate_artifact_dependencies(
+    request: Request, filetype: str, description: str, content: bytes
+) -> None:
+    """
+    Reject an artifact whose own metadata file declares a direct dependency.
+
+    ``description`` names the artifact and file for the error message, e.g.
+    ``"Wheel 'foo.whl' has invalid METADATA"``.
+    """
+    try:
+        metadata.validate_artifact_dependencies(content)
+    except metadata.InvalidMetadata as error:
+        request.metrics.increment(
+            "warehouse.upload.failed",
+            tags=["reason:invalid-artifact-metadata", f"filetype:{filetype}"],
+        )
+        raise _exc_with_message(
+            HTTPBadRequest,
+            f"{description} ({error.field}): {error}. "
+            "See https://packaging.python.org/specifications/core-metadata "
+            "for more information.",
+        )
+
+## warehouse/forklift/legacy.py lines 1466-1471 (sdist PKG-INFO)
+            _validate_artifact_dependencies(
+                request,
+                form.filetype.data,
+                f"Source distribution '{filename}' has invalid PKG-INFO",
+                pkg_info_content,
+            )
+
+## warehouse/forklift/legacy.py lines 1675-1680 (wheel METADATA)
+            _validate_artifact_dependencies(
+                request,
+                form.filetype.data,
+                f"Wheel '{filename}' has invalid METADATA",
+                wheel_metadata_contents,
+            )

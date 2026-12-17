@@ -1,0 +1,30 @@
+# npm 11.9.0, 2026-12-17, fresh empty temp dir; package.json = {"name":"probe","version":"1.0.0","dependencies":{"is-number":"^7.0.0"}}
+$ npm install --dry-run --json --ignore-scripts --no-audit --no-fund --allow-git=none left-pad
+exit=0
+--- stdout (verbatim; NOTE the two human-readable 'add ...' lines BEFORE the JSON object):
+add left-pad 1.3.0
+add is-number 7.0.0
+{
+  "add": [
+    {
+      "name": "left-pad",
+      "version": "1.3.0",
+      "path": "C:\\Users\\<user>\\AppData\\Local\\Temp\\claude\\s\\121408549918\\scratchpad\\probes\\npm-b2\\node_modules\\left-pad"
+    },
+    {
+      "name": "is-number",
+      "version": "7.0.0",
+      "path": "C:\\Users\\<user>\\AppData\\Local\\Temp\\claude\\s\\121408549918\\scratchpad\\probes\\npm-b2\\node_modules\\is-number"
+    }
+  ],
+  "added": 2,
+  "audited": 0,
+  "change": [],
+  "changed": 0,
+  "funding": 0,
+  "remove": [],
+  "removed": 0
+}
+--- stderr: (empty)
+--- files after: only package.json (unchanged) plus the probe's own out.txt/err.txt/.stamp; no package-lock.json, no node_modules
+--- debug log: no 'http fetch' lines (both packuments were still fresh in the npm cache from the --package-lock-only probe run ~80 s earlier)

@@ -1,0 +1,26 @@
+# Probed 2026-12-17 (server Date header shown below), curl -sS --max-time 20, User-Agent: slopguard-verification/0.1
+# Request: GET https://replicate.npmjs.com/_changes?limit=3
+# set-cookie values redacted
+
+HTTP/1.1 200 OK
+Date: Thu, 17 Dec 2026 03:33:48 GMT
+Content-Type: application/json
+Content-Length: 414
+Connection: keep-alive
+Server: cloudflare
+Accept-Ranges: bytes
+set-cookie: <redacted-by-slopguard-verification>
+last-modified: Thu, 17 Dec 2026 03:33:48 GMT
+expires: Thu, 17 Dec 2026 07:33:48 GMT
+Cache-Control: public, max-age=14400
+cf-cache-status: EXPIRED
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+X-Content-Type-Options: nosniff
+CF-RAY: a6b2de4bee4a59c9-DEL
+
+{"results":[{"seq":832853,"id":"vs-deploy","changes":[{"rev":"354-e8064ff271d875ac7fe653ef1084e6ec"}]},{"seq":1783991,"id":"@dsr-user-dormy-noops-grout-firns/dsr-package-public-dormy-noops-grout-firns","changes":[{"rev":"3-0c2e2f4729d8d92518efc583ca92fb40"}],"deleted":true},{"seq":2494878,"id":"fire-emblem-heroes-hack","changes":[{"rev":"6-b9d2fa81798112abef1b354635de2788"}],"deleted":true}],"last_seq":2494878}
+
+# ---- Verifier re-probe (adversarial verification pass), same client and User-Agent, set-cookie removed ----
+# GET https://replicate.npmjs.com/_changes?limit=3          -> 200, Date 03:40:37 GMT, Content-Length 414, cf-cache-status: EXPIRED
+# GET https://replicate.npmjs.com/registry/_changes?limit=3 -> 200, Date 03:40:37 GMT, Content-Length 414, cf-cache-status: EXPIRED
+# Both bodies were byte-identical to the body above (seq 832853, 1783991 deleted, 2494878 deleted; last_seq 2494878).

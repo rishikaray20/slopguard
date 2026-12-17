@@ -1,0 +1,18 @@
+# npm 11.9.0 --allow-git=none probes, 2026-12-17, fresh temp dirs. The git URL host is example.invalid (RFC 2606, never resolves).
+## 1) CLI spec
+$ npm install --package-lock-only --ignore-scripts --no-audit --no-fund --allow-git=none "git+https://example.invalid/zz-slopguard-probe-404.git"
+exit=1, stdout empty, files after: package.json only (no lockfile)
+npm error code EALLOWGIT
+npm error Fetching packages from git has been disabled
+npm error Refusing to fetch "git+https://example.invalid/zz-slopguard-probe-404.git"
+npm error A complete log of this run can be found in: C:\Users\<user>\AppData\Local\npm-cache\_logs\2026-12-17T03_41_18_233Z-debug-0.log
+
+## 2) git dependency declared in package.json
+# package.json: {"name":"probe","version":"1.0.0","dependencies":{"zz-slopguard-probe-404":"git+https://example.invalid/zz-slopguard-probe-404.git"}}
+$ npm install --package-lock-only --ignore-scripts --no-audit --no-fund --allow-git=none
+exit=1, stdout empty, files after: package.json only
+npm error code EALLOWGIT
+npm error Fetching packages from git has been disabled
+npm error Refusing to fetch "zz-slopguard-probe-404@git+https://example.invalid/zz-slopguard-probe-404.git"
+npm error A complete log of this run can be found in: C:\Users\<user>\AppData\Local\npm-cache\_logs\2026-12-17T03_41_27_408Z-debug-0.log
+# debug log of (1): no 'http fetch' and no git lines before 'verbose stack Error: Fetching packages from git has been disabled'

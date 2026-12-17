@@ -109,7 +109,7 @@ Caveat: Ollama tags are mutable. The library page shows "1 year ago"/"2 years ag
 | Qwen2.5-Coder full family (0.5B/3B/14B/32B) | 2024-11-12 | https://qwenlm.github.io/blog/qwen2.5-coder-family/ (published 2024-11-12) | VERIFIED |
 | Qwen3-Coder (480B-A35B) | 2025-07-22 | https://qwenlm.github.io/blog/qwen3-coder/ (`article:published_time` 2025-07-22T21:00:00) | VERIFIED |
 | Qwen3-Coder-30B-A3B (the Ollama `30b` tag) | 2025-07-31 | HF `Qwen/Qwen3-Coder-30B-A3B-Instruct` createdAt 2025-07-31T07:04:55Z. No dated official announcement retrieved | UNVERIFIED (HF repo-creation proxy only). Not used: this model is not in `config/*.yaml` |
-| DeepSeek-Coder (1.3B/6.7B/33B) | late Oct / early Nov 2023 | GitHub repo `deepseek-ai/DeepSeek-Coder` created 2023-10-20; HF `deepseek-coder-6.7b-instruct` created 2023-10-29; arXiv 2401.14196 v1 2024-01-25. No dated official announcement found; the commonly cited 2023-11-02 was not confirmed | UNVERIFIED (use 2023-11-02 with VERIFY flag, or the conservative 2024-01-25 arXiv date). Tracked as DEFERRED D6; until then the configs leave `release_date` unset |
+| DeepSeek-Coder (1.3B/6.7B/33B) | late Oct / early Nov 2023 | GitHub repo `deepseek-ai/DeepSeek-Coder` created 2023-10-20; HF `deepseek-coder-6.7b-instruct` created 2023-10-29; arXiv 2401.14196 v1 2024-01-25. No dated official announcement found; the commonly cited 2023-11-02 was not confirmed | UNVERIFIED (use 2023-11-02 with VERIFY flag, or the conservative 2024-01-25 arXiv date). Tracked as DEFERRED D6; until then the configs leave `release_date` unset. Re-checked 2026-12-17 (section 7): still no primary source states a date; earliest observable public activity is 2023-11-02 |
 | DeepSeek-Coder-V2 | 2024-06-17 | arXiv 2406.11931 v1 2024-06-17; GitHub repo created 2024-06-14; HF Lite-Instruct created 2024-06-14 | VERIFIED (paper date); exact public weight release date UNVERIFIED (between 06-14 and 06-17). Not used: this model is not in `config/*.yaml` |
 | Llama 3.1 | 2024-07-23 | `meta-llama/llama-models` `models/llama3_1/MODEL_CARD.md`: "Model Release Date: July 23, 2024"; Meta blog https://ai.meta.com/blog/meta-llama-3-1/ dated July 23, 2024 | VERIFIED |
 | Llama 3.2 (1B/3B text) | 2024-09-25 | Meta blog https://ai.meta.com/blog/llama-3-2-connect-2024-vision-edge-mobile-devices/ dated September 25, 2024; first commit of `models/llama3_2/MODEL_CARD.md` 2024-09-25. The current model card says "Model Release Date: Oct 24, 2024", which is the quantized-model update | VERIFIED 2024-09-25 (note the model card discrepancy) |
@@ -123,3 +123,33 @@ Raw evidence is in `fixtures/ollama/release-dates/` (`hf_created_at.txt`, `arxiv
 - Tools capability: qwen2.5-coder, qwen3-coder, llama3.1, llama3.2 = yes; deepseek-coder, deepseek-coder-v2 = no. VERIFIED.
 - qwen3-coder has no tag at or below ~8B (smallest is 30b, 19 GB): VERIFIED.
 - Release dates: see the table above. UNVERIFIED: DeepSeek-Coder exact public date (DEFERRED D6); Qwen3-Coder-30B-A3B exact public date (HF proxy only; not used, the model is not configured).
+
+## 7. Re-check 2026-12-17: DeepSeek-Coder 6.7B first public release date (DEFERRED D6)
+
+Sources (all fetched 2026-12-17 with `curl -sS --max-time 20 -A "slopguard-verification/0.1"`):
+- GitHub repo https://github.com/deepseek-ai/DeepSeek-Coder: REST API repo record, `commits?path=README.md`, `issues?state=all&direction=asc&sort=created`, and the README at early README commits (`a4ba628dfdc2`, `0119ae577997`, `1af85c9ad616`; verifier re-check added `8762a24e103d` and `78570cb79d7f`, see below).
+- Hugging Face model card https://huggingface.co/deepseek-ai/deepseek-coder-6.7b-instruct: `/api/models/...`, `/api/models/.../commits/main` (full commit history, 27 commits), `/api/models/.../discussions`.
+- Paper arXiv 2401.14196: abstract page and the HTML full text (https://arxiv.org/html/2401.14196v2).
+- Official project page https://deepseekcoder.github.io/.
+- Ollama library pages https://ollama.com/library/deepseek-coder and `/tags`.
+
+Observations:
+- **No primary source states a release date.** The current GitHub README has no news section. The README at the oldest README commit (`a4ba628dfdc2`, "init project", 2023-11-02T14:07:09Z) and at `0119ae577997` (4th oldest, 2023-11-02T15:16:57Z) and `1af85c9ad616` (12th oldest, 2023-11-03T15:43:08Z) has no "news", "release", "announce" or "2023" text either. (Correction by the verifier, 2026-12-17: an earlier wording called these "the three oldest" README commits. They are not. The 2nd and 3rd oldest are `8762a24e103d` "update result.jpeg" and `78570cb79d7f` "update result.png". The verifier fetched the README at those two commits as well, and neither has a match. So the five commits checked are the four oldest plus the 12th, out of 57.) The current HF model card (`/raw/main/README.md`, 3,574 bytes) has no "news", "release", "announce" or year text either. The project page has no date. The paper (v1 submitted 2024-01-25, v2 2024-01-26) does not say when the models were released. Its only "November 2023" is a LeetCode problem "released in November 2023, after our data collection".
+- GitHub: the repo was created 2023-10-20T06:38:01Z, but `created_at` does not show when it became public. Issues #1 (2023-10-27) and #2 (2023-11-01) are pull requests by `COLLABORATOR`s. **The first issue from outside the project is #3, 2023-11-02T15:15:18Z** ("Discussion about possible contamination?"), followed by #4 16:59Z and #5 19:14Z on the same day. The oldest commit that touches README.md is 2023-11-02T14:07:09Z ("init project"). PR #1 is older than that commit, which suggests the history was squashed before publication. This is an inference, not a documented fact.
+- Hugging Face `deepseek-coder-6.7b-instruct`: `createdAt` 2023-10-29T11:01:36Z ("initial commit"), weights "upload models" 2023-10-29T11:30/12:32Z, then README edits from 2023-11-01. The API does not say when the repo was made public. The first community discussion is #1 at 2023-11-05T15:41:45Z, and the first community PR is #2 at 2023-11-05T16:20:35Z.
+- Ollama: `deepseek-coder:6.7b` = `ce298d984115`, 3.8GB, "2 years ago". The library page's "Updated" tooltip reads `Dec 28, 2023 1:05 AM UTC`. That is Ollama's last update of the library entry, not the upstream release date.
+- Secondary sources (Epoch AI and similar trackers, found with WebSearch) give 2023-11-02. These are not primary sources and are not used as evidence.
+
+Fixture: `fixtures/ollama/release-dates/deepseek-coder-6.7b_timeline_2026-12-17.txt` (all of the API rows above, verbatim).
+
+| ID | Claim | Verdict | Notes |
+|---|---|---|---|
+| D6-a | A primary source (README news, model card, paper, project page) states the first public release date of DeepSeek-Coder 6.7B | **UNVERIFIED** | Not stated anywhere that was checked (see above) |
+| D6-b | The GitHub repo was publicly visible by 2023-11-02T15:15:18Z | **VERIFIED** | First issue from a non-collaborator (GitHub API). This is an upper bound on the public date, not an announcement |
+| D6-c | The HF 6.7B-instruct weights were uploaded on 2023-10-29 and were public by 2023-11-05T15:41:45Z | **VERIFIED** | HF commit history and first community discussion. The public-visibility date between these is not observable |
+| D6-d | The Ollama library entry `deepseek-coder` was last updated 2023-12-28 01:05 UTC | **VERIFIED** | `title` attribute on ollama.com/library/deepseek-coder. This is an Ollama date, not the upstream release |
+
+Recommendation for the owner (D6): if a `release_date` is needed, `2023-11-02` is the earliest date that primary evidence supports (GitHub publication-day activity). Record it as "first observed public activity", not as an announced date. An owner who wants an announced date would have to find DeepSeek's own announcement post (for example on DeepSeek's social media accounts, which were not fetched here).
+
+
+Verifier re-check (2026-12-17, independent pass): GitHub issues #1-#5, the HF commits (27) and discussions (23), and the Ollama tooltip and tag row were re-fetched. All match. HF discussion #1 was opened by an individual user account, not by the deepseek-ai organisation, which supports D6-c. The earlier source description of "the three oldest README commits" was corrected above, and a commit list was appended to the fixture. Verdicts are unchanged: D6-a UNVERIFIED; D6-b, D6-c and D6-d VERIFIED. D6-d is the date of the library page ("Updated" tooltip), not a per-tag date for `6.7b`.

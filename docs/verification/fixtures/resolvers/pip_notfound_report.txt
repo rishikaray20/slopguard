@@ -1,0 +1,24 @@
+# pip 25.3 not-found probes with --dry-run --report - (2026-12-17, empty temp dir)
+$ pip install --dry-run --report - --quiet --ignore-installed --only-binary :all: --disable-pip-version-check zz-slopguard-probe-404
+exit=1  stdout_bytes=0  (no JSON report is written)
+--- stderr
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+
+$ pip install ... (same flags) idna zz-slopguard-probe-404
+exit=1  stdout_bytes=0  (one bad name -> no report for the good one either)
+--- stderr
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+
+$ pip install ... (same flags) "idna==0.0.1"
+exit=1  stdout_bytes=0
+--- stderr
+ERROR: Could not find a version that satisfies the requirement idna==0.0.1 (from versions: 2.0, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 3.0, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14, 3.15, 3.16, 3.17, 3.18, 3.19, 3.20, 3.21, 3.22)
+ERROR: No matching distribution found for idna==0.0.1
+# note: idna 0.2-1.1 exist on PyPI only as sdists (see pip_dryrun_vv_idna.txt 'No sources permitted'); they are absent from 'from versions:' under --only-binary :all:
+
+# Verifier re-check of the note above, 2026-12-17:
+# curl -sS --max-time 20 -A "slopguard-verification/0.1" -H "Accept: application/vnd.pypi.simple.v1+json" https://pypi.org/simple/idna/  -> HTTP 200, 41102 bytes (uncompressed)
+# files: 79 (44 sdists, 35 wheels). Versions with NO wheel: 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1.
+# Versions with a wheel: 34 (2.0 ... 3.22) = exactly the 34 versions in the 'from versions:' list above. The 35th wheel is idna-2.1-py2-none-any.whl (py2-only, next to a py3 wheel of 2.1).

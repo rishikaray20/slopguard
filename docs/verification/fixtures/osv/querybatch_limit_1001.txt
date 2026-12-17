@@ -1,0 +1,19 @@
+# OSV querybatch limit probe, 2026-12-17 (UA slopguard-verification/0.1)
+# request bodies: {"queries":[{"package":{"name":"zz-slopguard-probe-<i>","ecosystem":"PyPI"}} for i in 0..N-1]}
+
+## POST https://api.osv.dev/v1/querybatch with N=1001
+--- response headers ---
+HTTP/1.1 400 Bad Request
+content-type: application/json
+date: Thu, 17 Dec 2026 03:38:03 GMT
+server: Google Frontend
+traceparent: 00-0af0e8b10e7e31e470aaed74c09cedd8-f3c2a6ca4efdd22c-00
+x-cloud-trace-context: 0af0e8b10e7e31e470aaed74c09cedd8/17564784884537217580
+alt-svc: h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+Content-Length: 39
+x-envoy-decorator-operation: ingress QueryAffectedBatch
+--- body ---
+{"code":3,"message":"too many queries"}
+
+## POST https://api.osv.dev/v1/querybatch with N=1000
+status 200, 3013 bytes, body {"results":[{}, ... ]} with 1000 slots, all {} (no match)

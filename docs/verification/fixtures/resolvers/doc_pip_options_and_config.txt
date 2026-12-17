@@ -1,0 +1,99 @@
+# Excerpts (HTML stripped) fetched 2026-12-17, HTTP 200, all pages titled 'pip documentation v26.3.1' (local pip is 25.3)
+## https://pip.pypa.io/en/stable/cli/pip_install/ (lines 130-150, 271-273, 356-358, 392-397 of the text rendering)
+Working Out the Name and Version¶
+For each candidate item, pip needs to know the project name and version. For
+wheels (identified by the .whl file extension) this can be obtained from
+the filename, as per the Wheel spec. For local directories, or explicitly
+specified source distributions (sdists), pip determines project metadata using
+the project’s build backend. For sdists located via an index, the filename is
+parsed for the name and project version (this is in theory slightly less
+reliable than obtaining metadata from the distribution, but avoids downloading
+and processing unnecessary numbers of files).
+The Direct URL requirement syntax can be used
+to explicitly state the project name (see VCS Support).
+Satisfying Requirements¶
+Once pip has the set of requirements to satisfy, it chooses which version of
+each requirement to install using the simple rule that the latest version that
+satisfies the given constraints will be installed (but see here
+for an exception regarding pre-release versions). Where more than one source of
+the chosen version is available, it is assumed that any source is acceptable
+(as otherwise the versions would differ).
+Obtaining information about what was installed¶
+The install command has a --report option that will generate a JSON report of what
+pip has installed. In combination with the --dry-run and --ignore-installed it
+--dry-run¶
+Don’t actually install anything, just print what would be. Can be used in combination with --ignore-installed to ‘resolve’ the requirements.
+(environment variable: PIP_DRY_RUN)
+--report <file>¶
+Generate a JSON file describing what pip did to install the provided requirements. Can be used in combination with --dry-run and --ignore-installed to ‘resolve’ the requirements. When - is used as file name it writes to stdout. When writing to stdout, please combine with the --quiet option to avoid mixing pip logging output with JSON output.
+(environment variable: PIP_REPORT)
+--no-binary <format_control>¶
+Do not download binary packages. Cached binary packages may still be used. Can be supplied multiple times, and each time adds to the existing value. Accepts either ‘:all:’ to disable all binary packages, ‘:none:’ to empty the set (notice the colons), or one or more package names with commas between them (no colons). Note that some packages are tricky to compile and may fail to install when this option is used on them.
+(environment variable: PIP_NO_BINARY)
+--only-binary <format_control>¶
+Do not use source packages. Can be supplied multiple times, and each time adds to the existing value. Accepts either “:all:” to disable all source packages, “:none:” to empty the set, or one or more package names with commas between them. Packages without binary distributions will fail to install when this option is used on them.
+(environment variable: PIP_ONLY_BINARY)
+
+## https://pip.pypa.io/en/stable/topics/secure-installs/
+Secure installs¶
+By default, pip does not perform any checks to protect against remote tampering and involves running arbitrary code from distributions. It is, however, possible to use pip in a manner that changes these behaviours, to provide a more secure installation mechanism.
+This can be achieved by doing the following:
+Enable Hash-checking Mode, by passing --require-hashes
+Disallow source distributions, by passing --only-binary :all:
+
+## https://pip.pypa.io/en/stable/cli/pip_config/
+Subcommands:
+list: List the active configuration (or from the file specified)
+edit: Edit the configuration file in an editor
+get: Get the value associated with command.option
+set: Set the command.option=value
+unset: Unset the value associated with command.option
+debug: List the configuration files and values defined under them
+
+## https://pip.pypa.io/en/stable/topics/configuration/
+Configuration files can change the default values for command line options.
+The files are written using standard INI format.
+Pip has 3 “levels” of configuration files:
+global: system-wide configuration file, shared across users.
+user: per-user configuration file.
+site: per-environment configuration file; i.e. per-virtualenv or python installation.
+Additionally, environment variables can be specified which will override any of the above.
+PIP_CONFIG_FILE¶
+Additionally, the environment variable PIP_CONFIG_FILE can be used to specify
+a configuration file that’s loaded last, and whose values override the values
+set in the aforementioned files. Setting this to os.devnull
+disables the loading of all configuration files. Note that if a file exists
+at the location that this is set to, the user config file will not be loaded.
+Loading order¶
+When multiple configuration files are found, pip combines them in the following
+order:
+Global
+User
+Site
+PIP_CONFIG_FILE, if given.
+Each file read overrides any values read from previous files, so if the
+global timeout is specified in both the global file and the per-user file
+then the latter value will be used.
+Environment Variables¶
+Pip’s command line options can be set with environment variables using the
+format PIP_<UPPER_LONG_NAME> . Dashes (-) have to be replaced with
+underscores (_).
+PIP_TIMEOUT=60 is the same as --timeout=60
+PIP_FIND_LINKS="http://mirror1.example.com http://mirror2.example.com"
+is the same as
+--find-links=http://mirror1.example.com --find-links=http://mirror2.example.com
+Repeatable options that do not take a value (such as --verbose) can be
+specified using the number of repetitions:
+PIP_VERBOSE=3 is the same as pip install -vvv
+Note
+Environment variables set to an empty string (like with export X= on Unix) will not be treated as false.
+Use no, false or 0 instead.
+Precedence / Override order¶
+Command line options override environment variables, which override the
+values in a configuration file. Within the configuration file, values in
+command-specific sections override values in the global section.
+Examples:
+--host=foo overrides PIP_HOST=foo
+PIP_HOST=foo overrides a config file with [global] host = foo
+A command specific section in the config file [<command>] host = bar
+overrides the option with same name in the [global] config file section.

@@ -1,0 +1,73 @@
+# Probed 2026-12-17 (UTC times in Date headers) with curl 8.15.0 (Schannel), -sS --max-time 20, User-Agent: slopguard-verification/0.1, no -L (hops followed by hand).
+# Location query strings are replaced by ?<redacted>; only the parameter NAMES are listed. Content-Security-Policy header omitted (long). Set-Cookie values replaced by <redacted>.
+
+## hop 1: HEAD https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt
+HTTP/1.1 302 Found
+Date: Thu, 17 Dec 2026 03:33:46 GMT
+Content-Type: text/html; charset=utf-8
+Vary: X-PJAX, X-PJAX-Container, Turbo-Visit, Turbo-Frame, X-Requested-With, X-GitHub-Client-Version, Sec-Fetch-Site,Accept-Encoding, Accept, X-Requested-With
+Location: https://release-assets.githubusercontent.com/github-production-release-asset/119190187/b99b0689-ddf4-4162-9ddb-184c0ef8282e?<redacted>
+Cache-Control: no-cache
+Strict-Transport-Security: max-age=31536000; includeSubdomains; preload
+X-Frame-Options: deny
+X-Content-Type-Options: nosniff
+X-XSS-Protection: 0
+Referrer-Policy: no-referrer-when-downgrade
+Content-Security-Policy: <omitted, long>
+Server: github.com
+Content-Length: 0
+X-GitHub-Request-Id: 0FEE:21FB54:2052C6:35D1FA:6B23582F
+x-github-edge-region: centralindia
+
+# location query parameter names: jwt, response-content-disposition, response-content-type, rscd, rsct, se, sig, ske, skoid, sks, skt, sktid, skv, sp, spr, sr, sv
+
+## hop 2: HEAD <hop-1 Location> (no Authorization header sent)
+HTTP/1.1 200 OK
+Connection: keep-alive
+Content-Length: 999
+Last-Modified: Sat, 21 Mar 2026 02:17:04 GMT
+ETag: "0x8DE86EFF1B096F0"
+Server: Windows-Azure-Blob/1.0 Microsoft-HTTPAPI/2.0
+x-ms-request-id: 7d95815e-c01e-0068-3bd9-b887c5000000
+x-ms-version: 2018-11-09
+x-ms-creation-time: Sat, 21 Mar 2026 02:17:04 GMT
+x-ms-blob-content-md5: H4ukyzGQBy4Ef8L5sEf/Cw==
+x-ms-lease-status: unlocked
+x-ms-lease-state: available
+x-ms-blob-type: BlockBlob
+x-ms-server-encrypted: true
+x-ms-access-tier: Hot
+x-ms-access-tier-inferred: true
+Via: 1.1 varnish, 1.1 varnish
+Accept-Ranges: bytes
+Date: Thu, 17 Dec 2026 03:34:08 GMT
+Age: 3522
+X-Served-By: cache-iad-kjyo7100039-IAD, cache-del-vibw2260033-DEL
+X-Cache: HIT, HIT
+X-Cache-Hits: 2382, 9
+X-Timer: S1797478449.585321,VS0,VE0
+Content-Disposition: attachment; filename=gitleaks_8.30.1_checksums.txt
+Content-Type: application/octet-stream
+
+
+## hop 1 again with GET (no -L): curl -w reported http_version=1.1 size_download=0
+HTTP/1.1 302 Found
+Content-Type: text/html; charset=utf-8
+Location: https://release-assets.githubusercontent.com/github-production-release-asset/119190187/b99b0689-ddf4-4162-9ddb-184c0ef8282e?<redacted>
+Content-Length: 0
+# location query parameter names: jwt, response-content-disposition, response-content-type, rscd, rsct, se, sig, ske, skoid, sks, skt, sktid, skv, sp, spr, sr, sv
+
+## hop 2 with a fake header 'Authorization: Bearer zz-slopguard-not-a-token' (HEAD, then GET of the 999-byte body)
+HTTP/1.1 200 OK
+Content-Length: 999
+Server: Windows-Azure-Blob/1.0 Microsoft-HTTPAPI/2.0
+X-Cache: HIT, HIT
+X-Cache-Hits: 2382, 1
+Content-Type: application/octet-stream
+HTTP/1.1 200 OK
+Content-Length: 999
+Server: Windows-Azure-Blob/1.0 Microsoft-HTTPAPI/2.0
+X-Cache: HIT, HIT
+X-Cache-Hits: 2382, 1
+Content-Type: application/octet-stream
+# GET body sha256 = 061476c21adaf5441516f96f185c1a4706a83cd6329b9b38762271b3d4a52fae (identical to fixtures/github-actions/gitleaks_8.30.1_checksums.txt and to the API 'digest' of asset 378333193)

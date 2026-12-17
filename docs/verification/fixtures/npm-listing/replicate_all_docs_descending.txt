@@ -1,0 +1,21 @@
+# Probed 2026-12-17 (server Date header shown below), curl -sS --max-time 20, User-Agent: slopguard-verification/0.1
+# Request: GET https://replicate.npmjs.com/registry/_all_docs?descending=true&limit=3
+# set-cookie values redacted
+
+HTTP/1.1 200 OK
+Date: Thu, 17 Dec 2026 03:35:29 GMT
+Content-Type: application/json
+Content-Length: 416
+Connection: keep-alive
+Server: cloudflare
+Accept-Ranges: bytes
+set-cookie: <redacted-by-slopguard-verification>
+last-modified: Thu, 17 Dec 2026 03:35:29 GMT
+expires: Thu, 17 Dec 2026 07:35:29 GMT
+Cache-Control: public, max-age=14400
+cf-cache-status: MISS
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+X-Content-Type-Options: nosniff
+CF-RAY: a6b2e0c6b9fd8e8a-DEL
+
+{"total_rows":4738442,"offset":0,"rows":[{"id":"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz","key":"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz","value":{"rev":"4-46dc8cad3cda6c92c08fff0d2995da9e"}},{"id":"zzzzzzzzzzzzzzzzz","key":"zzzzzzzzzzzzzzzzz","value":{"rev":"3-ca7c9820e8a5f2c290647c4034a08b5b"}},{"id":"zzzzzzzzzzzz","key":"zzzzzzzzzzzz","value":{"rev":"4-981f54b7ded479ae6609db28a888913e"}}]}

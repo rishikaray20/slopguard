@@ -1,0 +1,17 @@
+# npm not-found probe, 2026-12-17, npm 11.9.0 (node 24), Windows 11, Git Bash
+# scratch dir <scratch>/probes/npm-i17 (new) holding only package.json {"name":"zz-probe-root","version":"0.0.0","private":true} and an empty userconfig
+
+$ npm install --dry-run --ignore-scripts --no-audit --no-fund --no-update-notifier --userconfig ./empty.npmrc --cache ./cache --registry https://registry.npmjs.org/ zz-slopguard-probe-404
+exit code: 1
+--- stdout (empty) ---
+--- stderr ---
+npm error code E404
+npm error 404 Not Found - GET https://registry.npmjs.org/zz-slopguard-probe-404 - Not found
+npm error 404
+npm error 404  The requested resource 'zz-slopguard-probe-404@*' could not be found or you do not have permission to access it.
+npm error 404
+npm error 404 Note that you can also install from a
+npm error 404 tarball, folder, http url, or git url.
+npm error A complete log of this run can be found in: <path>
+
+package.json unchanged afterwards; no node_modules, no package-lock.json created.

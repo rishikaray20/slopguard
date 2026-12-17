@@ -1,0 +1,60 @@
+# Verifier re-probe, 2026-12-17 03:40 UTC (Date headers). curl 8.15.0, -sS --max-time 20, User-Agent: slopguard-verification/0.1, no token, no cookies, no -L.
+# Raw headers were written to a scratch directory outside the repository and deleted afterwards. A script (python -I) parsed them and printed ONLY derived values; no query value (sig, jwt, se, ...) was printed or saved, except sp/sr/spr, which are permission flags, not secrets.
+# 'se - Date(302)' = signed expiry minus the Date header of the 302 that issued the URL = remaining validity at issue time.
+
+## HEAD https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt
+status: HTTP/1.1 302 Found
+content-length: 0
+server: github.com
+date: Thu, 17 Dec 2026 03:40:01 GMT
+location (redacted): https://release-assets.githubusercontent.com/github-production-release-asset/119190187/b99b0689-ddf4-4162-9ddb-184c0ef8282e?<redacted>
+param names: jwt, response-content-disposition, response-content-type, rscd, rsct, se, sig, ske, skoid, sks, skt, sktid, skv, sp, spr, sr, sv
+se - Date(302) seconds: 3400
+ske - skt seconds: 3605
+sp: r  sr: b  spr: https
+
+## HEAD https://github.com/astral-sh/uv/releases/download/0.13.16/uv-installer.sh
+status: HTTP/1.1 302 Found
+content-length: 0
+server: github.com
+date: Thu, 17 Dec 2026 03:40:02 GMT
+location (redacted): https://release-assets.githubusercontent.com/github-production-release-asset/699532645/d183444d-8e2f-4f19-99a4-6f7fb14aa09b?<redacted>
+param names: jwt, response-content-disposition, response-content-type, rscd, rsct, se, sig, ske, skoid, sks, skt, sktid, skv, sp, spr, sr, sv
+se - Date(302) seconds: 3088
+ske - skt seconds: 3636
+sp: r  sr: b  spr: https
+
+## same HEAD again, a few seconds later: comparison of the two full Location values (boolean only)
+second Location identical to first (incl. signed query): True
+
+## GET https://api.github.com/repos/astral-sh/uv/releases/assets/888527388  (Accept: application/octet-stream, no -L)
+# curl -w: http=302 size_download=0
+status: HTTP/1.1 302 Found
+content-length: 0
+server: github.com
+date: Thu, 17 Dec 2026 03:40:18 GMT
+location (redacted): https://release-assets.githubusercontent.com/github-production-release-asset/699532645/d183444d-8e2f-4f19-99a4-6f7fb14aa09b?<redacted>
+param names: jwt, response-content-disposition, response-content-type, rscd, rsct, se, sig, ske, skoid, sks, skt, sktid, skv, sp, spr, sr, sv
+se - Date(302) seconds: 3152
+ske - skt seconds: 3625
+sp: r  sr: b  spr: https
+X-RateLimit-Limit: 60
+X-RateLimit-Resource: core
+
+## GET same API URL without the octet-stream Accept header
+# curl -w: http=200
+Content-Type: application/json; charset=utf-8
+body fields: id=888527388 name=uv-installer.sh size=71308 content_type=application/x-shellscript digest=sha256:dfc0f16c69c46a5c94a153d6f77c36705a272dbb98b0ec6ce5dcfc0d6bf3742a
+
+## HEAD https://github.com/astral-sh/uv/releases/latest/download/uv-installer.sh
+status: HTTP/1.1 302 Found
+content-length: 0
+server: github.com
+date: Thu, 17 Dec 2026 03:40:20 GMT
+location (redacted): https://github.com/astral-sh/uv/releases/download/0.13.17/uv-installer.sh
+
+## HEAD https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/zz-slopguard-probe-404
+HTTP/1.1 404 Not Found / Content-Type: text/plain; charset=utf-8 / Content-Length: 9 / Server: github.com / no Location
+
+## HEAD http://release-assets.githubusercontent.com/github-production-release-asset/699532645/d183444d-8e2f-4f19-99a4-6f7fb14aa09b  (plain http, NO query string)
+HTTP/1.1 200 OK / Content-Length: 71308 / Content-Type: application/octet-stream / Server: Windows-Azure-Blob/1.0 Microsoft-HTTPAPI/2.0 / X-Cache: HIT, HIT / Age: 3708 / no Location / no Strict-Transport-Security

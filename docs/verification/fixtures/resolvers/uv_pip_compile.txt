@@ -1,0 +1,42 @@
+# uv 0.13.16 'uv pip compile', 2026-12-17, empty temp dir; requirements on stdin
+$ echo idna | uv pip compile --no-build --no-header --no-annotate -
+exit=0
+--- stdout:
+idna==3.22
+--- stderr:
+Resolved 1 package in 3ms
+
+$ echo idna | uv pip compile --no-build --no-header --no-annotate --emit-index-url -
+exit=0
+--- stdout:
+--index-url https://pypi.org/simple
+
+idna==3.22
+--- stderr:
+Resolved 1 package in 4ms
+
+$ printf "idna\nrequests\n" | uv pip compile --no-build --no-header --emit-index-url -    (annotations on)
+exit=0
+--- stdout:
+--index-url https://pypi.org/simple
+
+certifi==2026.11.20
+    # via requests
+charset-normalizer==3.5.3
+    # via requests
+idna==3.22
+    # via requests
+requests==2.34.2
+urllib3==2.8.1
+    # via requests
+--- stderr:
+Resolved 5 packages in 206ms
+
+$ echo zz-slopguard-probe-404 | uv pip compile --no-build --no-header --no-annotate -
+exit=1
+--- stdout: (empty)
+--- stderr:
+error: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the package registry and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+
+# no files were written in the temp dir (output goes to stdout unless -o is given)

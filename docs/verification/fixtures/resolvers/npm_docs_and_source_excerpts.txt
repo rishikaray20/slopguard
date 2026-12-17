@@ -1,0 +1,327 @@
+# npm 11.9.0 bundled docs and source excerpts (C:/Program Files/nodejs/node_modules/npm/...), read 2026-12-17; pacote 21.1.0
+
+## docs/content/commands/npm-install.md lines 519-531
+ 519  #### `package-lock-only`
+ 520  
+ 521  * Default: false
+ 522  * Type: Boolean
+ 523  
+ 524  If set to true, the current operation will only use the `package-lock.json`,
+ 525  ignoring `node_modules`.
+ 526  
+ 527  For `update` this means only the `package-lock.json` will be updated,
+ 528  instead of checking `node_modules` and downloading dependencies.
+ 529  
+ 530  For `list` this means the output will be based on the tree described by the
+ 531  `package-lock.json`, rather than the contents of `node_modules`.
+
+## docs/content/commands/npm-install.md lines 550-578
+ 550  #### `ignore-scripts`
+ 551  
+ 552  * Default: false
+ 553  * Type: Boolean
+ 554  
+ 555  If true, npm does not run scripts specified in package.json files.
+ 556  
+ 557  Note that commands explicitly intended to run a particular script, such as
+ 558  `npm start`, `npm stop`, `npm restart`, `npm test`, and `npm run` will still
+ 559  run their intended script if `ignore-scripts` is set, but they will *not*
+ 560  run any pre- or post-scripts.
+ 561  
+ 562  
+ 563  
+ 564  #### `allow-git`
+ 565  
+ 566  * Default: "all"
+ 567  * Type: "all", "none", or "root"
+ 568  
+ 569  Limits the ability for npm to fetch dependencies from git references. That
+ 570  is, dependencies that point to a git repo instead of a version or semver
+ 571  range. Please note that this could leave your tree incomplete and some
+ 572  packages may not function as intended or designed.
+ 573  
+ 574  `all` allows any git dependencies to be fetched and installed. `none`
+ 575  prevents any git dependencies from being fetched and installed. `root` only
+ 576  allows git dependencies defined in your project's package.json to be fetched
+ 577  installed. Also allows git dependencies to be fetched for other commands
+ 578  like `npm view`
+
+## docs/content/commands/npm-install.md lines 636-648
+ 636  #### `dry-run`
+ 637  
+ 638  * Default: false
+ 639  * Type: Boolean
+ 640  
+ 641  Indicates that you don't want npm to make any changes and that it should
+ 642  only report what it would have done. This can be passed into any of the
+ 643  commands that modify your local installation, eg, `install`, `update`,
+ 644  `dedupe`, `uninstall`, as well as `pack` and `publish`.
+ 645  
+ 646  Note: This is NOT honored by other network related commands, eg `dist-tags`,
+ 647  `owner`, etc.
+ 648  
+
+## docs/content/using-npm/scripts.md lines 45-66
+  45  * Runs on local `npm install` without package arguments (runs with flags like `--production` or `--omit=dev`, but does not run when installing specific packages like `npm install express`)
+  46  * Runs AFTER `prepublishOnly` and `prepack`, but BEFORE `postpack`
+  47  * Runs for a package if it's being installed as a link through `npm install <folder>`
+  48  
+  49  * NOTE: If a package being installed through git contains a `prepare` script, its `dependencies` and `devDependencies` will be installed, and the prepare script will be run, before the package is packaged and installed.
+  50  
+  51  * As of `npm@7` these scripts run in the background.
+  52    To see the output, run with: `--foreground-scripts`.
+  53  
+  54  * **In workspaces, prepare scripts run concurrently** across all packages. If you have interdependent packages where one must build before another, consider using `--foreground-scripts` (which can be set in `.npmrc` with `foreground-scripts=true`) to run scripts sequentially, or structure your build differently.
+  55  
+  56  **prepublish** (DEPRECATED)
+  57  * Does not run during `npm publish`, but does run during `npm ci` and `npm install`.
+  58  See below for more info.
+  59  
+  60  **prepublishOnly**
+  61  * Runs BEFORE the package is prepared and packed, ONLY on `npm publish`.
+  62  
+  63  **prepack**
+  64  * Runs BEFORE a tarball is packed (on "`npm pack`", "`npm publish`", and when installing a git dependency).
+  65  * NOTE: "`npm run pack`" is NOT the same as "`npm pack`". "`npm run pack`" is an arbitrary user defined script name, whereas, "`npm pack`" is a CLI defined command.
+  66  
+
+## node_modules/@npmcli/config/lib/definitions/definitions.js lines 190-203
+ 190    'allow-git': new Definition('allow-git', {
+ 191      default: 'all',
+ 192      type: ['all', 'none', 'root'],
+ 193      description: `
+ 194        Limits the ability for npm to fetch dependencies from git references.
+ 195        That is, dependencies that point to a git repo instead of a version or semver range.
+ 196        Please note that this could leave your tree incomplete and some packages may not function as intended or designed.
+ 197  
+ 198        \`all\` allows any git dependencies to be fetched and installed.
+ 199        \`none\` prevents any git dependencies from being fetched and installed.
+ 200        \`root\` only allows git dependencies defined in your project's package.json to be fetched installed.  Also allows git dependencies to be fetched for other commands like \`npm view\`
+ 201    `,
+ 202      flatten,
+ 203    }),
+
+## node_modules/pacote/lib/fetcher.js lines 93-121
+  93      // command to run 'prepare' scripts on directories and git dirs
+  94      // To use pacote with yarn, for example, set npmBin to 'yarn'
+  95      // and npmCliConfig with yarn's equivalents.
+  96      this.npmBin = opts.npmBin || 'npm'
+  97  
+  98      // command to install deps for preparing
+  99      this.npmInstallCmd = opts.npmInstallCmd || ['install', '--force']
+ 100  
+ 101      // XXX fill more of this in based on what we know from this.opts
+ 102      // we explicitly DO NOT fill in --tag, though, since we are often
+ 103      // going to be packing in the context of a publish, which may set
+ 104      // a dist-tag, but certainly wants to keep defaulting to latest.
+ 105      this.npmCliConfig = opts.npmCliConfig || [
+ 106        `--cache=${dirname(this.cache)}`,
+ 107        `--prefer-offline=${!!this.preferOffline}`,
+ 108        `--prefer-online=${!!this.preferOnline}`,
+ 109        `--offline=${!!this.offline}`,
+ 110        ...(this.before ? [`--before=${this.before.toISOString()}`] : []),
+ 111        '--no-progress',
+ 112        '--no-save',
+ 113        '--no-audit',
+ 114        // override any omit settings from the environment
+ 115        '--include=dev',
+ 116        '--include=peer',
+ 117        '--include=optional',
+ 118        // we need the actual things, not just the lockfile
+ 119        '--no-package-lock-only',
+ 120        '--no-dry-run',
+ 121      ]
+
+## node_modules/pacote/lib/fetcher.js lines 472-497
+ 472  // possible values for allow: 'all', 'root', 'none'
+ 473  const canUseGit = (allow = 'all', isRoot = false) => {
+ 474    if (allow === 'all') {
+ 475      return true
+ 476    }
+ 477    if (allow !== 'none' && isRoot) {
+ 478      return true
+ 479    }
+ 480    return false
+ 481  }
+ 482  
+ 483  // Get an appropriate fetcher object from a spec and options
+ 484  FetcherBase.get = (rawSpec, opts = {}) => {
+ 485    const spec = npa(rawSpec, opts.where)
+ 486    switch (spec.type) {
+ 487      case 'git':
+ 488        if (!canUseGit(opts.allowGit, opts._isRoot)) {
+ 489          throw Object.assign(
+ 490            new Error(`Fetching${opts.allowGit === 'root' ? ' non-root' : ''} packages from git has been disabled`),
+ 491            {
+ 492              code: 'EALLOWGIT',
+ 493              package: spec.toString(),
+ 494            }
+ 495          )
+ 496        }
+ 497        return new GitFetcher(spec, opts)
+
+## node_modules/pacote/lib/git.js lines 152-213
+ 152    #prepareDir (dir) {
+ 153      return this[_.readPackageJson](dir).then(mani => {
+ 154        // no need if we aren't going to do any preparation.
+ 155        const scripts = mani.scripts
+ 156        if (!mani.workspaces && (!scripts || !(
+ 157          scripts.postinstall ||
+ 158            scripts.build ||
+ 159            scripts.preinstall ||
+ 160            scripts.install ||
+ 161            scripts.prepack ||
+ 162            scripts.prepare))) {
+ 163          return
+ 164        }
+ 165  
+ 166        // to avoid cases where we have an cycle of git deps that depend
+ 167        // on one another, we only ever do preparation for one instance
+ 168        // of a given git dep along the chain of installations.
+ 169        // Note that this does mean that a dependency MAY in theory end up
+ 170        // trying to run its prepare script using a dependency that has not
+ 171        // been properly prepared itself, but that edge case is smaller
+ 172        // and less hazardous than a fork bomb of npm and git commands.
+ 173        const noPrepare = !process.env._PACOTE_NO_PREPARE_ ? []
+ 174          : process.env._PACOTE_NO_PREPARE_.split('\n')
+ 175        if (noPrepare.includes(this.resolved)) {
+ 176          log.info('prepare', 'skip prepare, already seen', this.resolved)
+ 177          return
+ 178        }
+ 179        noPrepare.push(this.resolved)
+ 180  
+ 181        // the DirFetcher will do its own preparation to run the prepare scripts
+ 182        // All we have to do is put the deps in place so that it can succeed.
+ 183        return npm(
+ 184          this.npmBin,
+ 185          [].concat(this.npmInstallCmd).concat(this.npmCliConfig),
+ 186          dir,
+ 187          { ...process.env, _PACOTE_NO_PREPARE_: noPrepare.join('\n') },
+ 188          { message: 'git dep preparation failed' }
+ 189        )
+ 190      })
+ 191    }
+ 192  
+ 193    [_.tarballFromResolved] () {
+ 194      const stream = new Minipass()
+ 195      stream.resolved = this.resolved
+ 196      stream.from = this.from
+ 197  
+ 198      // check it out and then shell out to the DirFetcher tarball packer
+ 199      this.#clone(dir => this.#prepareDir(dir)
+ 200        .then(() => new Promise((res, rej) => {
+ 201          if (!this.Arborist) {
+ 202            throw new Error('GitFetcher requires an Arborist constructor to pack a tarball')
+ 203          }
+ 204          const df = new DirFetcher(`file:${dir}`, {
+ 205            ...this.opts,
+ 206            Arborist: this.Arborist,
+ 207            resolved: null,
+ 208            integrity: null,
+ 209          })
+ 210          const dirStream = df[_.tarballFromResolved]()
+ 211          dirStream.on('error', rej)
+ 212          dirStream.on('end', res)
+ 213          dirStream.pipe(stream)
+
+## node_modules/pacote/lib/git.js lines 297-311
+ 297    manifest () {
+ 298      if (this.package) {
+ 299        return Promise.resolve(this.package)
+ 300      }
+ 301  
+ 302      return this.spec.hosted && this.resolved
+ 303        ? FileFetcher.prototype.manifest.apply(this)
+ 304        : this.#clone(dir =>
+ 305          this[_.readPackageJson](dir)
+ 306            .then(mani => this.package = {
+ 307              ...mani,
+ 308              _resolved: this.resolved,
+ 309              _from: this.from,
+ 310            }))
+ 311    }
+
+## node_modules/pacote/lib/file.js lines 19-34
+  19    manifest () {
+  20      if (this.package) {
+  21        return Promise.resolve(this.package)
+  22      }
+  23  
+  24      // have to unpack the tarball for this.
+  25      return cacache.tmp.withTmp(this.cache, this.opts, dir =>
+  26        this.extract(dir)
+  27          .then(() => this[_.readPackageJson](dir))
+  28          .then(mani => this.package = {
+  29            ...mani,
+  30            _integrity: this.integrity && String(this.integrity),
+  31            _resolved: this.resolved,
+  32            _from: this.from,
+  33          }))
+  34    }
+
+## node_modules/pacote/lib/dir.js lines 30-37
+  30    #prepareDir () {
+  31      return this.manifest().then(mani => {
+  32        if (!mani.scripts || !mani.scripts.prepare) {
+  33          return
+  34        }
+  35        if (this.opts.ignoreScripts) {
+  36          return
+  37        }
+
+## node_modules/@npmcli/config/lib/set-envs.js lines 1-12
+   1  // Set environment variables for any non-default configs,
+   2  // so that they're already there when we run lifecycle scripts.
+   3  //
+   4  // See https://github.com/npm/rfcs/pull/90
+   5  
+   6  // Return the env key if this is a thing that belongs in the env.
+   7  // Ie, if the key isn't a @scope, //nerf.dart, or _private,
+   8  // and the value is a string or array.  Otherwise return false.
+   9  const envKey = (key, val) => {
+  10    return !/^[/@_]/.test(key) &&
+  11      (typeof envVal(val) === 'string') &&
+  12        `npm_config_${key.replace(/-/g, '_').toLowerCase()}`
+
+## node_modules/@npmcli/arborist/lib/arborist/reify.js lines 100-109
+ 100      // don't create missing dirs on dry runs
+ 101      if (!this.options.packageLockOnly && !this.options.dryRun) {
+ 102        // we do NOT want to set ownership on this folder, especially
+ 103        // recursively, because it can have other side effects to do that
+ 104        // in a project directory.  We just want to make it if it's missing.
+ 105        await mkdir(resolve(this.path), { recursive: true })
+ 106  
+ 107        // do not allow the top-level node_modules to be a symlink
+ 108        await this.#validateNodeModules(resolve(this.path, 'node_modules'))
+ 109      }
+
+## node_modules/@npmcli/arborist/lib/arborist/reify.js lines 262-270
+ 262      if (this.options.dryRun) {
+ 263        return
+ 264      }
+ 265  
+ 266      if (this.options.packageLockOnly) {
+ 267        // we already have the complete tree, so just audit it now,
+ 268        // and that's all we have to do here.
+ 269        return this[_submitQuickAudit]()
+ 270      }
+
+## node_modules/@npmcli/arborist/lib/arborist/build-ideal-tree.js lines 1200-1217
+1200    async #fetchManifest (spec) {
+1201      const options = {
+1202        ...this.options,
+1203        avoid: this.#avoidRange(spec.name),
+1204        fullMetadata: true,
+1205      }
+1206      // get the intended spec and stored metadata from yarn.lock file,
+1207      // if available and valid.
+1208      spec = this.idealTree.meta.checkYarnLock(spec, options)
+1209  
+1210      if (this.#manifests.has(spec.raw)) {
+1211        return this.#manifests.get(spec.raw)
+1212      } else {
+1213        log.silly('fetch manifest', spec.raw.replace(spec.rawSpec, redact(spec.rawSpec)))
+1214        const mani = await pacote.manifest(spec, options)
+1215        this.#manifests.set(spec.raw, mani)
+1216        return mani
+1217      }

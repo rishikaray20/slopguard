@@ -1,0 +1,197 @@
+# uv 0.13.16 help text and official docs excerpts, 2026-12-17
+## uv help (command list; no 'config' command; 'uv config' -> error: unrecognized subcommand 'config')
+Usage: uv [OPTIONS] <COMMAND>
+
+Commands:
+  auth                       Manage authentication
+  run                        Run a command or script
+  init                       Create a new project
+  add                        Add dependencies to the project
+  remove                     Remove dependencies from the project
+  version                    Read or update the project's version
+  sync                       Update the project's environment
+  lock                       Update the project's lockfile
+  export                     Export the project's lockfile to an alternate format
+  tree                       Display the project's dependency tree
+  format                     Format Python code in the project
+  check                      Run checks on the project
+  audit                      Audit the project's dependencies
+  tool                       Run and install commands provided by Python packages
+  python                     Manage Python versions and installations
+  pip                        Manage Python packages with a pip-compatible interface
+  venv                       Create a virtual environment
+  build                      Build Python packages into source distributions and wheels
+  publish                    Upload distributions to an index
+  workspace                  Inspect uv workspaces
+  cache                      Manage uv's cache
+  self                       Manage the uv executable
+  generate-shell-completion  Generate shell completion
+  help                       Display documentation for a command
+
+
+## uv help pip install: --no-build
+      --no-build
+          Don't build source distributions.
+
+          When enabled, uv will reuse cached wheels from previously built source distributions, but
+          operations that require building a source distribution will exit with an error. uv may
+          still build editable requirements, and their build backends may run arbitrary Python code.
+
+          Alias for `--only-binary :all:`.
+
+## uv help pip compile: --no-build, --format, --emit-index-url
+      --no-build
+          Don't build source distributions.
+
+          When enabled, uv will reuse cached wheels from previously built source distributions, but
+          operations that require building a source distribution will exit with an error. uv may
+          still build editable requirements, and their build backends may run arbitrary Python code.
+
+          Alias for `--only-binary :all:`.
+      --format <FORMAT>
+          The format in which the resolution should be output.
+
+      --emit-index-url
+          Include `--index-url` and `--extra-index-url` entries in the generated output file
+
+
+## uv help add: --no-build, --no-sync, --frozen
+      --no-build
+          Don't build source distributions.
+
+          When enabled, uv will reuse cached wheels from previously built source distributions, but
+          operations that require building a source distribution will exit with an error.
+          First-party packages, such as projects in the workspace, will still be built. uv will also
+          still build editable requirements, and their build backends may run arbitrary Python code.
+
+          [env: UV_NO_BUILD=]
+      --no-sync
+          Avoid syncing the virtual environment.
+
+          [env: UV_NO_SYNC=]
+      --frozen
+          Add dependencies without re-locking the project.
+
+          The project environment will not be synced.
+
+          [env: UV_FROZEN=]
+
+## uv help lock: --dry-run, --no-build
+      --dry-run
+          Perform a dry run, without writing the lockfile.
+
+          In dry-run mode, uv will resolve the project's dependencies and report on the resulting
+          changes, but will not write the lockfile to disk.
+
+      --no-build
+          Don't build source distributions.
+
+          When enabled, uv will reuse cached wheels from previously built source distributions, but
+          operations that require building a source distribution will exit with an error.
+          First-party packages, such as projects in the workspace, will still be built. uv will also
+          still build editable requirements, and their build backends may run arbitrary Python code.
+
+          [env: UV_NO_BUILD=]
+
+## https://docs.astral.sh/uv/reference/cli/ (HTTP 200, 1,234,429 bytes HTML). The --no-build paragraph below occurs on the page (uv add/lock/sync/... sections); 'arbitrary Python code' occurs 21 times. The phrase 'resolving will not run arbitrary Python code' does NOT occur.
+When enabled, uv will reuse cached wheels from previously built source distributions, but operations that require building a source distribution will exit with an error. First-party packages, such as projects in the workspace, will still be built. uv will also still build editable requirements, and their build backends may run arbitrary Python code.
+
+## https://docs.astral.sh/uv/reference/settings/ no-build / only-binary
+no-build
+Don't build source distributions.
+When enabled, uv will reuse cached wheels from previously built source distributions, but
+operations that require building a source distribution will exit with an error. First-party
+packages, such as projects in the workspace, will still be built. uv will also still build
+editable requirements, and their build backends may run arbitrary Python code.
+Default value: false
+Type: bool
+Example usage:
+only-binary
+Only use pre-built wheels; don't build source distributions.
+When enabled, uv will reuse cached wheels from previously built source distributions, but
+operations that require building a source distribution for the given packages will exit
+with an error. uv may still build editable requirements, and their build backends may run
+arbitrary Python code.
+Multiple packages may be provided. Disable binaries for all packages with :all:.
+Clear previously specified packages with :none:.
+
+## https://docs.astral.sh/uv/concepts/configuration-files/ (HTTP 200)
+Configuration files
+uv supports persistent configuration files at both the project- and user-level.
+Specifically, uv will search for a pyproject.toml or uv.toml file in the current directory, or
+in the nearest parent directory.
+If project-, user-, and system-level configuration files are found, the settings will be merged,
+with project-level configuration taking precedence over the user-level configuration, and user-level
+configuration taking precedence over the system-level configuration. (If multiple system-level
+configuration files are found, e.g., at both /etc/uv/uv.toml and $XDG_CONFIG_DIRS/uv/uv.toml,
+only the first-discovered file will be used, with XDG taking priority.)
+For example, if a string, number, or boolean is present in both the project- and user-level
+configuration tables, the project-level value will be used, and the user-level value will be
+ignored. If an array is present in both tables, the arrays are generally concatenated, with the
+project-level settings appearing earlier in the merged array. For
+tls-ca-store, the project selection replaces the entire
+user selection so that uv only trusts the requested stores.
+Settings provided via environment variables take precedence over persistent configuration, and
+settings provided via the command line take precedence over both.
+uv accepts a --no-config command-line argument which, when provided, disables the discovery of any
+persistent configuration.
+uv also accepts a --config-file command-line argument, which accepts a path to a uv.toml to use
+as the configuration file. When provided, this file will be used in place of any discovered
+configuration files (e.g., user-level configuration will be ignored).
+
+## https://docs.astral.sh/uv/concepts/projects/dependencies/ (HTTP 200)
+Important
+When using a directory as a path dependency, uv will attempt to build and install the target as
+a package by default. See the virtual dependency documentation for
+details.
+uv uses editable installation for workspace packages by default.
+By default, dependencies are never virtual.
+A dependency with a path source can be virtual if it explicitly sets
+tool.uv.package = false. Without this setting, uv treats
+the path dependency as a normal package and will attempt to build it, even if the project does not
+declare a build system.
+
+## Hidden flag --show-settings (NOT in any --help output or the fetched docs pages; observed only):
+$ echo idna | UV_INDEX_URL=https://example.invalid/simple uv pip compile --show-settings --no-build -
+exit=0; prints 220 lines of Rust Debug-formatted structs to stdout and does not resolve. Excerpts:
+GlobalSettings {
+    required_version: None,
+    quiet: 0,
+    ...
+    settings: PipSettings {
+        index_options: IndexLocations {
+            indexes: [
+                Index {
+                    name: None,
+    ...
+                                query: None,
+                                fragment: None,
+                            },
+                            given: Some(
+                                "https://example.invalid/simple",
+                            ),
+    ...
+                    publish_url: None,
+                    authenticate: Auto,
+                    ignore_error_codes: None,
+    ...
+        build_options: BuildOptions {
+            no_binary: None,
+            no_build: All,
+        },
+
+## Verifier re-check 2026-12-17: same --show-settings command (new empty temp dir) -> exit=0, 220 lines; lines 90-102 verbatim:
+                            given: Some(
+                                "https://example.invalid/simple",
+                            ),
+                            expanded: false,
+                            force_relative: false,
+                        },
+                    ),
+                    artifact_base_url: None,
+                    explicit: false,
+                    default: true,
+                    origin: Some(
+                        Cli,
+                    ),
+## Verifier re-fetch 2026-12-17 (HTTP 200 each): 'show-settings' occurs 0 times in the raw HTML of reference/cli/, reference/settings/, concepts/configuration-files/, concepts/projects/dependencies/; 'resolving will not run' 0 times; 'arbitrary Python code' 21 times on reference/cli/ (tags stripped).

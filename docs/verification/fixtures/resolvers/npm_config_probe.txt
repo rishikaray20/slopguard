@@ -1,0 +1,41 @@
+# npm 11.9.0 config probes, 2026-12-17, fresh temp dirs (user name replaced by <user>)
+## dir without .npmrc
+$ npm config get registry
+https://registry.npmjs.org/
+exit=0
+$ npm config ls --json  -> JSON object with 169 keys (flat, key -> value; no source/origin info). Registry-related keys:
+{"omit-lockfile-registry-resolved": false, "registry": "https://registry.npmjs.org/", "replace-registry-host": "npmjs"}
+
+## dir with package.json and project .npmrc containing: @zzprobe:registry=https://example.invalid/
+$ npm config get registry
+https://registry.npmjs.org/
+$ npm config get @zzprobe:registry
+https://example.invalid/
+$ npm config ls --json -> 170 keys; scope/registry keys:
+{"@zzprobe:registry": "https://example.invalid/", "omit-lockfile-registry-resolved": false, "registry": "https://registry.npmjs.org/", "replace-registry-host": "npmjs"}
+$ npm config ls   (text form, shows the source file of each non-default value)
+; "builtin" config from C:\Program Files\nodejs\node_modules\npm\npmrc
+
+prefix = "C:\\Users\\<user>\\AppData\\Roaming\\npm"
+
+; "project" config from C:\Users\<user>\AppData\Local\Temp\claude\s\121408549918\scratchpad\probes\npm-b4\with-npmrc\.npmrc
+
+@zzprobe:registry = "https://example.invalid/"
+
+; node bin location = C:\Program Files\nodejs\node.exe
+; node version = v24.14.0
+; npm local prefix = C:\Users\<user>\AppData\Local\Temp\claude\s\121408549918\scratchpad\probes\npm-b4\with-npmrc
+; npm version = 11.9.0
+; cwd = C:\Users\<user>\AppData\Local\Temp\claude\s\121408549918\scratchpad\probes\npm-b4\with-npmrc
+; HOME = C:\Users\<user>
+; Run `npm config ls -l` to show all defaults.
+
+## same dir, .npmrc additionally containing: //example.invalid/:_authToken=zz-fake-token-not-a-secret
+-> npm config ls --json: scope/registry keys = {"@zzprobe:registry": "https://example.invalid/", "registry": "https://registry.npmjs.org/"}  (the //example.invalid/:_authToken key is ABSENT from --json)
+-> npm config ls (text): //example.invalid/:_authToken = (protected)
+-> npm config get //example.invalid/:_authToken: exit=1, "npm error The //example.invalid/:_authToken option is protected, and cannot be retrieved in this way"
+
+## environment override
+$ npm_config_registry=https://example.invalid/env/ npm config get registry
+https://example.invalid/env/
+-> also reflected in npm config ls --json .registry; text form labels it: ; "env" config from environment

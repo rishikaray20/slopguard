@@ -1,0 +1,215 @@
+# Source: https://github.com/orgs/community/discussions/152515 ("npm replication API changes and migration guide", opened by monishcm, Feb 26, 2025; linked from the 2025-02-27 GitHub changelog)
+# Fetched 2026-12-17 with curl -sS --max-time 20 -L, User-Agent: slopguard-verification/0.1 -> HTTP 200 (1,332,922 bytes HTML)
+# Excerpt: HTML converted to text; page chrome removed. Part 1 = the announcement body (verbatim text lines). Part 2 = selected replies, UI noise lines filtered out.
+
+## Part 1: announcement body
+ monishcm
+ Feb 26, 2025
+Overview
+As part of our ongoing improvements, we are making changes to our replication API services. This is to ensure availability and performance of our feeds. Moving forward, only a limited set of API endpoints will be supported. Additionally, requests to 
+skimdb.npmjs.com will now be redirected to 
+replicate.npmjs.com via a 
+301 Moved Permanently response. All other endpoints will be deprecated and return a 
+404 Not Found response.
+To facilitate a seamless transition, the new endpoints will be available starting 
+Tuesday, March 18, 2025 (12:00 UTC), operating in parallel with the existing endpoints. The existing endpoints will be fully deprecated on 
+Thursday, May 29, 2025 (12:00 UTC). During the transition period, you may access the new endpoints by including the 
+npm-replication-opt-in header with the value 
+true in your requests (wherein they will be ignored thereafter)
+Supported Endpoints
+Going forward, the following API endpoints will be supported (with some limitations):
+GET https://replicate.npmjs.com/registry/_changes
+GET/POST https://replicate.npmjs.com/registry/_all_docs
+HEAD/GET https://replicate.npmjs.com/
+Changes and Limitations
+Each supported endpoint will now have a limited set of supported parameters. Requests using unsupported parameters will not function as expected.
+_changes Endpoint
+The 
+_changes endpoint will continue to function for paginating through package changes. The following parameters will be supported:
+Supported Parameters
+doc_ids
+descending
+last-event-id (and 
+Last-Event-ID header)
+limit
+since
+Deprecated Parameters
+The following parameters will no longer be supported:
+conflicts
+feed
+filter
+heartbeat
+include_docs
+attachments
+att_encoding_info
+style
+timeout
+view
+seq_interval
+Behavioral Changes
+Supplying 
+doc_ids will now behave as if 
+filter=_doc_ids is also supplied.
+feed will behave as if 
+normal was passed.
+style will behave as if 
+main_only was passed.
+_all_docs Endpoint
+The 
+_all_docs endpoint will continue to support both 
+GET and 
+POST methods for paginating through packages in the registry.
+Supported Parameters
+descending
+endkey, 
+end_key, 
+endkey_docid, 
+end_key_doc_id
+startkey, 
+start_key, 
+startkey_docid, 
+start_key_doc_id
+inclusive_end
+key
+keys
+limit
+Deprecated Parameters
+The following parameters will no longer be supported:
+conflicts
+group
+group_level
+include_docs
+attachments
+att_encoding_info
+reduce
+stable
+stale
+update
+update_seq
+sorted (The results are always sorted)
+skip (Use 
+startkey, 
+start_key, 
+startkey_docid, 
+start_key_doc_id instead)
+Root Endpoint (
+/)
+The root endpoint will continue to supply the following parameters in JSON output:
+db_name
+engine
+doc_count
+update_seq
+Important Notes
+include_docs Deprecation and Direct packument Access
+The 
+include_docs parameter will not be supported in any endpoint. Users should instead fetch package metadata directly from 
+https://registry.npmjs.org/<package-name> to ensure consistency.
+Note: Users should transition from fetching package metadata from 
+https://replicate.npmjs.com/ to 
+https://registry.npmjs.org/<package-name>. 
+https://replicate.npmjs.com/ will no longer be supported for fetching packuments.
+limit Parameter
+The 
+limit parameter will have a default value of 1000 and a maximum value of 10000 across all endpoints.
+Streaming Responses
+Support for streaming responses via 
+feed=longpoll, 
+feed=continuous, and 
+feed=eventsource will be removed. Users should implement manual pagination using sequence IDs via the 
+since parameter.
+Migration Steps
+Update API Endpoints: Ensure all API requests are directed to 
+https://replicate.npmjs.com/registry/ instead of 
+skimdb.npmjs.com/.
+Adjust Query Parameters: Remove unsupported parameters and update requests accordingly.
+Fetch Metadata Separately: Use 
+https://registry.npmjs.org/<package_name> instead of 
+include_docs for retrieving package metadata.
+Implement Pagination: Switch from streaming responses to manual pagination using 
+since.
+Enforce New Rate Limits: Ensure that 
+limit values in requests adhere to the new default (1000) and maximum (10000) constraints.
+Timelines for the migration
+The newly migrated endpoints will be accessible beginning 
+Tuesday, March 18, 2025 (12:00 UTC). These endpoints will operate concurrently with the existing endpoints until the latter are deprecated on 
+Thursday, May 29, 2025 (12:00 UTC). To access the new endpoints, please include the 
+npm-replication-opt-in header with the value 
+true in your requests (the header will be ignored thereafter).
+Brownout Phases for Testing
+A series of brownout phases will begin on 
+Wednesday, April 02, 2025 (12:00 UTC), and continue until the complete deprecation of the old endpoints on 
+
+## Part 2: selected replies
+ monishcm
+ Apr 10, 2025
+ Author
+An update we will not support 
+skip as it causes issues within our backend. Please use 
+startkey, 
+start_key, 
+startkey_docid, 
+start_key_doc_id instead. 
+startkey provides more stable paging, should packages get added or removed in-between requests. You can't get a duplicate result if you use 
+startkey, unlike 
+skip.
+ p-brito
+ Apr 10, 2025
+Hi, I'm getting "BadRequest" while using the "sorted" parameter in the _all_docs endpoint.
+ monishcm
+ Apr 10, 2025
+ Author
+I just updated the guide. 
+sorted will not be supported as the responses are always sorted. Let me know if you find issues with that and we can see how to help you out.
+ MartinKolarik
+ Jul 1, 2025
+It seems that sometimes packages are deleted from the registry in such a way that this change is not visible in the replication feed. When iterating all available changes, I came across 27k packages in total, which should exist according to the replication API (there are valid changes for them, and no 
+delete events), but the registry returns a 404 error for them.
+This happens even when retrying after several days - there are no new events in the feed, and the registry still returns a 404. Example of a few such packages:
+@akashi_sai/vue-highcharts, seq 9695661
+@akir2004/randomid-generator, seq 9695913
+@aklesky/runtime, seq 9696014
+ jumoel
+ Jul 2, 2025
+Thanks for the report! I've updated the data in question and will try to figure out where the inconsistencies originated from.
+ shmam
+ Jul 10, 2025
+Hi @AlisonZXQ! 👋 😄
+Both 
+https://replicate.npmjs.com/registry/_changes and 
+https://replicate.npmjs.com/_changes point to the same endpoint, so you can either one.
+As far as missing packages, if you have specific package names that you see are missing from the replication feed please share and I can look into this.
+ jhiesey
+ Sep 19, 2025
+Is the replication feed down/blocked? I get a Cloudflare 403 page when running 
+curl 'https://replicate.npmjs.com/registry/_changes?since=76667109&limit=100'.
+It does load from Chrome, but the whole point of this endpoint is to be used programmatically
+ michelleqyun
+ Sep 19, 2025
+I'm seeing the same issue
+ rakovskij-stanislav
+ Sep 19, 2025
+Hi! Started to see this behaviour several hours ago, sent a ticket to npm support
+ rakovskij-stanislav
+ Sep 20, 2025
+Extra information: resolved at 17:12 UTC+0.
+The message from support:
+GitHub (GitHub Support) 
+Sep 19, 2025, 5:30 PM UTC 
+Hello, 
+Thanks for reaching out to npm Support and reporting this.
+We've reached out to our team regarding the Cloudflare block. 
+The issue has been resolved.
+Could you please try again?
+Please let us know how it goes.
+Thanks so much.
+Kind regards,
+YL
+GitHub Support - Supporting the npm registry
+
+# Latest dated entry visible in the fetched HTML: Jan 29, 2026 (a moderator note). No npm staff reply dated after Sep 2025 was found in the fetched page; GitHub may not render all 182 comments/replies in one HTML response.
+
+# ---- Added by the verifier (re-fetch of the same page, 2026-12-17, HTTP 200, 1,332,593 bytes; tags stripped) ----
+# Supports the npm-listing.md section 1 remark about CouchDB; this is a non-staff user comment:
+ Clashsoft
+ Aug 12, 2025
+Unfortunately there is no indication of these endpoints being related to CouchDB in any way other than historical any more.

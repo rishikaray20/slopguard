@@ -143,16 +143,61 @@ npm error A complete log of this run can be found in: <path>
 | I8 | pip wording may read "Could not find a final version ..." under only-final release control | VERIFIED (source) |
 | I9 | npm aliases `add, i, in, ins, inst, insta, instal, isnt, isnta, isntal, isntall` | VERIFIED (v11 + v12 docs) |
 | I10 | npm alias spec `alias@npm:real@ver`, scopes `@scope/name`, tarball URLs (`http(s)://`), git specs (`github:`, `gist:`, `bitbucket:`, `gitlab:`, `user/repo`, `git+https`, `git+ssh`, `git://`), folders, dist-tags | VERIFIED |
-| I11 | `file:` specs on the npm CLI | UNVERIFIED for `npm install file:...` (docs only mention `file:` dependencies in package.json/`--install-links`; yarn documents `file:` explicitly) |
+| I11 | `file:` specs on the npm CLI | VERIFIED (re-checked 2026-12-17: `npm install --dry-run file:./folder` works on npm 11.9.0, and the bundled npm-package-arg treats any `file:` prefix as a file/directory spec. The npm-install usage list still does not mention `file:`; see the re-check section) |
 | I12 | Bare `npm install` reads package.json | VERIFIED |
 | I13 | `-D/--save-dev`, `-O`, `-E`, `-P`, `--no-save`, `-g` flags | VERIFIED |
 | I14 | `npx <pkg>` installs missing packages into the cache after a prompt (`--yes`/`--no`); `npm exec` alias `x`; npx `-p` = `--package` | VERIFIED |
 | I15 | npm E404 output: `npm error code E404` / `npm error 404 Not Found - GET https://registry.npmjs.org/x - Not found`, exit code 1 | VERIFIED (observed npm 11.9.0 + source) |
 | I16 | npm E404 detail sentence `'x@*' is not in this registry.` | UNVERIFIED for current npm: true only for npm < 11.5.0. From 11.5.0 the sentence is `The requested resource 'x@*' could not be found or you do not have permission to access it.` (observed) |
-| I17 | npm < 10 prefix `npm ERR!` | UNVERIFIED (not re-checked) |
+| I17 | npm < 10 prefix `npm ERR!` | VERIFIED, with a correction (re-checked 2026-12-17): `npm ERR!` was used up to and including **npm 10.5.x**. `npm error` starts at **npm 10.6.0** (2024-04-25). Source: changelog + code; old npm not run |
 | I18 | uv `uv add` / `uv pip install` syntax and options as listed; `uvx` = `uv tool run` | VERIFIED (docs) |
-| I19 | uv not-found error text / exit code | UNVERIFIED |
+| I19 | uv not-found error text / exit code | VERIFIED (re-checked 2026-12-17, uv 0.13.16: exit 1, `error: No solution found when resolving dependencies` / `  cause: Because X was not found in the package registry and you require X, we can conclude that your requirements are unsatisfiable.`) |
 | I20 | yarn add (Berry + Classic) syntax, `@npm:` aliases, `file:`/`link:`, git specs, `-D/-P/-O/-E/-T` | VERIFIED (docs) |
 | I21 | pnpm add / install syntax, `i` alias, `-D/-O/-E/-g`, `npm:`/`jsr:`/`workspace:` | VERIFIED (docs) |
 | I22 | pnpm can add PyPI and Cargo packages (`pypi:`, `crate:`, `pkg:pypi/...` purls) | VERIFIED (docs; not run) |
 | I23 | yarn / pnpm not-found error strings and exit codes | UNVERIFIED (not run; not researched) |
+
+## Re-check 2026-12-17: I19 (uv), I11 (`npm install file:`), I17 (npm error prefix)
+
+Environment: Windows 11, Git Bash, uv 0.13.16 (user-scope install, now on PATH), npm 11.9.0 / Node 24. Every probe ran in a new, empty scratch directory outside the repository. Only fake names were used (`zz-slopguard-probe-*`). Dry runs only, with `--ignore-scripts` for npm. Nothing was installed.
+
+Sources:
+- Live probes (commands below).
+- Bundled npm docs: `C:/Program Files/nodejs/node_modules/npm/docs/content/commands/npm-install.md`, `using-npm/package-spec.md`, `configuring-npm/package-json.md`, `commands/npm-ping.md`. Bundled parser: `node_modules/npm/node_modules/npm-package-arg` 13.0.2 `lib/npa.js`.
+- npm/cli `CHANGELOG.md` at tag v10.9.2, `lib/utils/display.js` at v9.9.4, v10.5.2 and v10.6.0, `package.json` at v10.5.2 and v10.6.0. npm/npmlog v7.0.1 `lib/log.js` (raw.githubusercontent.com).
+
+### I19: uv "not found"
+
+```
+$ UV_NO_CONFIG=1 uv venv --no-config .venv -q
+$ UV_NO_CONFIG=1 uv pip install --no-config --python .venv --dry-run --no-build --no-cache zz-slopguard-probe-404
+exit code: 1, stdout empty, stderr:
+error: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the package registry and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+```
+The `cause:` line is indented by two spaces. stderr was not a TTY, so it contains no ANSI codes. Match on `was not found in the package registry`. Fixture: `fixtures/installers/uv_pip_install_notfound_0.13.16.txt`.
+
+### I11: `file:` specs on the npm command line
+
+- Docs: in `npm-install.md`, `file:` appears only under `install-links` ("When set file: protocol dependencies will be packed and installed as regular dependencies instead of creating a symlink"). The usage list documents `npm install <folder>` but has no `file:` form. `package-json.md` uses `file:` in dependency examples (`"dyl": "file:../dyl"`).
+- Parser: in `npa.js`, `isFileSpec()` returns true for any spec where `spec.toLowerCase().startsWith('file:')`. That spec is resolved by `fromFile`, with type `file` for `.tgz/.tar.gz/.tar` and `directory` otherwise.
+- Probe: `npm install --dry-run --ignore-scripts ... file:./zz-slopguard-probe-local` (the folder holds only a `package.json`) returned **exit 0** and printed `add zz-slopguard-probe-local 0.0.1` / `added 1 package in 1s`. For a folder that does not exist, npm printed `npm error code ENOENT` ... `Could not read package.json` (Git Bash showed exit code 127, cause not investigated).
+- Effect on the shim: an argument that starts with `file:` (or `name@file:...`) is a local spec, not a registry name. Fixture: `fixtures/installers/npm_install_file_spec_11.9.0.txt`.
+
+### I17: `npm ERR!` vs `npm error`
+
+- npm/cli CHANGELOG, **10.6.0 (2024-04-25)**: "use name of level instead of label for logging prefixes (#7414)" and "do all ouput over proc-log events (#7373)".
+- v9.9.4 and v10.5.2 `display.js` call `require('npmlog')` with `heading = 'npm'`. v10.5.2 `package.json` depends on `"npmlog": "^7.0.1"`. npmlog v7.0.1 defines `log.addLevel('error', 5000, { fg: 'red', bg: 'black' }, 'ERR!')`. So npm up to 10.5.x prints `npm ERR! ...`.
+- v10.6.0 `display.js` builds the prefix from `this.#heading` and the level **name** (`error`), and v10.6.0 `package.json` no longer depends on npmlog. So npm 10.6.0 and later prints `npm error ...`.
+- Live npm 11.9.0 probe (`npm install --dry-run --ignore-scripts zz-slopguard-probe-404` in a temp dir that holds a `package.json`): exit 1, and every error line starts with `npm error` (`npm error code E404`, `npm error 404 Not Found - GET https://registry.npmjs.org/zz-slopguard-probe-404 - Not found`, ...). This matches I15.
+- Note: the bundled npm 11.9.0 `npm-ping.md` still shows an old `npm ERR! code E404` example. That is stale documentation, not current output.
+- Effect on the shim: accept both prefixes, `npm ERR!` for npm <= 10.5.x and `npm error` for npm >= 10.6.0. Fixtures: `fixtures/installers/npm_error_prefix_sources.txt`, `fixtures/installers/npm_install_notfound_11.9.0.txt`.
+
+| ID | Claim | Verdict | Notes |
+|---|---|---|---|
+| I19 | uv not-found error text / exit code | **VERIFIED** | uv 0.13.16, `uv pip install --dry-run`: exit 1; text above. `uv add` was not probed |
+| I11 | `file:` specs on the npm CLI | **VERIFIED** | Observed (npm 11.9.0 dry run) + bundled parser. The npm-install usage docs do not list `file:` |
+| I17 | npm < 10 prefix `npm ERR!` | **VERIFIED** (corrected) | `npm ERR!` up to npm 10.5.x, `npm error` from 10.6.0. From source and changelog; no pre-10.6 npm was run |
+| I23 | yarn / pnpm not-found error strings and exit codes | **UNVERIFIED** (unchanged) | Not re-checked. yarn and pnpm are not installed, and fetching them with npx is outside this task's rules. Owner command (D19): in an empty temp dir, `npx --yes yarn@1 add zz-slopguard-probe-404` and `npx --yes pnpm@10 add zz-slopguard-probe-404` |
+
+Verifier re-check (2026-12-17, independent pass): all three probes were re-run in new scratch directories. uv 0.13.16 gave exit 1 with the same two stderr lines and empty stdout. npm 11.9.0 gave exit 1 and the same `npm error` lines for `zz-slopguard-probe-404`. `file:./zz-slopguard-probe-local` gave exit 0 with `add zz-slopguard-probe-local 0.0.1`. No `node_modules` or lockfile was created, and the uv venv `site-packages` stayed empty. The missing-folder case again showed exit 127 in Git Bash, with `npm error errno -4058`. The bundled npm-package-arg is 13.0.2, and `isFileSpec` is as quoted. The npm/cli sources were re-fetched and match: CHANGELOG 10.6.0 (2024-04-25) has #7414. v9.9.4 and v10.5.2 `display.js` require npmlog, and v9.9.4 bundles npmlog 7.0.1 with the `'ERR!'` label. v10.6.0 has no npmlog. I11, I17 and I19 stay VERIFIED.

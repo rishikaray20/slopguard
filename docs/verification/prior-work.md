@@ -52,7 +52,7 @@ Other useful numbers from Sec. 5.1: GPT-4 Turbo had the lowest rate (3.59%). Dee
 |---|---|---|
 | Accepted at SCORED '26 | https://scored.dev/accepted_submissions/ lists it first under "Research Papers" | VERIFIED |
 | Venue facts | SCORED 2026 = "conference on Software Supply Chain Offensive Research and Ecosystem Defenses", **held 2026-10-06 as part of OpenSSF Community Day Europe** (Linux Foundation event; the program links events.linuxfoundation.org). The site says SCORED is hosted "as part of OpenSSF and in cooperation with ACM" and that it publishes proceedings. Earlier editions (2022-2025) were ACM workshops co-located with CCS | VERIFIED |
-| "ACM SCORED 2026" proceedings / DOI | Crossref has SCORED proceedings for 2022-2025 (e.g. 2025: DOI 10.1145/3733827) but **no 2026 volume and no record for this paper** (query saved as `crossref_churilov.json`). The paper also does not appear in the presented program on https://scored.dev/program/ | **UNVERIFIED** (no ACM DOI or page numbers; it may not be in ACM DL yet). Tracked as DEFERRED D17 (`VERIFY` note in paper/references.bib) |
+| "ACM SCORED 2026" proceedings / DOI | Crossref has SCORED proceedings for 2022-2025 (e.g. 2025: DOI 10.1145/3733827) but **no 2026 volume and no record for this paper** (query saved as `crossref_churilov.json`). The paper also does not appear in the presented program on https://scored.dev/program/ | **UNVERIFIED** (no ACM DOI or page numbers; it may not be in ACM DL yet). Tracked as DEFERRED D17 (`VERIFY` note in paper/references.bib). Re-checked 2026-12-17 (section 4): still no record |
 | arXiv | https://arxiv.org/abs/2605.17062: v1 2026-05-16, v2 2026-06-11, v3 2026-08-09, **v4 2026-11-09**. Single author. Saved `arxiv_2605.17062.xml`, `arxiv_2605.17062_abstract_v4.txt` | VERIFIED |
 | Five frontier models | v1-v3 abstract: Claude Sonnet 4.6, Claude Haiku 4.5, GPT-5.4-mini, Gemini 2.5 Pro, DeepSeek V3.2; 199,845 prompts (v4: 199,840 generations) | VERIFIED |
 | Rates 3.6-5.0% of mentions | **v4 abstract only**: "Hallucination rates are 3.6-5.0% of package mentions (2.2-3.4% of generations)" | VERIFIED for arXiv v4, **not** for the SCORED version (see below) |
@@ -70,3 +70,30 @@ Secondary coverage (not used as evidence for numbers): Socket blog https://socke
 ## 3. BibTeX
 
 See `fixtures/prior-work/refs.bib`. Entries: `spracklen2025package` (fully verified), `spracklen2025package_arxiv`, `spracklen2025package_artifact` (Zenodo), `churilov2026range` (SCORED; has a `note = {VERIFY: ...}` field for the missing DOI/pages and the version caveat), `churilov2026range_arxiv` (v4).
+
+## 4. Re-check 2026-12-17: ACM DOI and pages of Churilov, SCORED '26 (DEFERRED D17)
+
+Sources (fetched 2026-12-17, `curl -sS --max-time 20 -A "slopguard-verification/0.1"`):
+- Crossref REST API `https://api.crossref.org/works`: five queries (exact title, author + topic, container title "SCORED" since 2026-01-01, title words since 2026-01-01, and SCORED proceedings volumes under prefix 10.1145).
+- arXiv API `https://export.arxiv.org/api/query?id_list=2605.17062` (the `journal_ref` and `doi` fields).
+- ACM Digital Library search `https://dl.acm.org/action/doSearch?AllField=Churilov+package+hallucinations`.
+- https://scored.dev/accepted_submissions/.
+- WebSearch for the exact title plus "SCORED 2026 doi 10.1145".
+
+Observations:
+- Crossref: neither the title query nor the author query returns the paper. The top hits are unrelated: an ACS supporting-information record, IEEE hallucination papers, and a news item. A `container-title=SCORED` query filtered to 2026 returns `total-results 0`. Crossref has SCORED proceedings volumes only for **2022 (10.1145/3560835), 2023 (10.1145/3605770), 2024 (10.1145/3689944) and 2025 (10.1145/3733827)**. There is no 2026 volume.
+- arXiv 2605.17062 has **no `<arxiv:journal_ref>` and no `<arxiv:doi>`** element. The comment still reads "Supersedes v1-v3 and the SCORED '26 version" (v4, updated 2026-11-09T17:07:41Z).
+- ACM DL search answered **403** with a Cloudflare "Just a moment..." challenge page, so it cannot be searched from a script.
+- scored.dev lists the title but gives no DOI, page numbers or dl.acm.org link.
+- WebSearch: no relevant result.
+
+Fixture: `fixtures/prior-work/crossref_churilov_2026-12-17.txt` (query URLs, totals, returned DOIs/titles/pages, arXiv fields, ACM status).
+
+| ID | Claim | Verdict | Notes |
+|---|---|---|---|
+| PW-S1 | Churilov, SCORED '26 has an ACM DOI and page numbers | **UNVERIFIED** | No Crossref record, no 2026 SCORED volume in Crossref, no arXiv journal-ref/DOI; ACM DL search blocked (403). Keep the `VERIFY` note in `paper/references.bib` and cite arXiv:2605.17062v4 |
+
+Owner action (D17): open `https://dl.acm.org/action/doSearch?AllField=%22The+Range+Shrinks%22` in a browser. Then re-run `curl -sS --max-time 20 -A "slopguard-verification/0.1" "https://api.crossref.org/works?query.bibliographic=The+Range+Shrinks+the+Threat+Remains&filter=prefix:10.1145&rows=5"` until a `10.1145/...` record with a `page` field appears.
+
+
+Verifier re-check (2026-12-17, independent pass): the owner command above returned 200 with only unrelated 10.1145 records. `query.container-title=SCORED` from 2026-01-01 still returned `total-results` 0. The arXiv API entry for 2605.17062 still has no `journal_ref` or `doi`, and its comment still says "Supersedes v1-v3 and the SCORED '26 version". PW-S1 stays UNVERIFIED.

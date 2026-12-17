@@ -1,0 +1,16 @@
+# npm downloads API, scoped package name encodings, 2026-12-17 (UA slopguard-verification/0.1)
+
+## GET https://api.npmjs.org/downloads/point/last-week/@types%2Fnode -> 200
+Content-Type: application/json; charset=utf-8
+Cache-Control: public, max-age=300
+{"downloads":745201952,"start":"2026-12-09","end":"2026-12-15","package":"@types/node"}
+
+## GET https://api.npmjs.org/downloads/point/last-week/@types/node -> 200
+Content-Type: application/json; charset=utf-8
+Cache-Control: public, max-age=300
+{"downloads":745201952,"start":"2026-12-09","end":"2026-12-15","package":"@types/node"}
+
+## GET https://api.npmjs.org/downloads/point/last-week/%40types%2Fnode -> 200
+Content-Type: application/json; charset=utf-8
+Cache-Control: public, max-age=300
+{"downloads":745201952,"start":"2026-12-09","end":"2026-12-15","package":"@types/node"}

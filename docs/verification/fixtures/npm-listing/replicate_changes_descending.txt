@@ -1,0 +1,21 @@
+# Probed 2026-12-17 (server Date header shown below), curl -sS --max-time 20, User-Agent: slopguard-verification/0.1
+# Request: GET https://replicate.npmjs.com/registry/_changes?descending=true&limit=3
+# set-cookie values redacted
+
+HTTP/1.1 200 OK
+Date: Thu, 17 Dec 2026 03:35:30 GMT
+Content-Type: application/json
+Content-Length: 349
+Connection: keep-alive
+Server: cloudflare
+Accept-Ranges: bytes
+set-cookie: <redacted-by-slopguard-verification>
+last-modified: Thu, 17 Dec 2026 03:35:30 GMT
+expires: Thu, 17 Dec 2026 07:35:30 GMT
+Cache-Control: public, max-age=14400
+cf-cache-status: EXPIRED
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+X-Content-Type-Options: nosniff
+CF-RAY: a6b2e0cc994a5477-DEL
+
+{"results":[{"seq":153279239,"id":"synthfide-mcp","changes":[{"rev":"6-f4619650424d18cb189702efa530e5c8"}]},{"seq":153279237,"id":"@comwit/ui","changes":[{"rev":"13-3c18c1efcfc51a734f373b6bd3a2b71f"}]},{"seq":153279235,"id":"@openclaw/amazon-bedrock-mantle-provider","changes":[{"rev":"190-03dd98e45a1299f29f469fadcdd9e007"}]}],"last_seq":153279235}

@@ -1,0 +1,8 @@
+# Search for an official npm top-N / most-depended-upon list, 2026-12-17
+
+## GET https://www.npmjs.com/browse/depended -> 403, <title>Attention Required! | Cloudflare (curl); WebFetch of the same URL -> HTTP 403
+## GET https://api.github.com/repos/npm/documentation/git/trees/main?recursive=1 -> 200, 1126 paths, not truncated; no path contains 'popular', 'depended', 'top-' or 'browse' (only gatsby-browser.js)
+## https://raw.githubusercontent.com/npm/registry/main/docs/REGISTRY-API.md: documents /-/v1/search only (params text, size, from, quality, popularity, maintenance); no top-N endpoint
+## WebSearch restricted to docs.npmjs.com, blog.npmjs.org, github.blog, npmjs.com for 'npm top packages list most downloaded official' -> only npm search pages and third-party packages
+## https://github.blog/changelog/2024-12-03-announcing-npms-new-simplified-search-experience-ga/ (datePublished 2024-12-03T15:40:49.000Z), verbatim:
+Today, we're excited to introduce a new, streamlined search experience on npmjs.com ! This update provides clear, objective sorting options that make finding the right packages easier. The new search helps you quickly discover packages that are widely used, relied on by other projects, or recently updated. By removing vague options - i.e. popularity, quality, maintenance - each sorting option is now straightforward and transparent.

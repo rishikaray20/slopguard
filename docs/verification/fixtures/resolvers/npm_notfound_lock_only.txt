@@ -1,0 +1,41 @@
+# npm 11.9.0 not-found probes under --package-lock-only, 2026-12-17, fresh temp dir; package.json = {"name":"probe","version":"1.0.0","dependencies":{"is-number":"^7.0.0"}}
+$ npm install --package-lock-only --ignore-scripts --no-audit --no-fund --allow-git=none zz-slopguard-probe-404
+exit=1, stdout empty; files after: package.json only (unchanged), no package-lock.json
+--- stderr
+npm error code E404
+npm error 404 Not Found - GET https://registry.npmjs.org/zz-slopguard-probe-404 - Not found
+npm error 404
+npm error 404  The requested resource 'zz-slopguard-probe-404@*' could not be found or you do not have permission to access it.
+npm error 404
+npm error 404 Note that you can also install from a
+npm error 404 tarball, folder, http url, or git url.
+npm error A complete log of this run can be found in: C:\Users\<user>\AppData\Local\npm-cache\_logs\2026-12-17T03_42_44_382Z-debug-0.log
+
+$ (same flags) "is-number@99.0.0"
+exit=1, stdout empty
+--- stderr
+npm error code ETARGET
+npm error notarget No matching version found for is-number@99.0.0.
+npm error notarget In most cases you or one of your dependencies are requesting
+npm error notarget a package version that doesn't exist.
+npm error A complete log of this run can be found in: C:\Users\<user>\AppData\Local\npm-cache\_logs\2026-12-17T03_42_47_138Z-debug-0.log
+
+$ (same flags) --json zz-slopguard-probe-404
+exit=1
+--- stdout
+{
+  "error": {
+    "code": "E404",
+    "summary": "Not Found - GET https://registry.npmjs.org/zz-slopguard-probe-404 - Not found",
+    "detail": "The requested resource 'zz-slopguard-probe-404@*' could not be found or you do not have permission to access it.\n\nNote that you can also install from a\ntarball, folder, http url, or git url."
+  }
+}
+--- stderr
+npm error code E404
+npm error 404 Not Found - GET https://registry.npmjs.org/zz-slopguard-probe-404 - Not found
+npm error 404
+npm error 404  The requested resource 'zz-slopguard-probe-404@*' could not be found or you do not have permission to access it.
+npm error 404
+npm error 404 Note that you can also install from a
+npm error 404 tarball, folder, http url, or git url.
+npm error A complete log of this run can be found in: C:\Users\<user>\AppData\Local\npm-cache\_logs\2026-12-17T03_42_49_332Z-debug-0.log

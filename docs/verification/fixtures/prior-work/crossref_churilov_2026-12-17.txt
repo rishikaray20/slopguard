@@ -1,0 +1,36 @@
+# Search for an ACM / Crossref record of Churilov, SCORED '26, fetched 2026-12-17 (UA slopguard-verification/0.1)
+
+## GET https://api.crossref.org/works?query.bibliographic=The+Range+Shrinks+the+Threat+Remains+Re-evaluating+LLM+Package+Hallucinations&rows=5 -> 200, total-results 1161186
+10.1021/acs.jcim.4c02322.s001 | component | Augmented and Programmatically Optimized LLM Prompts Reduce Chemical Hallucinations |  | page=None | issued=[[None]]
+10.1109/indiscon66021.2025.11252341 | proceedings-article | Evaluating Hallucinations in Large Language Models(LLM):Metrics and Mitigation | 2025 IEEE 6th India Council International Subsections Conference (INDI | page=1-7 | issued=[[2025, 8, 21]]
+10.1109/aiita69518.2026.11567142 | proceedings-article | Mitigating LLM Hallucinations in Cyber Threat Attribution via Attack Pattern-Guided Graph-Constrained Reasonin | 2026 6th International Conference on Artificial Intelligence and Indus | page=176-182 | issued=[[2026, 4, 10]]
+10.66709/news-330105 | posted-content | As drought shrinks Sri Lanka’s water holes, poisoning poses threat to wildlife |  | page=None | issued=[[2026, 9, 17]]
+10.7765/9781847793300.00010 | book-chapter | The threat to Ireland and the security response | Re-evaluating Irish national security policy | page=None | issued=[[2013, 7, 19]]
+
+## GET https://api.crossref.org/works?query.author=Churilov&query.bibliographic=package+hallucinations&rows=5 -> 200, total-results 1
+10.1186/s40814-022-01197-8 | journal-article | A mixed-methods feasibility study of a new digital health support package for people after stroke: the Recover | Pilot and Feasibility Studies | page=None | issued=[[2022, 11, 19]]
+
+## GET https://api.crossref.org/works?query.container-title=SCORED&filter=from-pub-date:2026-01-01&rows=20 -> 200, total-results 0
+
+## GET https://api.crossref.org/works?query.bibliographic=Range+Shrinks+Threat+Remains+Package+Hallucinations+Frontier-Model+Cohort&filter=from-pub-date:2026-01-01&rows=5 -> 200, total-results 357249
+10.66709/news-330105 | posted-content | As drought shrinks Sri Lanka’s water holes, poisoning poses threat to wildlife |  | page=None | issued=[[2026, 9, 17]]
+10.64898/2026.11.28.769894 | posted-content | Genomic hallucinations are largely absent in frontier large language models |  | page=None | issued=[[2026, 12, 1]]
+10.2139/ssrn.6407981 | posted-content | Strategic Disclosure Under Expropriation Threat: A Model of Lab-State Interaction Near the AI Frontier&amp;nbs |  | page=None | issued=[[2026]]
+10.5194/wbf2026-1 | posted-content | Extreme weather shrinks estimated range boundaries and alters biodiversity predictions |  | page=None | issued=[[2026, 3, 10]]
+10.2139/ssrn.6640179 | posted-content | Frontier AI and the Financial Services Threat Model: Implications of Anthropic's Claude Mythos Preview for UK  |  | page=None | issued=[[2026]]
+
+## GET https://api.crossref.org/works?query.bibliographic=Software+Supply+Chain+Offensive+Research+and+Ecosystem+Defenses&filter=prefix:10.1145,type:proceedings&rows=20 -> 200, total-results 1463
+(only the SCORED proceedings rows of the 20 returned are kept)
+10.1145/3733827 | proceedings | Proceedings of the 2025 Workshop on Software Supply Chain Offensive Research and Ecosystem Defenses |  | page=None | issued=[[2025, 10, 13]]
+10.1145/3689944 | proceedings | Proceedings of the 2024 Workshop on Software Supply Chain Offensive Research and Ecosystem Defenses |  | page=None | issued=[[2024, 11, 19]]
+10.1145/3605770 | proceedings | Proceedings of the 2023 Workshop on Software Supply Chain Offensive Research and Ecosystem Defenses |  | page=None | issued=[[2023, 11, 26]]
+10.1145/3560835 | proceedings | Proceedings of the 2022 ACM Workshop on Software Supply Chain Offensive Research and Ecosystem Defenses |  | page=None | issued=[[2022, 11, 8]]
+
+## GET https://export.arxiv.org/api/query?id_list=2605.17062 -> 200
+no <arxiv:journal_ref> element, no <arxiv:doi> element
+<published>2026-05-16T16:08:52Z</published>  <updated>2026-11-09T17:07:41Z</updated>
+<arxiv:comment>18 pages, 3 figures. v4: preregistered live revalidation against PyPI and npm; numbers revised (Sec. 7); new analysis of registrations of hallucinated names (Sec. 8). Supersedes v1-v3 and the SCORED '26 version. ...</arxiv:comment>
+
+## GET https://dl.acm.org/action/doSearch?AllField=Churilov+package+hallucinations -> 403, <title>Just a moment...</title> (Cloudflare challenge; not usable from curl)
+## GET https://scored.dev/accepted_submissions/ -> 200: title listed; no DOI, no dl.acm.org link, no page numbers on the page
+## WebSearch '"The Range Shrinks, the Threat Remains" Churilov SCORED 2026 doi 10.1145' -> no relevant result

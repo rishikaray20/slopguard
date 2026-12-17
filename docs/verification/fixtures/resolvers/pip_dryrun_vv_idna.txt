@@ -1,0 +1,99 @@
+# pip 25.3 -vv dry-run, fresh cache dir (report written to a file so the log is clean)
+# cmd: pip install --dry-run --report <probe>/report_file.json --ignore-installed --only-binary :all: --cache-dir <probe>/cache3 --disable-pip-version-check -vv idna
+# exit=0, stderr empty (pip logs go to stdout). 'Skipping link'/'Found link' lines 24-94 removed (71 lines, one per sdist/wheel of idna)
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Defaulting to user installation because normal site-packages is not writeable
+Created temporary directory: C:\Users\<user>\AppData\Local\Temp\pip-build-tracker-ffk3327q
+Initialized build tracking at C:\Users\<user>\AppData\Local\Temp\pip-build-tracker-ffk3327q
+Created build tracker: C:\Users\<user>\AppData\Local\Temp\pip-build-tracker-ffk3327q
+Entered build tracker: C:\Users\<user>\AppData\Local\Temp\pip-build-tracker-ffk3327q
+Created temporary directory: C:\Users\<user>\AppData\Local\Temp\pip-install-0n4xkl7r
+Created temporary directory: C:\Users\<user>\AppData\Local\Temp\pip-ephem-wheel-cache-29744eeu
+1 location(s) to search for versions of idna:
+* https://pypi.org/simple/idna/
+Fetching project page and analyzing links: https://pypi.org/simple/idna/
+Getting page https://pypi.org/simple/idna/
+Found index url https://pypi.org/simple/
+Looking up "https://pypi.org/simple/idna/" in the cache
+Request header has "max_age" as 0, cache bypassed
+No cache entry available
+Starting new HTTPS connection (1): pypi.org:443
+https://pypi.org:443 "GET /simple/idna/ HTTP/1.1" 200 10849
+Updating cache with response from "https://pypi.org/simple/idna/"
+etag object cached for 1209600 seconds
+Caching due to etag
+Fetched page https://pypi.org/simple/idna/ as application/vnd.pypi.simple.v1+json
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/22/35/04dedec60e9366ba19ac7c147cd715c88a7e87d43cda47a75802190c0950/idna-0.2.tar.gz (from https://pypi.org/simple/idna/)
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/8e/52/8146be5f86bf668895e68e85d564572addae141a12a0344347c921002246/idna-0.3.tar.gz (from https://pypi.org/simple/idna/)
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/d5/af/5d5ed7f2a78182724234c025e5ab5f2166a5212b0c6bf9a9fa891f139c5d/idna-0.4.tar.gz (from https://pypi.org/simple/idna/)
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/5f/f7/abb373e5757eaec4b922b92f97ec8d6d7e057cf06778247604fbc4e7c3f3/idna-3.19.tar.gz (from https://pypi.org/simple/idna/) (requires-python:>=3.9)
+  Found link https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl (from https://pypi.org/simple/idna/) (requires-python:>=3.9), version: 3.20
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/f5/08/8eea9d4b8302028f3abb2c0813953f7aec26d33b7a8960ed760e65ff29fa/idna-3.20.tar.gz (from https://pypi.org/simple/idna/) (requires-python:>=3.9)
+  Found link https://files.pythonhosted.org/packages/1a/b2/3b613e8a32f9de30d202ae40031f4946248eb716797a3ecb4fc9d9610ef5/idna-3.21-py3-none-any.whl (from https://pypi.org/simple/idna/) (requires-python:>=3.10), version: 3.21
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/7b/f2/49de8a3ad60ecb57466235a74f9446cf644604ae187b9d8bde736ba95a62/idna-3.21.tar.gz (from https://pypi.org/simple/idna/) (requires-python:>=3.10)
+  Found link https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl (from https://pypi.org/simple/idna/) (requires-python:>=3.10), version: 3.22
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/f4/93/83426e4c44739bb1a111a50d9bbb4a6153da9626b0a662a5abf646d95a02/idna-3.22.tar.gz (from https://pypi.org/simple/idna/) (requires-python:>=3.10)
+Skipping link: not a file: https://pypi.org/simple/idna/
+Given no hashes to check 34 links for project 'idna': discarding no candidates
+Collecting idna
+  Obtaining dependency information for idna from https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl.metadata
+  Created temporary directory: C:\Users\<user>\AppData\Local\Temp\pip-unpack-gz4myd4j
+  Looking up "https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl.metadata" in the cache
+  No cache entry available
+  No cache entry available
+  Starting new HTTPS connection (1): files.pythonhosted.org:443
+  https://files.pythonhosted.org:443 "GET /packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl.metadata HTTP/1.1" 200 7159
+  Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+  Ignoring unknown cache-control directive: immutable
+  Updating cache with response from "https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl.metadata"
+  etag object cached for 1209600 seconds
+  Caching due to etag
+  Created temporary directory: C:\Users\<user>\AppData\Local\Temp\pip-metadata-io8b84ny
+Would install idna-3.22
+Removed build tracker: 'C:\\Users\\<user>\\AppData\\Local\\Temp\\pip-build-tracker-ffk3327q'
+
+# cache3 contents after the run (bytes path):
+1270 cache3/http-v2/5/6/6/7/9/56679640f1242b276b1f4f1b2d057d6c23d4ceebca4442d01ad1abc3
+7159 cache3/http-v2/5/6/6/7/9/56679640f1242b276b1f4f1b2d057d6c23d4ceebca4442d01ad1abc3.body
+1875 cache3/http-v2/8/b/2/4/2/8b24226e2da88df4abeee0d8ca6bce79b19ca2bcd5f94b543939c66c
+10849 cache3/http-v2/8/b/2/4/2/8b24226e2da88df4abeee0d8ca6bce79b19ca2bcd5f94b543939c66c.body
+# pip temp dirs listed above (pip-build-tracker-*, pip-install-*, pip-ephem-wheel-cache-*, pip-unpack-*, pip-metadata-*) no longer existed after exit (ls: No such file or directory).
+
+# Counts over the full (untrimmed) log: 44 x 'Skipping link: No sources permitted for idna' (every .tar.gz, including the only files of idna 0.2 ... 1.1), 34 x 'Found link' (all .whl), 1 x py2-only wheel tag mismatch, 1 x 'not a file'.
+# First 10 skipped lines (verbatim):
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/22/35/04dedec60e9366ba19ac7c147cd715c88a7e87d43cda47a75802190c0950/idna-0.2.tar.gz (from https://pypi.org/simple/idna/)
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/8e/52/8146be5f86bf668895e68e85d564572addae141a12a0344347c921002246/idna-0.3.tar.gz (from https://pypi.org/simple/idna/)
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/d5/af/5d5ed7f2a78182724234c025e5ab5f2166a5212b0c6bf9a9fa891f139c5d/idna-0.4.tar.gz (from https://pypi.org/simple/idna/)
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/c9/8a/14a079eeb7e89449dd8af6037e57ff53722be0d927a11bd21490a5d0a7b0/idna-0.5.tar.gz (from https://pypi.org/simple/idna/)
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/be/06/2c523c1aa1d85aafb21e95e6e207de373e5fad4f2062242ca3b69c69758d/idna-0.6.tar.gz (from https://pypi.org/simple/idna/)
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/cf/57/53ac056e1a9d028dfce896929d0fc769e53a1e4d0917c2ec163acae4528f/idna-0.7.tar.gz (from https://pypi.org/simple/idna/)
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/65/4a/a571c5d86b11d98244fc822bf75322d2f5663372b8a80d2348d8a55c4332/idna-0.8.tar.gz (from https://pypi.org/simple/idna/)
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/c8/6b/d109774559ad508c094c6e7d9b7f97722e61a964976c24ca3a4fa0a0b870/idna-0.9.tar.gz (from https://pypi.org/simple/idna/)
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/c4/93/a80bccdee90d97b113b76e2f0ba8e3260034bd0e55cea3ccb66098e710d8/idna-1.0.tar.gz (from https://pypi.org/simple/idna/)
+  Skipping link: No sources permitted for idna: https://files.pythonhosted.org/packages/0d/3b/ebe79efc3c00fc8dfd391938c6594c73539aeb55d5a38ebb901bae95c770/idna-1.1.tar.gz (from https://pypi.org/simple/idna/)
+
+# ---------------------------------------------------------------------------
+# Verifier re-check, 2026-12-17 (pip 25.3, new empty temp dir <probe>, own --cache-dir per run). Supports RS4 and RS5.
+$ pip install --dry-run --report - --ignore-installed --only-binary :all: --cache-dir <probe>/cache idna     (NO --quiet)
+exit=0; stdout first 4 lines (log lines precede the JSON on stdout):
+Defaulting to user installation because normal site-packages is not writeable
+Collecting idna
+  Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+{
+stdout lines matching log text / JSON start (line:text):
+2:Collecting idna
+4:{
+87:Would install idna-3.22
+--- stderr:
+
+[notice] A new release of pip is available: 25.3 -> 26.3.1
+[notice] To update, run: python.exe -m pip install --upgrade pip
+$ (same) --quiet                                    -> exit=0; stdout parses as JSON (version "1", idna 3.22); stderr:
+
+[notice] A new release of pip is available: 25.3 -> 26.3.1
+[notice] To update, run: python.exe -m pip install --upgrade pip
+$ (same) --quiet --disable-pip-version-check --cache-dir <probe>/cache2 -> exit=0; stderr_bytes=0
+cache dir contents: cache/ = http-v2 selfcheck | cache2/ = http-v2 (no selfcheck/ with --disable-pip-version-check)
+find <system site-packages C:\Python314\Lib\site-packages> -newer <stamp>: (no output)
+find <user site-packages ...\Roaming\Python\Python314\site-packages> -newer <stamp>: (no output)
+find %TEMP% -maxdepth 1 -name 'pip-*' -newer <stamp>: count=0

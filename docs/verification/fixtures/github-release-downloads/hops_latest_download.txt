@@ -1,0 +1,63 @@
+# Probed 2026-12-17 (UTC times in Date headers) with curl 8.15.0 (Schannel), -sS --max-time 20, User-Agent: slopguard-verification/0.1, no -L (hops followed by hand).
+# Location query strings are replaced by ?<redacted>; only the parameter NAMES are listed. Content-Security-Policy header omitted (long). Set-Cookie values replaced by <redacted>.
+
+## hop 1: HEAD https://github.com/astral-sh/uv/releases/latest/download/uv-installer.sh
+HTTP/1.1 302 Found
+Date: Thu, 17 Dec 2026 03:36:07 GMT
+Content-Type: text/html; charset=utf-8
+Location: https://github.com/astral-sh/uv/releases/download/0.13.17/uv-installer.sh
+Cache-Control: no-cache
+Strict-Transport-Security: max-age=31536000; includeSubdomains; preload
+Server: github.com
+Set-Cookie: _gh_sess=<redacted>; path=/; HttpOnly; secure; SameSite=Lax
+Set-Cookie: _octo=<redacted>; expires=Fri, 17 Dec 2027 03:36:07 GMT; domain=.github.com; path=/; secure; SameSite=Lax
+Set-Cookie: logged_in=<redacted>; expires=Fri, 17 Dec 2027 03:36:07 GMT; domain=.github.com; path=/; HttpOnly; secure; SameSite=Lax
+Content-Length: 0
+X-GitHub-Request-Id: 4CF1:E6C22:206307:35FA16:6B2358A7
+x-github-edge-region: centralindia
+
+# location query parameter names: (none)
+
+## hop 2: HEAD <hop-1 Location> (no query string)
+HTTP/1.1 302 Found
+Date: Thu, 17 Dec 2026 03:36:08 GMT
+Content-Type: text/html; charset=utf-8
+Location: https://release-assets.githubusercontent.com/github-production-release-asset/699532645/b8a78008-aff7-497b-8882-178f9c8ea022?<redacted>
+Cache-Control: no-cache
+Strict-Transport-Security: max-age=31536000; includeSubdomains; preload
+Server: github.com
+Content-Length: 0
+X-GitHub-Request-Id: 44A4:C845B:20582D:35DBF8:6B2358A8
+x-github-edge-region: centralindia
+
+# location query parameter names: jwt, response-content-disposition, response-content-type, rscd, rsct, se, sig, ske, skoid, sks, skt, sktid, skv, sp, spr, sr, sv
+
+## hop 3: HEAD <hop-2 Location>
+HTTP/1.1 200 OK
+Connection: keep-alive
+Content-Length: 71308
+Last-Modified: Wed, 16 Dec 2026 21:39:15 GMT
+ETag: "0x8DF5BBD0822080D"
+Server: Windows-Azure-Blob/1.0 Microsoft-HTTPAPI/2.0
+x-ms-request-id: 553e4c25-c01e-0035-4fa5-8d8d41000000
+x-ms-version: 2018-11-09
+x-ms-creation-time: Wed, 16 Dec 2026 21:39:15 GMT
+x-ms-blob-content-md5: nzgF3dKkVUoT+2a37/Zrbw==
+x-ms-lease-status: unlocked
+x-ms-lease-state: available
+x-ms-blob-type: BlockBlob
+x-ms-server-encrypted: true
+x-ms-access-tier: Hot
+x-ms-access-tier-inferred: true
+Via: 1.1 varnish, 1.1 varnish
+Accept-Ranges: bytes
+Age: 0
+Date: Thu, 17 Dec 2026 03:36:09 GMT
+X-Served-By: cache-iad-kiad7000138-IAD, cache-del-vibw2260028-DEL
+X-Cache: HIT, MISS
+X-Cache-Hits: 1759, 0
+X-Timer: S1797478570.507978,VS0,VE309
+Content-Disposition: attachment; filename=uv-installer.sh
+Content-Type: application/octet-stream
+
+

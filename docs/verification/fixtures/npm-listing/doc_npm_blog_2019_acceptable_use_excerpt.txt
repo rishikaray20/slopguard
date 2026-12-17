@@ -1,0 +1,10 @@
+# Source: https://blog.npmjs.org/post/187698412060/acceptible-use (archived npm blog, 2019)
+# Fetched 2026-12-17 with curl -sS --max-time 20 -L, User-Agent: slopguard-verification/0.1 -> HTTP 200 (10,107 bytes)
+# Excerpt: HTML converted to text; only these lines kept
+
+Avoiding the Tragedy of the Commons: Acceptable Use of the Public Registry
+We are clarifying and enforcing the definition of acceptable use regarding excessive use of the public registry:
+Up to five million requests to the registry per month are considered acceptable at this time.
+A request rate above that threshold is considered excessive, unacceptable use.
+We will reach out to organizations that consistently exceed the threshold to help them bring their usage to acceptable levels.
+We have been working with organizations for some months to bring out-sized usage down. In nearly every case, we have been able to resolve the issues quickly. In the very small number of cases where we have been unable to reach an acceptable resolution, we will start rate limiting in September, 2019.

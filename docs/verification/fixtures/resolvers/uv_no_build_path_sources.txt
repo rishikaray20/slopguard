@@ -1,0 +1,77 @@
+# uv 0.13.16 --no-build vs local path sources, 2026-12-17. All projects live in fresh temp dirs.
+# The dependency/root projects declare dynamic version and a build backend that does NOT exist:
+#   [build-system] requires = ["zz-slopguard-probe-404"], build-backend = "zz_slopguard_probe_backend"
+# so any build attempt stops at resolving build-system.requires (not found) and no third-party code can run.
+## dep/pyproject.toml
+[project]
+name = "zz-slopguard-probe-dep"
+dynamic = ["version"]
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["zz-slopguard-probe-404"]
+build-backend = "zz_slopguard_probe_backend"
+## app-plain/pyproject.toml
+[project]
+name = "probe"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["zz-slopguard-probe-dep"]
+
+[tool.uv.sources]
+zz-slopguard-probe-dep = { path = "../dep", editable = false }
+
+$ (app-plain) uv lock --dry-run --no-build
+Using CPython 3.12.16
+error: Failed to build `zz-slopguard-probe-dep @ file:///C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/uv-c5/dep`
+  cause: Building source distributions for `zz-slopguard-probe-dep` is disabled
+exit=1
+$ (app-plain) uv lock --dry-run          # control: without --no-build uv tries to build
+Using CPython 3.12.16
+error: Failed to build `zz-slopguard-probe-dep @ file:///C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/uv-c5/dep`
+  cause: Failed to resolve requirements from `build-system.requires`
+  cause: No solution found when resolving: `zz-slopguard-probe-404`
+  cause: Because zz-slopguard-probe-404 was not found in the package registry and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+exit=1
+$ (app-edit: same but editable = true) uv lock --dry-run --no-build
+Using CPython 3.12.16
+error: Failed to build `zz-slopguard-probe-dep @ file:///C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/uv-c5/dep`
+  cause: Building source distributions for `zz-slopguard-probe-dep` is disabled
+exit=1
+$ (venv) uv pip install --dry-run --no-build -e ../dep
+error: Failed to build `zz-slopguard-probe-dep @ file:///C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/uv-c5/dep`
+  cause: Building source distributions for `zz-slopguard-probe-dep` is disabled
+exit=1
+$ (venv) uv pip install --dry-run --no-build ../dep
+error: Failed to build `zz-slopguard-probe-dep @ file:///C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/uv-c5/dep`
+  cause: Building source distributions for `zz-slopguard-probe-dep` is disabled
+exit=1
+
+## root-dyn/pyproject.toml (the PROJECT ITSELF has dynamic metadata + fake backend)
+[project]
+name = "zz-slopguard-probe-root"
+dynamic = ["version"]
+requires-python = ">=3.12"
+dependencies = ["idna"]
+
+[build-system]
+requires = ["zz-slopguard-probe-404"]
+build-backend = "zz_slopguard_probe_backend"
+$ (root-dyn) uv lock --dry-run --no-build      # first-party project IS built despite --no-build
+Using CPython 3.12.16
+error: Failed to build `zz-slopguard-probe-root @ file:///C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/uv-c5/root-dyn`
+  cause: Failed to resolve requirements from `build-system.requires`
+  cause: No solution found when resolving: `zz-slopguard-probe-404`
+  cause: Because zz-slopguard-probe-404 was not found in the package registry and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+exit=1
+$ (root-dyn) uv add --no-sync --no-build idna
+Using CPython 3.12.16
+error: Failed to add dependencies
+  cause: Failed to build `zz-slopguard-probe-root @ file:///C:/Users/<user>/AppData/Local/Temp/claude/s/121408549918/scratchpad/probes/uv-c5/root-dyn`
+  cause: Failed to resolve requirements from `build-system.requires`
+  cause: No solution found when resolving: `zz-slopguard-probe-404`
+  cause: Because zz-slopguard-probe-404 was not found in the package registry and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+
+hint: If you want to add the package regardless of the failed resolution, provide the `--frozen` flag to skip locking and syncing
+exit=1

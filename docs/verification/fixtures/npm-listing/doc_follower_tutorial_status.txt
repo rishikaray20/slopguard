@@ -1,0 +1,20 @@
+# Source: https://github.com/npm/registry-follower-tutorial (README fetched raw from raw.githubusercontent.com/npm/registry-follower-tutorial/master/README.md -> 200, 16,449 bytes)
+# and https://api.github.com/repos/npm/registry-follower-tutorial -> 200 (unauthenticated)
+
+api.github.com fields: {'full_name': 'npm/registry-follower-tutorial', 'archived': True, 'pushed_at': '2020-07-17T05:07:49Z', 'default_branch': 'master'}
+
+# README lines (grep -n) showing it relies on removed features (changes-stream streaming + include_docs):
+52:- [`changes-stream`]: This package gives us access to a [stream] of changes
+61:[`changes-stream`]: https://www.npmjs.com/package/changes-stream
+68:npm install changes-stream request --save
+85:The first thing we'll do inside our `index.js` is use the `changes-stream`
+90:1  const ChangesStream = require('changes-stream');
+92:3  const db = 'https://replicate.npmjs.com';
+101:- On line 1, we require the `changes-stream` package
+173:this, we'll add `include_docs: true` to the options object we pass to the
+176:Once we've told our ChangesStream to `include_docs`, we get some new
+185:7    include_docs: true            // <- this is the thing we're adding
+248:https://replicate.npmjs.com
+384:a better experience replacing `changes-stream` with 
+411:Under the hood, libraries like [`changes-stream`] `GET` the
+434:  db: 'https://replicate.npmjs.com',
