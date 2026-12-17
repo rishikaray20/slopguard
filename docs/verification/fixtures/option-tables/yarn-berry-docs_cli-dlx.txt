@@ -1,0 +1,38 @@
+# Fetched 2026-12-17 with: curl -sS --max-time 20 -A 'slopguard-verification/0.1' https://yarnpkg.com/cli/dlx
+# Response: HTTP/1.1 200 OK; Age: 1;
+# HTML stripped to text (scripts/styles/svg/nav removed, tags dropped, blank lines collapsed). Sidebar command lists left as-is. Not a binary run: claims derived from this file are UNVERIFIED until the tool is installed.
+
+yarn dlx | Yarn
+Skip to main content
+On this page
+# yarn dlx
+Run a package in a temporary environment.
+## Usage​
+$ yarn dlx <command> ...
+## Examples​
+Use create-vite to scaffold a new Vite project
+:
+yarn dlx create-vite
+Install multiple packages for a single command
+:
+yarn dlx -p typescript -p ts-node ts-node --transpile-only -e "console.log('hello!')"
+## Details​
+This command will install a package within a temporary environment, and run its
+binary script if it contains any. The binary will run within the current cwd.
+By default Yarn will download the package named command, but this can be
+changed through the use of the -p,--package flag which will instruct Yarn to
+still run the same command but from a different package.
+Using yarn dlx as a replacement of yarn add isn't recommended, as it makes
+your project non-deterministic (Yarn doesn't keep track of the packages
+installed through dlx - neither their name, nor their version).
+## Options​
+DefinitionDescription
+#### -p,--package #0
+The package(s) to install before running the command
+#### -q,--quiet
+Only report critical errors instead of printing the full install logs
+Usage
+Examples
+Details
+Options
+Copyright © 2026 Yarn Contributors, Inc. Built with Docusaurus.

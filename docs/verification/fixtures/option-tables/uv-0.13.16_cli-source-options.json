@@ -1,0 +1,3345 @@
+{
+ "_slopguard_note": "Derived 2026-12-17 by a regex scan (not a Rust parser) of https://raw.githubusercontent.com/astral-sh/uv/0.13.16/crates/uv-cli/src/lib.rs (ETag c23aad94...990a, 296229 bytes) and .../compat.rs (ETag aee0845c...b98). Fields without `long` are positional. takes_value is inferred from the Rust type: bool -> false; anything else -> true. 'hide' = clap hide=true (not shown in --help). Global options (GlobalArgs) apply to every subcommand; cache options (CacheArgs, defined in the uv-cache crate) were not scanned.",
+ "commands": {
+  "PipInstallArgs": [
+   {
+    "group": "PipInstallArgs",
+    "field": "package",
+    "long": null,
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<String>"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "requirements",
+    "long": "requirements",
+    "short": "r",
+    "aliases": [
+     "requirement"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<RequirementsInput>"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "editable",
+    "long": "editable",
+    "short": "e",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<String>"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "no_editable",
+    "long": "no-editable",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "no_editable_package",
+    "long": "no-editable-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "DependencyConstraintsArgs",
+    "field": "constraints",
+    "long": "constraints",
+    "short": "c",
+    "aliases": [
+     "constraint"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<Maybe<RequirementsInput>>"
+   },
+   {
+    "group": "DependencyConstraintsArgs",
+    "field": "overrides",
+    "long": "overrides",
+    "short": null,
+    "aliases": [
+     "override"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<Maybe<RequirementsInput>>"
+   },
+   {
+    "group": "DependencyConstraintsArgs",
+    "field": "excludes",
+    "long": "excludes",
+    "short": null,
+    "aliases": [
+     "exclude"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<Maybe<RequirementsInput>>"
+   },
+   {
+    "group": "DependencyConstraintsArgs",
+    "field": "build_constraints",
+    "long": "build-constraints",
+    "short": "b",
+    "aliases": [
+     "build-constraint"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<Maybe<RequirementsInput>>"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "extra",
+    "long": "extra",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<ExtraName>>"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "all_extras",
+    "long": "all-extras",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "no_all_extras",
+    "long": "no-all-extras",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "group",
+    "long": "group",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PipGroupName>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "index",
+    "long": "index",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<Vec<Maybe<IndexArg>>>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "default_index",
+    "long": "default-index",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Maybe<IndexArg>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "index_url",
+    "long": "index-url",
+    "short": "i",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Maybe<PipIndex>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "extra_index_url",
+    "long": "extra-index-url",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<Maybe<PipExtraIndex>>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "find_links",
+    "long": "find-links",
+    "short": "f",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<Maybe<PipFindLinks>>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "no_index",
+    "long": "no-index",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "ResolverInstallerArgs",
+    "field": "upgrade",
+    "long": "upgrade",
+    "short": "U",
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "ResolverInstallerArgs",
+    "field": "no_upgrade",
+    "long": "no-upgrade",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "ResolverInstallerArgs",
+    "field": "upgrade_package",
+    "long": "upgrade-package",
+    "short": "P",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<Requirement<VerbatimParsedUrl>>"
+   },
+   {
+    "group": "ResolverInstallerArgs",
+    "field": "upgrade_group",
+    "long": "upgrade-group",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<GroupName>"
+   },
+   {
+    "group": "ReinstallArgs",
+    "field": "reinstall",
+    "long": "reinstall",
+    "short": null,
+    "aliases": [
+     "force-reinstall"
+    ],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "ReinstallArgs",
+    "field": "no_reinstall",
+    "long": "no-reinstall",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "ReinstallArgs",
+    "field": "reinstall_package",
+    "long": "reinstall-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "RegistryClientArgs",
+    "field": "index_strategy",
+    "long": "index-strategy",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<IndexStrategy>"
+   },
+   {
+    "group": "RegistryClientArgs",
+    "field": "keyring_provider",
+    "long": "keyring-provider",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<KeyringProviderType>"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "resolution",
+    "long": "resolution",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<ResolutionMode>"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "prerelease",
+    "long": "prerelease",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<PrereleaseMode>"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "prerelease_package",
+    "long": "prerelease-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<PrereleasePackageEntry>>"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "pre",
+    "long": "pre",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "fork_strategy",
+    "long": "fork-strategy",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<ForkStrategy>"
+   },
+   {
+    "group": "ResolverInstallerArgs",
+    "field": "config_setting",
+    "long": "config-setting",
+    "short": "C",
+    "aliases": [
+     "config-settings"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<ConfigSettingEntry>>"
+   },
+   {
+    "group": "ResolverInstallerArgs",
+    "field": "config_settings_package",
+    "long": "config-settings-package",
+    "short": null,
+    "aliases": [
+     "config-settings-package"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<ConfigSettingPackageEntry>>"
+   },
+   {
+    "group": "BuildIsolationArgs",
+    "field": "no_build_isolation",
+    "long": "no-build-isolation",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "BuildIsolationArgs",
+    "field": "build_isolation",
+    "long": "build-isolation",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PackageBuildIsolationArgs",
+    "field": "no_build_isolation_package",
+    "long": "no-build-isolation-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "ExcludeNewerArgs",
+    "field": "exclude_newer",
+    "long": "exclude-newer",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<ExcludeNewerOverride>"
+   },
+   {
+    "group": "PackageExcludeNewerArgs",
+    "field": "exclude_newer_package",
+    "long": "exclude-newer-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<ExcludeNewerPackageEntry>>"
+   },
+   {
+    "group": "ResolverInstallerArgs",
+    "field": "link_mode",
+    "long": "link-mode",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<uv_install_wheel::LinkMode>"
+   },
+   {
+    "group": "CompileBytecodeArgs",
+    "field": "compile_bytecode",
+    "long": "compile-bytecode",
+    "short": null,
+    "aliases": [
+     "compile"
+    ],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "CompileBytecodeArgs",
+    "field": "no_compile_bytecode",
+    "long": "no-compile-bytecode",
+    "short": null,
+    "aliases": [
+     "no-compile"
+    ],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "SourcesArgs",
+    "field": "no_sources",
+    "long": "no-sources",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "SourcesArgs",
+    "field": "no_sources_package",
+    "long": "no-sources-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "RefreshArgs",
+    "field": "refresh",
+    "long": "refresh",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "RefreshArgs",
+    "field": "no_refresh",
+    "long": "no-refresh",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "RefreshArgs",
+    "field": "refresh_package",
+    "long": "refresh-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "no_deps",
+    "long": "no-deps",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "deps",
+    "long": "deps",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "HashCheckingArgs",
+    "field": "require_hashes",
+    "long": "require-hashes",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "HashCheckingArgs",
+    "field": "no_require_hashes",
+    "long": "no-require-hashes",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "HashCheckingArgs",
+    "field": "verify_hashes",
+    "long": "verify-hashes",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "HashCheckingArgs",
+    "field": "no_verify_hashes",
+    "long": "no-verify-hashes",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "require_build_hashes",
+    "long": "require-build-hashes",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "no_require_build_hashes",
+    "long": "no-require-build-hashes",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "python",
+    "long": "python",
+    "short": "p",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Maybe<String>>"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "system",
+    "long": "system",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "no_system",
+    "long": "no-system",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "break_system_packages",
+    "long": "break-system-packages",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "no_break_system_packages",
+    "long": "no-break-system-packages",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "target",
+    "long": "target",
+    "short": "t",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<PathBuf>"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "prefix",
+    "long": "prefix",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<PathBuf>"
+   },
+   {
+    "group": "PipBuildOptionsArgs",
+    "field": "no_build",
+    "long": "no-build",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipBuildOptionsArgs",
+    "field": "build",
+    "long": "build",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipBuildOptionsArgs",
+    "field": "no_binary",
+    "long": "no-binary",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<PackageNameSpecifier>>"
+   },
+   {
+    "group": "PipBuildOptionsArgs",
+    "field": "only_binary",
+    "long": "only-binary",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<PackageNameSpecifier>>"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "python_version",
+    "long": "python-version",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<PythonVersion>"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "python_platform",
+    "long": "python-platform",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<TargetTriple>"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "inexact",
+    "long": "inexact",
+    "short": null,
+    "aliases": [
+     "no-exact"
+    ],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "exact",
+    "long": "exact",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "strict",
+    "long": "strict",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "no_strict",
+    "long": "no-strict",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "dry_run",
+    "long": "dry-run",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "check",
+    "long": "check",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "output_format",
+    "long": "output-format",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "PipInstallFormat"
+   },
+   {
+    "group": "PipInstallArgs",
+    "field": "torch_backend",
+    "long": "torch-backend",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<TorchMode>"
+   },
+   {
+    "group": "compat::PipInstallCompatArgs",
+    "field": "disable_pip_version_check",
+    "long": "disable-pip-version-check",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "compat::PipInstallCompatArgs",
+    "field": "user",
+    "long": "user",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   }
+  ],
+  "AddArgs": [
+   {
+    "group": "AddArgs",
+    "field": "packages",
+    "long": null,
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<String>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "requirements",
+    "long": "requirements",
+    "short": "r",
+    "aliases": [
+     "requirement"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<RequirementsInput>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "constraints",
+    "long": "constraints",
+    "short": "c",
+    "aliases": [
+     "constraint"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<Maybe<RequirementsInput>>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "marker",
+    "long": "marker",
+    "short": "m",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<MarkerTree>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "dev",
+    "long": "dev",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "optional",
+    "long": "optional",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<ExtraName>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "group",
+    "long": "group",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<GroupName>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "editable",
+    "long": "editable",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "no_editable",
+    "long": "no-editable",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "no_editable_package",
+    "long": "no-editable-package",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "raw",
+    "long": "raw",
+    "short": null,
+    "aliases": [
+     "raw-sources"
+    ],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "bounds",
+    "long": "bounds",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<AddBoundsKind>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "rev",
+    "long": "rev",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<String>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "tag",
+    "long": "tag",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<String>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "branch",
+    "long": "branch",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<String>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "lfs",
+    "long": "lfs",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "extra",
+    "long": "extra",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<ExtraName>>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "no_sync",
+    "long": "no-sync",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "locked",
+    "long": "locked",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "no_locked",
+    "long": "no-locked",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "frozen",
+    "long": "frozen",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "no_frozen",
+    "long": "no-frozen",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "active",
+    "long": "active",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "no_active",
+    "long": "no-active",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "index",
+    "long": "index",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<Vec<Maybe<IndexArg>>>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "default_index",
+    "long": "default-index",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Maybe<IndexArg>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "index_url",
+    "long": "index-url",
+    "short": "i",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Maybe<PipIndex>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "extra_index_url",
+    "long": "extra-index-url",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<Maybe<PipExtraIndex>>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "find_links",
+    "long": "find-links",
+    "short": "f",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<Maybe<PipFindLinks>>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "no_index",
+    "long": "no-index",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "ResolverInstallerArgs",
+    "field": "upgrade",
+    "long": "upgrade",
+    "short": "U",
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "ResolverInstallerArgs",
+    "field": "no_upgrade",
+    "long": "no-upgrade",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "ResolverInstallerArgs",
+    "field": "upgrade_package",
+    "long": "upgrade-package",
+    "short": "P",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<Requirement<VerbatimParsedUrl>>"
+   },
+   {
+    "group": "ResolverInstallerArgs",
+    "field": "upgrade_group",
+    "long": "upgrade-group",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<GroupName>"
+   },
+   {
+    "group": "ReinstallArgs",
+    "field": "reinstall",
+    "long": "reinstall",
+    "short": null,
+    "aliases": [
+     "force-reinstall"
+    ],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "ReinstallArgs",
+    "field": "no_reinstall",
+    "long": "no-reinstall",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "ReinstallArgs",
+    "field": "reinstall_package",
+    "long": "reinstall-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "RegistryClientArgs",
+    "field": "index_strategy",
+    "long": "index-strategy",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<IndexStrategy>"
+   },
+   {
+    "group": "RegistryClientArgs",
+    "field": "keyring_provider",
+    "long": "keyring-provider",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<KeyringProviderType>"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "resolution",
+    "long": "resolution",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<ResolutionMode>"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "prerelease",
+    "long": "prerelease",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<PrereleaseMode>"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "prerelease_package",
+    "long": "prerelease-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<PrereleasePackageEntry>>"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "pre",
+    "long": "pre",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "fork_strategy",
+    "long": "fork-strategy",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<ForkStrategy>"
+   },
+   {
+    "group": "ResolverInstallerArgs",
+    "field": "config_setting",
+    "long": "config-setting",
+    "short": "C",
+    "aliases": [
+     "config-settings"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<ConfigSettingEntry>>"
+   },
+   {
+    "group": "ResolverInstallerArgs",
+    "field": "config_settings_package",
+    "long": "config-settings-package",
+    "short": null,
+    "aliases": [
+     "config-settings-package"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<ConfigSettingPackageEntry>>"
+   },
+   {
+    "group": "BuildIsolationArgs",
+    "field": "no_build_isolation",
+    "long": "no-build-isolation",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "BuildIsolationArgs",
+    "field": "build_isolation",
+    "long": "build-isolation",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PackageBuildIsolationArgs",
+    "field": "no_build_isolation_package",
+    "long": "no-build-isolation-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "ExcludeNewerArgs",
+    "field": "exclude_newer",
+    "long": "exclude-newer",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<ExcludeNewerOverride>"
+   },
+   {
+    "group": "PackageExcludeNewerArgs",
+    "field": "exclude_newer_package",
+    "long": "exclude-newer-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<ExcludeNewerPackageEntry>>"
+   },
+   {
+    "group": "ResolverInstallerArgs",
+    "field": "link_mode",
+    "long": "link-mode",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<uv_install_wheel::LinkMode>"
+   },
+   {
+    "group": "CompileBytecodeArgs",
+    "field": "compile_bytecode",
+    "long": "compile-bytecode",
+    "short": null,
+    "aliases": [
+     "compile"
+    ],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "CompileBytecodeArgs",
+    "field": "no_compile_bytecode",
+    "long": "no-compile-bytecode",
+    "short": null,
+    "aliases": [
+     "no-compile"
+    ],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "SourcesArgs",
+    "field": "no_sources",
+    "long": "no-sources",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "SourcesArgs",
+    "field": "no_sources_package",
+    "long": "no-sources-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "BuildOptionsArgs",
+    "field": "no_build",
+    "long": "no-build",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "BuildOptionsArgs",
+    "field": "build",
+    "long": "build",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "BuildOptionsArgs",
+    "field": "no_build_package",
+    "long": "no-build-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "BuildOptionsArgs",
+    "field": "no_binary",
+    "long": "no-binary",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "BuildOptionsArgs",
+    "field": "binary",
+    "long": "binary",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "BuildOptionsArgs",
+    "field": "no_binary_package",
+    "long": "no-binary-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "BuildOptionsArgs",
+    "field": "require_build_hashes",
+    "long": "require-build-hashes",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "BuildOptionsArgs",
+    "field": "no_require_build_hashes",
+    "long": "no-require-build-hashes",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "RefreshArgs",
+    "field": "refresh",
+    "long": "refresh",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "RefreshArgs",
+    "field": "no_refresh",
+    "long": "no-refresh",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "RefreshArgs",
+    "field": "refresh_package",
+    "long": "refresh-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "package",
+    "long": "package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<PackageName>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "script",
+    "long": "script",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<PathBuf>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "python",
+    "long": "python",
+    "short": "p",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Maybe<String>>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "workspace",
+    "long": "workspace",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "no_workspace",
+    "long": "no-workspace",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "no_install_project",
+    "long": "no-install-project",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "only_install_project",
+    "long": "only-install-project",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "no_install_workspace",
+    "long": "no-install-workspace",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "only_install_workspace",
+    "long": "only-install-workspace",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "no_install_local",
+    "long": "no-install-local",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "only_install_local",
+    "long": "only-install-local",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "AddArgs",
+    "field": "no_install_package",
+    "long": "no-install-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "AddArgs",
+    "field": "only_install_package",
+    "long": "only-install-package",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   }
+  ],
+  "PipCompileArgs": [
+   {
+    "group": "PipCompileArgs",
+    "field": "src_file",
+    "long": null,
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<RequirementsInput>"
+   },
+   {
+    "group": "DependencyConstraintsArgs",
+    "field": "constraints",
+    "long": "constraints",
+    "short": "c",
+    "aliases": [
+     "constraint"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<Maybe<RequirementsInput>>"
+   },
+   {
+    "group": "DependencyConstraintsArgs",
+    "field": "overrides",
+    "long": "overrides",
+    "short": null,
+    "aliases": [
+     "override"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<Maybe<RequirementsInput>>"
+   },
+   {
+    "group": "DependencyConstraintsArgs",
+    "field": "excludes",
+    "long": "excludes",
+    "short": null,
+    "aliases": [
+     "exclude"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<Maybe<RequirementsInput>>"
+   },
+   {
+    "group": "DependencyConstraintsArgs",
+    "field": "build_constraints",
+    "long": "build-constraints",
+    "short": "b",
+    "aliases": [
+     "build-constraint"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<Maybe<RequirementsInput>>"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "require_build_hashes",
+    "long": "require-build-hashes",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "no_require_build_hashes",
+    "long": "no-require-build-hashes",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "extra",
+    "long": "extra",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<ExtraName>>"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "all_extras",
+    "long": "all-extras",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "no_all_extras",
+    "long": "no-all-extras",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "group",
+    "long": "group",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PipGroupName>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "index",
+    "long": "index",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<Vec<Maybe<IndexArg>>>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "default_index",
+    "long": "default-index",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Maybe<IndexArg>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "index_url",
+    "long": "index-url",
+    "short": "i",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Maybe<PipIndex>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "extra_index_url",
+    "long": "extra-index-url",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<Maybe<PipExtraIndex>>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "find_links",
+    "long": "find-links",
+    "short": "f",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<Maybe<PipFindLinks>>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "no_index",
+    "long": "no-index",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "ResolverArgs",
+    "field": "upgrade",
+    "long": "upgrade",
+    "short": "U",
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "ResolverArgs",
+    "field": "no_upgrade",
+    "long": "no-upgrade",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "ResolverArgs",
+    "field": "upgrade_package",
+    "long": "upgrade-package",
+    "short": "P",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<Requirement<VerbatimParsedUrl>>"
+   },
+   {
+    "group": "ResolverArgs",
+    "field": "upgrade_group",
+    "long": "upgrade-group",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<GroupName>"
+   },
+   {
+    "group": "RegistryClientArgs",
+    "field": "index_strategy",
+    "long": "index-strategy",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<IndexStrategy>"
+   },
+   {
+    "group": "RegistryClientArgs",
+    "field": "keyring_provider",
+    "long": "keyring-provider",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<KeyringProviderType>"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "resolution",
+    "long": "resolution",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<ResolutionMode>"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "prerelease",
+    "long": "prerelease",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<PrereleaseMode>"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "prerelease_package",
+    "long": "prerelease-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<PrereleasePackageEntry>>"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "pre",
+    "long": "pre",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "fork_strategy",
+    "long": "fork-strategy",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<ForkStrategy>"
+   },
+   {
+    "group": "ResolverArgs",
+    "field": "config_setting",
+    "long": "config-setting",
+    "short": "C",
+    "aliases": [
+     "config-settings"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<ConfigSettingEntry>>"
+   },
+   {
+    "group": "ResolverArgs",
+    "field": "config_settings_package",
+    "long": "config-settings-package",
+    "short": null,
+    "aliases": [
+     "config-settings-package"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<ConfigSettingPackageEntry>>"
+   },
+   {
+    "group": "BuildIsolationArgs",
+    "field": "no_build_isolation",
+    "long": "no-build-isolation",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "BuildIsolationArgs",
+    "field": "build_isolation",
+    "long": "build-isolation",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PackageBuildIsolationArgs",
+    "field": "no_build_isolation_package",
+    "long": "no-build-isolation-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "ExcludeNewerArgs",
+    "field": "exclude_newer",
+    "long": "exclude-newer",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<ExcludeNewerOverride>"
+   },
+   {
+    "group": "PackageExcludeNewerArgs",
+    "field": "exclude_newer_package",
+    "long": "exclude-newer-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<ExcludeNewerPackageEntry>>"
+   },
+   {
+    "group": "ResolverArgs",
+    "field": "link_mode",
+    "long": "link-mode",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<uv_install_wheel::LinkMode>"
+   },
+   {
+    "group": "SourcesArgs",
+    "field": "no_sources",
+    "long": "no-sources",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "SourcesArgs",
+    "field": "no_sources_package",
+    "long": "no-sources-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "RefreshArgs",
+    "field": "refresh",
+    "long": "refresh",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "RefreshArgs",
+    "field": "no_refresh",
+    "long": "no-refresh",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "RefreshArgs",
+    "field": "refresh_package",
+    "long": "refresh-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "no_deps",
+    "long": "no-deps",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "deps",
+    "long": "deps",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "output_file",
+    "long": "output-file",
+    "short": "o",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<PathBuf>"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "format",
+    "long": "format",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<PipCompileFormat>"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "no_strip_extras",
+    "long": "no-strip-extras",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "strip_extras",
+    "long": "strip-extras",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "no_strip_markers",
+    "long": "no-strip-markers",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "strip_markers",
+    "long": "strip-markers",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "no_annotate",
+    "long": "no-annotate",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "annotate",
+    "long": "annotate",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "no_header",
+    "long": "no-header",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "header",
+    "long": "header",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "annotation_style",
+    "long": "annotation-style",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<AnnotationStyle>"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "custom_compile_command",
+    "long": "custom-compile-command",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<String>"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "python",
+    "long": "python",
+    "short": "p",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Maybe<String>>"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "system",
+    "long": "system",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "no_system",
+    "long": "no-system",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "generate_hashes",
+    "long": "generate-hashes",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "no_generate_hashes",
+    "long": "no-generate-hashes",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipBuildOptionsArgs",
+    "field": "no_build",
+    "long": "no-build",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipBuildOptionsArgs",
+    "field": "build",
+    "long": "build",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipBuildOptionsArgs",
+    "field": "no_binary",
+    "long": "no-binary",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<PackageNameSpecifier>>"
+   },
+   {
+    "group": "PipBuildOptionsArgs",
+    "field": "only_binary",
+    "long": "only-binary",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<PackageNameSpecifier>>"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "python_version",
+    "long": "python-version",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<PythonVersion>"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "python_platform",
+    "long": "python-platform",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<TargetTriple>"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "universal",
+    "long": "universal",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "no_universal",
+    "long": "no-universal",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "no_emit_package",
+    "long": "no-emit-package",
+    "short": null,
+    "aliases": [
+     "unsafe-package"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<PackageName>>"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "emit_index_url",
+    "long": "emit-index-url",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "no_emit_index_url",
+    "long": "no-emit-index-url",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "emit_find_links",
+    "long": "emit-find-links",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "no_emit_find_links",
+    "long": "no-emit-find-links",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "emit_build_options",
+    "long": "emit-build-options",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "no_emit_build_options",
+    "long": "no-emit-build-options",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "emit_marker_expression",
+    "long": "emit-marker-expression",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "no_emit_marker_expression",
+    "long": "no-emit-marker-expression",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "emit_index_annotation",
+    "long": "emit-index-annotation",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "no_emit_index_annotation",
+    "long": "no-emit-index-annotation",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PipCompileArgs",
+    "field": "torch_backend",
+    "long": "torch-backend",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<TorchMode>"
+   },
+   {
+    "group": "compat::PipCompileCompatArgs",
+    "field": "allow_unsafe",
+    "long": "allow-unsafe",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "compat::PipCompileCompatArgs",
+    "field": "no_allow_unsafe",
+    "long": "no-allow-unsafe",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "compat::PipCompileCompatArgs",
+    "field": "reuse_hashes",
+    "long": "reuse-hashes",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "compat::PipCompileCompatArgs",
+    "field": "no_reuse_hashes",
+    "long": "no-reuse-hashes",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "compat::PipCompileCompatArgs",
+    "field": "resolver",
+    "long": "resolver",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": true,
+    "rust_type": "Option<Resolver>"
+   },
+   {
+    "group": "compat::PipCompileCompatArgs",
+    "field": "max_rounds",
+    "long": "max-rounds",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": true,
+    "rust_type": "Option<usize>"
+   },
+   {
+    "group": "compat::PipCompileCompatArgs",
+    "field": "client_cert",
+    "long": "client-cert",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": true,
+    "rust_type": "Option<String>"
+   },
+   {
+    "group": "compat::PipCompileCompatArgs",
+    "field": "emit_trusted_host",
+    "long": "emit-trusted-host",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "compat::PipCompileCompatArgs",
+    "field": "no_emit_trusted_host",
+    "long": "no-emit-trusted-host",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "compat::PipCompileCompatArgs",
+    "field": "config",
+    "long": "config",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": true,
+    "rust_type": "Option<String>"
+   },
+   {
+    "group": "compat::PipCompileCompatArgs",
+    "field": "no_config",
+    "long": "no-config",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "compat::PipCompileCompatArgs",
+    "field": "emit_options",
+    "long": "emit-options",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "compat::PipCompileCompatArgs",
+    "field": "no_emit_options",
+    "long": "no-emit-options",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "compat::PipCompileCompatArgs",
+    "field": "pip_args",
+    "long": "pip-args",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": true,
+    "rust_type": "Option<String>"
+   }
+  ],
+  "LockArgs": [
+   {
+    "group": "LockArgs",
+    "field": "check",
+    "long": "check",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "LockArgs",
+    "field": "locked",
+    "long": "locked",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "LockArgs",
+    "field": "no_locked",
+    "long": "no-locked",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "LockArgs",
+    "field": "check_exists",
+    "long": "check-exists",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "LockArgs",
+    "field": "frozen",
+    "long": "frozen",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "LockArgs",
+    "field": "no_frozen",
+    "long": "no-frozen",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "LockArgs",
+    "field": "dry_run",
+    "long": "dry-run",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "LockArgs",
+    "field": "script",
+    "long": "script",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<PathBuf>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "index",
+    "long": "index",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<Vec<Maybe<IndexArg>>>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "default_index",
+    "long": "default-index",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Maybe<IndexArg>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "index_url",
+    "long": "index-url",
+    "short": "i",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Maybe<PipIndex>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "extra_index_url",
+    "long": "extra-index-url",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<Maybe<PipExtraIndex>>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "find_links",
+    "long": "find-links",
+    "short": "f",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<Maybe<PipFindLinks>>>"
+   },
+   {
+    "group": "IndexArgs",
+    "field": "no_index",
+    "long": "no-index",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "ResolverArgs",
+    "field": "upgrade",
+    "long": "upgrade",
+    "short": "U",
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "ResolverArgs",
+    "field": "no_upgrade",
+    "long": "no-upgrade",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "ResolverArgs",
+    "field": "upgrade_package",
+    "long": "upgrade-package",
+    "short": "P",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<Requirement<VerbatimParsedUrl>>"
+   },
+   {
+    "group": "ResolverArgs",
+    "field": "upgrade_group",
+    "long": "upgrade-group",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<GroupName>"
+   },
+   {
+    "group": "RegistryClientArgs",
+    "field": "index_strategy",
+    "long": "index-strategy",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<IndexStrategy>"
+   },
+   {
+    "group": "RegistryClientArgs",
+    "field": "keyring_provider",
+    "long": "keyring-provider",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<KeyringProviderType>"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "resolution",
+    "long": "resolution",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<ResolutionMode>"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "prerelease",
+    "long": "prerelease",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<PrereleaseMode>"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "prerelease_package",
+    "long": "prerelease-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<PrereleasePackageEntry>>"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "pre",
+    "long": "pre",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "VersionSelectionArgs",
+    "field": "fork_strategy",
+    "long": "fork-strategy",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<ForkStrategy>"
+   },
+   {
+    "group": "ResolverArgs",
+    "field": "config_setting",
+    "long": "config-setting",
+    "short": "C",
+    "aliases": [
+     "config-settings"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<ConfigSettingEntry>>"
+   },
+   {
+    "group": "ResolverArgs",
+    "field": "config_settings_package",
+    "long": "config-settings-package",
+    "short": null,
+    "aliases": [
+     "config-settings-package"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<ConfigSettingPackageEntry>>"
+   },
+   {
+    "group": "BuildIsolationArgs",
+    "field": "no_build_isolation",
+    "long": "no-build-isolation",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "BuildIsolationArgs",
+    "field": "build_isolation",
+    "long": "build-isolation",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "PackageBuildIsolationArgs",
+    "field": "no_build_isolation_package",
+    "long": "no-build-isolation-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "ExcludeNewerArgs",
+    "field": "exclude_newer",
+    "long": "exclude-newer",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<ExcludeNewerOverride>"
+   },
+   {
+    "group": "PackageExcludeNewerArgs",
+    "field": "exclude_newer_package",
+    "long": "exclude-newer-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<ExcludeNewerPackageEntry>>"
+   },
+   {
+    "group": "ResolverArgs",
+    "field": "link_mode",
+    "long": "link-mode",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<uv_install_wheel::LinkMode>"
+   },
+   {
+    "group": "SourcesArgs",
+    "field": "no_sources",
+    "long": "no-sources",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "SourcesArgs",
+    "field": "no_sources_package",
+    "long": "no-sources-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "BuildOptionsArgs",
+    "field": "no_build",
+    "long": "no-build",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "BuildOptionsArgs",
+    "field": "build",
+    "long": "build",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "BuildOptionsArgs",
+    "field": "no_build_package",
+    "long": "no-build-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "BuildOptionsArgs",
+    "field": "no_binary",
+    "long": "no-binary",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "BuildOptionsArgs",
+    "field": "binary",
+    "long": "binary",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "BuildOptionsArgs",
+    "field": "no_binary_package",
+    "long": "no-binary-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "BuildOptionsArgs",
+    "field": "require_build_hashes",
+    "long": "require-build-hashes",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "BuildOptionsArgs",
+    "field": "no_require_build_hashes",
+    "long": "no-require-build-hashes",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "RefreshArgs",
+    "field": "refresh",
+    "long": "refresh",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "RefreshArgs",
+    "field": "no_refresh",
+    "long": "no-refresh",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "RefreshArgs",
+    "field": "refresh_package",
+    "long": "refresh-package",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Vec<PackageName>"
+   },
+   {
+    "group": "LockArgs",
+    "field": "python",
+    "long": "python",
+    "short": "p",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Maybe<String>>"
+   }
+  ],
+  "GlobalArgs": [
+   {
+    "group": "GlobalArgs",
+    "field": "python_preference",
+    "long": "python-preference",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": true,
+    "rust_type": "Option<PythonPreference>"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "managed_python",
+    "long": "managed-python",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "no_managed_python",
+    "long": "no-managed-python",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "allow_python_downloads",
+    "long": "allow-python-downloads",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "no_python_downloads",
+    "long": "no-python-downloads",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "python_fetch",
+    "long": "python-fetch",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": true,
+    "rust_type": "Option<PythonDownloads>"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "quiet",
+    "long": "quiet",
+    "short": "q",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "u8"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "verbose",
+    "long": "verbose",
+    "short": "v",
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "u8"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "no_color",
+    "long": "no-color",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "color",
+    "long": "color",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<ColorChoice>"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "native_tls",
+    "long": "native-tls",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "no_native_tls",
+    "long": "no-native-tls",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "system_certs",
+    "long": "system-certs",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "no_system_certs",
+    "long": "no-system-certs",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "offline",
+    "long": "offline",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "no_offline",
+    "long": "no-offline",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "allow_insecure_host",
+    "long": "allow-insecure-host",
+    "short": null,
+    "aliases": [
+     "trusted-host"
+    ],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<Vec<Maybe<TrustedHost>>>"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "preview",
+    "long": "preview",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "no_preview",
+    "long": "no-preview",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "preview_features",
+    "long": "preview-features",
+    "short": null,
+    "aliases": [
+     "preview-feature"
+    ],
+    "hide": true,
+    "takes_value": true,
+    "rust_type": "Vec<MaybePreviewFeature>"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "variants_target",
+    "long": "variants-target",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": true,
+    "rust_type": "Option<PathBuf>"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "isolated",
+    "long": "isolated",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "show_settings",
+    "long": "show-settings",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "no_progress",
+    "long": "no-progress",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "no_installer_metadata",
+    "long": "no-installer-metadata",
+    "short": null,
+    "aliases": [],
+    "hide": true,
+    "takes_value": false,
+    "rust_type": "bool"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "directory",
+    "long": "directory",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<PathBuf>"
+   },
+   {
+    "group": "GlobalArgs",
+    "field": "project",
+    "long": "project",
+    "short": null,
+    "aliases": [],
+    "hide": false,
+    "takes_value": true,
+    "rust_type": "Option<PathBuf>"
+   }
+  ]
+ }
+}

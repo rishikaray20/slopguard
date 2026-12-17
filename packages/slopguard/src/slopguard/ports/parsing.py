@@ -2,10 +2,20 @@
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import Protocol
 
 from slopguard.domain.names import EcosystemId
 from slopguard.domain.package import Requirement
+
+
+class IssueKind(StrEnum):
+    """Why part of an input could not simply be checked (decides refuse, warn or resolve)."""
+
+    UNCHECKED = "unchecked"  # the fast parse could not check it; a resolver may
+    UNKNOWN_OPTION = "unknown-option"  # not in the option table (refused unless allowed)
+    FORBIDDEN_OPTION = "forbidden-option"  # never passed through
+    SOURCE = "source"  # a package index or registry other than the public default
 
 
 @dataclass(frozen=True, slots=True)
@@ -14,6 +24,7 @@ class ParseIssue:
 
     location: str
     message: str
+    kind: IssueKind = IssueKind.UNCHECKED
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +59,7 @@ class InstallRequest:
     ``manifest_files`` lists the files a ``pip install -r`` style request names explicitly:
     each must be readable, or the request cannot be checked. ``optional_manifests`` are read
     only if present (``package.json`` and the lockfile for a bare ``npm install``).
+    ``constraint_files`` (``-c``) add no names but are read for options they may carry.
     """
 
     tool: str
@@ -56,6 +68,7 @@ class InstallRequest:
     manifest_files: tuple[str, ...] = field(default=())
     issues: tuple[ParseIssue, ...] = field(default=())
     optional_manifests: tuple[str, ...] = field(default=())
+    constraint_files: tuple[str, ...] = field(default=())
 
 
 class InstallCommandParser(Protocol):

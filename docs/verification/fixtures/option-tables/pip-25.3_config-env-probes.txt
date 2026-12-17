@@ -1,0 +1,163 @@
+# pip 25.3 config / environment probes, 2026-12-17. Read-only (pip config list/debug) plus --no-index --dry-run installs.
+# No PIP_* variables were set in the base environment (count printed 0). User name replaced by <user>; verbose temp-dir/traceback lines dropped.
+
+$ pip config list
+--- stdout:
+--- stderr:
+[exit code: 0]
+$ pip config debug
+--- stdout:
+env_var:
+env:
+global:
+  C:\ProgramData\pip\pip.ini, exists: False
+site:
+  C:\Python314\pip.ini, exists: False
+user:
+  C:\Users\<user>\pip\pip.ini, exists: False
+  C:\Users\<user>\AppData\Roaming\pip\pip.ini, exists: False
+--- stderr:
+[exit code: 0]
+$ pip config list
+--- stdout:
+:env:.index-url='https://example.invalid/simple'
+:env:.zz-slopguard-probe='1'
+--- stderr:
+[exit code: 0]
+$ pip config debug
+--- stdout:
+env_var:
+  PIP_EXTRA_INDEX_URL='https://a.invalid/simple https://b.invalid/simple'
+  PIP_INDEX_URL='https://example.invalid/simple'
+env:
+global:
+  C:\ProgramData\pip\pip.ini, exists: False
+site:
+  C:\Python314\pip.ini, exists: False
+user:
+  C:\Users\<user>\pip\pip.ini, exists: False
+  C:\Users\<user>\AppData\Roaming\pip\pip.ini, exists: False
+--- stderr:
+[exit code: 0]
+$ pip install --no-index --dry-run -vv --isolated zz-slopguard-probe-404
+--- stdout:
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Defaulting to user installation because normal site-packages is not writeable
+Ignoring indexes: https://pypi.org/simple
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+$ pip install --no-index --dry-run -vv zz-slopguard-probe-404
+--- stdout:
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Defaulting to user installation because normal site-packages is not writeable
+Ignoring indexes: https://example.invalid/simple
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+$ pip install --no-index --dry-run
+--- stdout:
+Defaulting to user installation because normal site-packages is not writeable
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+$ pip install --no-index --dry-run --isolated
+--- stdout:
+Defaulting to user installation because normal site-packages is not writeable
+--- stderr:
+ERROR: You must give at least one requirement to install (see "pip help install")
+[exit code: 1]
+
+# --- PIP_<OPTION> mapping probes (stdout filtered to index/link lines) ---
+# env: PIP_PYPI_URL=https://example.invalid/pypi-alias
+$ pip install --no-index --dry-run -vv zz-slopguard-probe-404
+--- stdout (filtered):
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Ignoring indexes: https://example.invalid/pypi-alias
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+# env: PIP_EXTRA_IND=https://example.invalid/abbrev
+$ pip install --no-index --dry-run -vv zz-slopguard-probe-404
+--- stdout (filtered):
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Ignoring indexes: https://pypi.org/simple
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+# env: PIP_FIND_LINKS=./zz-local-links-dir
+$ pip install --no-index --dry-run -vv zz-slopguard-probe-404
+--- stdout (filtered):
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Ignoring indexes: https://pypi.org/simple
+Looking in links: ./zz-local-links-dir
+--- stderr:
+WARNING: Location './zz-local-links-dir' is ignored: it is either a non-existing path or lacks a specific scheme.
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+# env: PIP_EDITABLE=./zz-nonexistent-dir
+$ pip install --no-index --dry-run
+--- stdout (filtered):
+--- stderr:
+ERROR: ./zz-nonexistent-dir is not a valid editable requirement. It should either be a path to a local project or a VCS URL (beginning with bzr+http, bzr+https, bzr+ssh, bzr+sftp, bzr+ftp, bzr+lp, bzr+file, git+http, git+https, git+ssh, git+git, git+file, hg+file, hg+http, hg+https, hg+ssh, hg+static-http, svn+ssh, svn+http, svn+https, svn+svn, svn+file).
+[exit code: 1]
+
+# env: PIP_NO_INDEX=1 PIP_INDEX_URL=https://example.invalid/simple (no --no-index on the command line)
+$ pip install --dry-run -vv zz-slopguard-probe-404
+--- stdout (filtered):
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Ignoring indexes: https://example.invalid/simple
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+
+# --- Adversarial re-check, 2026-12-17 (verifier). Fresh scratch dir, reqs.txt = 'zz-slopguard-probe-404', no PIP_* in the base env (count 0).
+# --- The earlier unlabeled runs above are reproduced here with the environment shown on each command line. stdout/stderr merged; filtered with grep where noted.
+$ PIP_REQUIREMENT=reqs.txt pip install --no-index --dry-run
+Defaulting to user installation because normal site-packages is not writeable
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+$ PIP_REQUIREMENT=reqs.txt pip install --no-index --dry-run --isolated
+Defaulting to user installation because normal site-packages is not writeable
+ERROR: You must give at least one requirement to install (see "pip help install")
+[exit code: 1]
+$ PIP_INDEX_URL=https://example.invalid/simple pip install --no-index --dry-run -vv --isolated zz-slopguard-probe-404   (grep Ignoring|ERROR)
+Ignoring indexes: https://pypi.org/simple
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+$ PIP_INDEX_URL=https://example.invalid/simple pip install --no-index --dry-run -vv zz-slopguard-probe-404   (grep Ignoring|ERROR)
+Ignoring indexes: https://example.invalid/simple
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+$ PIP_EXTRA_IND=https://example.invalid/abbrev pip install --no-index --dry-run -vv zz-slopguard-probe-404   (grep Ignoring)
+Ignoring indexes: https://pypi.org/simple
+
+# --- --isolated does NOT ignore PIP_CONFIG_FILE (scratch zz-pip.ini contains: [global] / index-url = https://example.invalid/from-pip-config-file)
+# Source: configuration.py:124-128 load() skips only _load_environment_vars() when isolated; iter_config_files (lines 351-370) still yields kinds.ENV [PIP_CONFIG_FILE] read straight from os.environ.
+$ PIP_CONFIG_FILE=zz-pip.ini pip install --no-index --dry-run -vv --isolated zz-slopguard-probe-404   (grep Ignoring|ERROR)
+Ignoring indexes: https://example.invalid/from-pip-config-file
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+$ PIP_CONFIG_FILE=zz-pip.ini pip --isolated config debug
+env_var:
+  PIP_CONFIG_FILE='zz-pip.ini'
+env:
+  zz-pip.ini, exists: True
+    global.index-url: https://example.invalid/from-pip-config-file
+global:
+  C:\ProgramData\pip\pip.ini, exists: False
+site:
+  C:\Python314\pip.ini, exists: False

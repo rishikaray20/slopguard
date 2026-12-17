@@ -1,0 +1,20 @@
+$ npm ci --help
+Clean install a project
+
+Usage:
+npm ci
+
+Options:
+[--install-strategy <hoisted|nested|shallow|linked>] [--legacy-bundling]
+[--global-style] [--omit <dev|optional|peer> [--omit <dev|optional|peer> ...]]
+[--include <prod|dev|optional|peer> [--include <prod|dev|optional|peer> ...]]
+[--strict-peer-deps] [--foreground-scripts] [--ignore-scripts]
+[--allow-git <all|none|root>] [--no-audit] [--no-bin-links] [--no-fund]
+[--dry-run]
+[-w|--workspace <workspace-name> [-w|--workspace <workspace-name> ...]]
+[--workspaces] [--include-workspace-root] [--install-links]
+
+aliases: clean-install, ic, install-clean, isntall-clean
+
+Run "npm help ci" for more info
+[exit code: 0]

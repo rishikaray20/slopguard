@@ -1,0 +1,83 @@
+# Fetched 2026-12-17 with: curl -sS --max-time 20 -A 'slopguard-verification/0.1' https://classic.yarnpkg.com/en/docs/cli/global
+# Response: HTTP/1.1 200 OK; Age: 0;Etag: "f35606433318f631caf28b26cefcac9c-ssl";
+# HTML stripped to text (scripts/styles/svg/nav removed, tags dropped, blank lines collapsed). Sidebar command lists left as-is. Not a binary run: claims derived from this file are UNVERIFIED until the tool is installed.
+
+    yarn global | Yarn
+      Important: This documentation covers Yarn 1 (Classic).
+      For Yarn 2+ docs and migration guide, see yarnpkg.com.
+# yarn global
+Install packages globally on your operating system.
+##### yarn global <add/bin/list/remove/upgrade> [--prefix]
+yarn global is a prefix used for a number of commands like add, bin, list and remove. They behave identically to their normal versions except that they use a global directory to store packages. The global command makes executables available to use on your operating system.
+Note: Unlike the --global flag in npm, global is a command which must immediately follow yarn. Entering yarn add global package-name will add the packages named global and package-name locally instead of adding package-name globally.
+This is useful for developer tooling that is not part of any individual project but instead is used for local commands. One such example is nodemon which can be installed globally like this:
+$ yarn global add nodemon --prefix /usr/local
+# the `nodemon` command is now available globally:
+$ which nodemon
+$ /usr/local/bin/nodemon
+$ nodemon
+### Defining install location
+yarn global bin will output the location where Yarn will install symlinks to your installed executables. You can configure the base location with yarn config set prefix <filepath>. For example, yarn config set prefix ~/.yarn will ensure all global packages will have their executables installed to ~/.yarn/bin.
+yarn global dir will print the output of the global installation folder that houses the global node_modules. By default that will be: ~/.config/yarn/global.
+### Adding the install location to your PATH
+To use the installed packages, the install location has to be added to the PATH environment variable of your shell.
+For bash for example, you can add this line at the end of your .bashrc:
+export PATH="$(yarn global bin):$PATH"
+Read more about the commands that can be used together with yarn global:
+  yarn add: add a package to use in your current package.
+  yarn bin: displays the location of the yarn bin folder.
+  yarn list: list installed packages.
+  yarn remove: remove a package that will no longer be used in your current package.
+  yarn upgrade: upgrade packages to their latest version based on the specified range.
+  yarn upgrade-interactive: similar to upgrade command, but display the outdated packages before performing any upgrade, allowing the user to select which packages to upgrade.
+            ←
+            yarn generate-lock-entry
+            yarn help
+            →
+              CLI Introduction
+              yarn add
+              yarn audit
+              yarn autoclean
+              yarn bin
+              yarn cache
+              yarn check
+              yarn config
+              yarn create
+              yarn dedupe
+              yarn generate-lock-entry
+              yarn global
+              yarn help
+              yarn import
+              yarn info
+              yarn init
+              yarn install
+              yarn licenses
+              yarn link
+              yarn list
+              yarn lockfile
+              yarn login
+              yarn logout
+              yarn outdated
+              yarn owner
+              yarn pack
+              yarn policies
+              yarn prune
+              yarn publish
+              yarn remove
+              yarn run
+              yarn self-update
+              yarn tag
+              yarn team
+              yarn test
+              yarn unlink
+              yarn upgrade
+              yarn upgrade-interactive
+              yarn version
+              yarn versions
+              yarn why
+              yarn workspace
+              yarn workspaces
+      Yarn
+      Distributed under BSD License
+      Code of Conduct
+        Edit this page

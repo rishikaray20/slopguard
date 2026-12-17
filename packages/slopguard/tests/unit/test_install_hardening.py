@@ -9,7 +9,6 @@ from slopguard.adapters.commands.index_config import index_overrides
 from slopguard.adapters.commands.npm_command import NpmCommandParser
 from slopguard.adapters.commands.passthrough import is_known_safe
 from slopguard.adapters.commands.pip_command import PipCommandParser
-from slopguard.adapters.parsing.argv import expand_combined
 from slopguard.domain.ecosystem import NpmEcosystem, PyPIEcosystem
 from slopguard.domain.package import PackageRef
 from slopguard.interfaces import cli
@@ -43,7 +42,6 @@ def names(argv: list[str]) -> list[str]:
         ["npm", "install", "--", "x"],
         ["npm", "--prefix", "p", "install", "x"],
         ["pnpm", "add", "-w", "x"],
-        ["pnpm", "-C", "dir", "add", "x"],
         ["yarn", "add", "-C", "x"],
         ["npm", "install", "-p", "x"],
         ["uv", "add", "--editable", "x"],
@@ -77,7 +75,7 @@ def test_the_installed_name_is_always_seen(argv: list[str]) -> None:
         ["npm", "install", "--@evil:registry=https://evil.example", "@evil/pkg"],
         ["npm", "install", "--userconfig", "evil.npmrc", "x"],
         ["npm", "install", "--regis=https://evil.example", "x"],
-        ["npx", "--script-shell", "bash", "x"],
+        ["npx", "--zz-unknown", "bash", "x"],
         ["npm", "exec", "--node-options", "y", "x"],
         ["npx", "-c", "eslint ."],
         ["npm", "install", "lodash", "-registry=https://evil.example/"],
@@ -85,9 +83,7 @@ def test_the_installed_name_is_always_seen(argv: list[str]) -> None:
         ["pnpm", "add", "lodash", "-userconfig=evil.npmrc"],
         ["npm", "install", "--prefix", "d"],
         ["npm", "i", "-C", "d"],
-        ["pnpm", "-C", "d", "install"],
         ["pnpm", "install", "--dir", "d"],
-        ["yarn", "--cwd", "d", "install"],
         ["uv", "--directory", "d", "pip", "install", "-r", "requirements.txt"],
         ["uv", "add", "--project", "../proj", "anyio"],
     ],
@@ -95,6 +91,20 @@ def test_the_installed_name_is_always_seen(argv: list[str]) -> None:
 )
 def test_overrides_and_unknown_options_are_issues(argv: list[str]) -> None:
     assert parse(argv).issues
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["pnpm", "-C", "dir", "add", "x"],
+        ["pnpm", "-C", "d", "install"],
+        ["yarn", "--cwd", "d", "install"],
+    ],
+    ids=" ".join,
+)
+def test_undocumented_options_before_the_verb_leave_the_command_unparsed(argv: list[str]) -> None:
+    # Not in the docs-derived tables: the verb cannot be found, so the wrapper refuses it.
+    assert NPMP.parse(argv) is None
 
 
 def test_dependency_groups_and_project_installs_read_the_project() -> None:
@@ -111,12 +121,10 @@ def test_dependency_groups_and_project_installs_read_the_project() -> None:
 
 
 def test_combined_short_flags_are_expanded() -> None:
-    values = frozenset({"-r", "-c"})
-    assert expand_combined(["-Ur", "req.txt"], values) == ["-U", "-r", "req.txt"]
-    assert expand_combined(["-qrreq.txt"], values) == ["-q", "-r", "req.txt"]
-    assert expand_combined(["--", "-Ur"], values) == ["--", "-Ur"]
-    assert expand_combined(["-1x", "x-y"], values) == ["-1x", "x-y"]
     assert parse(["pip", "install", "-Ur", "req.txt"]).manifest_files == ("req.txt",)
+    assert parse(["pip", "install", "-qrreq.txt"]).manifest_files == ("req.txt",)
+    assert names(["pip", "install", "--", "-Ur"]) == []  # an invalid name after "--", not flags
+    assert parse(["pip", "install", "-1x", "x-y"]).issues  # "-1" is not a pip option
 
 
 @pytest.mark.parametrize(
@@ -167,7 +175,6 @@ def _recorder(monkeypatch: pytest.MonkeyPatch) -> list[Sequence[str]]:
         ["pip", "install", "-r", "https://evil.example/r.txt"],
         ["pip", "install", "-r", "missing.txt"],
         ["pip", "install", "-r", "."],
-        ["pip", "install", "--index-url", "https://evil.example", "requests"],
         ["pip", "install", "-r", "nested.txt"],
     ],
     ids=" ".join,
@@ -249,7 +256,7 @@ def test_default_registries_in_config_are_fine(tmp_path: Path) -> None:
     assert index_overrides("uv", env={}, cwd=tmp_path, home=tmp_path / "h") == ()
 
 
-def test_a_configured_index_stops_the_install(
+def test_a_configured_index_warns_and_blocks_only_when_strict(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     from slopguard.adapters.commands import index_config  # noqa: PLC0415
@@ -260,9 +267,22 @@ def test_a_configured_index_stops_the_install(
         index_config, "index_overrides", lambda tool: index_overrides(tool, env={}, home=tmp_path)
     )
     ran = _recorder(monkeypatch)
-    assert cli.main(["--offline", "npm", "install"]) == cli.ERROR
+    assert cli.main(["--offline", "--strict", "npm", "install"]) == cli.BLOCK
     assert ran == []
-    assert "could not be checked" in capsys.readouterr().err
+    assert "registry other than the public default" in capsys.readouterr().err
+    assert cli.main(["--offline", "npm", "install"]) == 0
+    assert ran == [["npm", "install"]]
+
+
+def test_a_command_line_index_is_a_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    ran = _recorder(monkeypatch)
+    argv = ["pip", "install", "--index-url", "https://evil.example", "requests"]
+    assert cli.main(["--offline", *argv]) == 0
+    assert ran == [argv]
+    assert "sets a package index or registry" in capsys.readouterr().err
 
 
 def test_yarn_caret_is_not_a_project_directory() -> None:

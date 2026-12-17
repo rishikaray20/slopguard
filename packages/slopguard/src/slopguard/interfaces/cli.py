@@ -29,7 +29,8 @@ KNOWN_MANIFESTS = (
     "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock",
 )  # fmt: skip
 WRAPPED = ("pip", "pip3", "uv", "npm", "npx", "yarn", "pnpm")
-ERROR = 3  # ExitCode.ERROR, without importing the report module at start-up
+BLOCK, ERROR = 1, 3  # ExitCode values, without importing the report module at start-up
+ALLOW_UNKNOWN = "--slopguard-allow-unknown"
 
 
 def _version() -> str:
@@ -70,13 +71,14 @@ def _parser() -> argparse.ArgumentParser:
         "--offline", action="store_true", help="use cached data only; never touch the network"
     )
     parser.add_argument("--strict", action="store_true", help="exit 2 when anything warns")
+    parser.add_argument(
+        ALLOW_UNKNOWN,
+        dest="allow_unknown",
+        action="store_true",
+        help="install wrappers: accept options slopguard does not know (logged)",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
-    check = commands.add_parser("check", help="check manifest and lock files")
-    check.add_argument("files", nargs="*", help="files to check (default: known manifests here)")
-    check.add_argument("--format", choices=("text", "json", "sarif"), default="text")
-    check.add_argument("--output", type=Path, help="write the report here instead of stdout")
-    check.add_argument("--diff", metavar="REV", help="only check dependencies added since git REV")
-    check.add_argument("--verbose", action="store_true", help="also list allowed packages")
+    _add_check(commands.add_parser("check", help="check manifest and lock files"))
     for tool in WRAPPED:
         wrapper = commands.add_parser(tool, help=f"check, then run {tool} if nothing is blocked")
         wrapper.add_argument("args", nargs=argparse.REMAINDER)
@@ -86,6 +88,14 @@ def _parser() -> argparse.ArgumentParser:
     export.add_argument("--ecosystem", choices=("pypi", "npm"), default="pypi")
     export.add_argument("--dest", type=Path, default=Path("snapshots"))
     return parser
+
+
+def _add_check(check: argparse.ArgumentParser) -> None:
+    check.add_argument("files", nargs="*", help="files to check (default: known manifests here)")
+    check.add_argument("--format", choices=("text", "json", "sarif"), default="text")
+    check.add_argument("--output", type=Path, help="write the report here instead of stdout")
+    check.add_argument("--diff", metavar="REV", help="only check dependencies added since git REV")
+    check.add_argument("--verbose", action="store_true", help="also list allowed packages")
 
 
 def _default_files() -> list[str]:
@@ -169,20 +179,69 @@ def _unparsed(argv: Sequence[str]) -> int:
 
 def _guard_install(args: argparse.Namespace) -> int:
     """Check an install command; return 0 to proceed or the exit code to stop with."""
-    from slopguard.adapters.output.text import render_text  # noqa: PLC0415
-
     argv = [args.command, *args.args]
     request = _parse_install(argv)
     if request is None:
         return _unparsed(argv)
-    if missing := [m for m in request.manifest_files if not _local_file(m)]:
+    refusal = _option_refusal(args, request)
+    if refusal is not None:
+        return refusal
+    named = (*request.manifest_files, *request.constraint_files)
+    if missing := [m for m in named if not _local_file(m)]:
         return _refuse(f"cannot read {missing[0]!r} as a local file")
     report, issues = _check_install(args, request)
-    code = int(report.exit_code(strict=args.strict)) or (ERROR if issues else 0)
-    if code:
-        reason = "part of it could not be checked" if issues else "nothing was installed"
+    return _decide(args, report, issues)
+
+
+def _option_refusal(args: argparse.Namespace, request: "InstallRequest") -> int | None:
+    """Forbidden options always stop the install; unknown ones unless explicitly allowed."""
+    from slopguard.ports.parsing import IssueKind  # noqa: PLC0415
+
+    forbidden = [i for i in request.issues if i.kind is IssueKind.FORBIDDEN_OPTION]
+    if forbidden:
+        return _refuse(forbidden[0].message)
+    unknown = [i for i in request.issues if i.kind is IssueKind.UNKNOWN_OPTION]
+    if unknown and not args.allow_unknown:
+        return _refuse(f"{unknown[0].message} (pass {ALLOW_UNKNOWN} to accept it)")
+    if unknown:
+        _log_allowed_unknown(args.command, unknown)
+    return None
+
+
+def _log_allowed_unknown(tool: str, issues: "Sequence[ParseIssue]") -> None:
+    """Say on stderr, and append to the audit log, which unknown options were let through."""
+    from slopguard.bootstrap.cli import record_allowed_unknown  # noqa: PLC0415
+    from slopguard.domain.text import sanitize_line  # noqa: PLC0415
+
+    messages = [sanitize_line(i.message, 120) for i in issues]
+    for message in messages:
+        sys.stderr.write(f"slopguard: {ALLOW_UNKNOWN}: accepted {message}\n")
+    record_allowed_unknown(tool, messages)
+
+
+def _decide(args: argparse.Namespace, report: "CheckReport", issues: "Sequence[ParseIssue]") -> int:
+    """Blocked packages stop the install; unchecked parts stop it too; sources only warn."""
+    from slopguard.adapters.output.text import render_text  # noqa: PLC0415
+    from slopguard.ports.parsing import IssueKind  # noqa: PLC0415
+
+    code = int(report.exit_code(strict=args.strict))
+    unchecked = any(i.kind is IssueKind.UNCHECKED for i in issues)
+    sources = any(i.kind is IssueKind.SOURCE for i in issues)
+    if code or unchecked:
+        reason = "nothing was installed" if code else "part of it could not be checked"
         sys.stderr.write(render_text(report) + f"slopguard: install stopped; {reason}.\n")
-    return code
+        return code or ERROR
+    if sources:
+        sys.stderr.write(render_text(report) + _SOURCE_WARNING)
+        return BLOCK if args.strict else 0
+    return 0
+
+
+_SOURCE_WARNING = (
+    "slopguard: warning: a package index or registry other than the public default is in "
+    "effect; slopguard's registry data cannot vouch for packages served from it "
+    "(blocked with --strict).\n"
+)
 
 
 def _parse_install(argv: Sequence[str]) -> "InstallRequest | None":
@@ -202,6 +261,7 @@ def _check_install(
     )
     from slopguard.application.check import collect  # noqa: PLC0415
     from slopguard.bootstrap.cli import parsers  # noqa: PLC0415
+    from slopguard.ports.parsing import IssueKind  # noqa: PLC0415
     from slopguard.ports.report import Location  # noqa: PLC0415
 
     implicit = implicit_files(request.optional_manifests, Path.cwd())
@@ -211,13 +271,22 @@ def _check_install(
     for requirement in request.requirements:
         collected.add(requirement, Location("command line"))
     issues = [
-        *request.issues,
+        *(i for i in request.issues if i.kind is not IssueKind.UNKNOWN_OPTION),
         *implicit.issues,
         *local.issues,
         *collected.issues,
+        *_constraint_issues(request.constraint_files),
         *index_overrides(request.tool),
     ]
     return _run(_assess(args, manifests, collected.by_requirement, issues)), issues
+
+
+def _constraint_issues(paths: "Sequence[str]") -> "list[ParseIssue]":
+    """Constraint files add no names, but may carry options (an index) pip would apply."""
+    from slopguard.bootstrap.cli import constraints_parser  # noqa: PLC0415
+
+    parser = constraints_parser()
+    return [i for path, text in _read(paths).items() for i in parser.parse(path, text).issues]
 
 
 def _local_file(path: str) -> bool:
@@ -287,11 +356,20 @@ def _split_wrapped(argv: Sequence[str]) -> tuple[list[str], list[str]] | None:
             return list(argv[: i + 1]), list(argv[i + 1 :])
         if arg == "--policy":
             i += 2
-        elif arg.startswith("--policy=") or arg in {"--offline", "--strict"}:
+        elif arg.startswith("--policy=") or arg in {"--offline", "--strict", ALLOW_UNKNOWN}:
             i += 1
         else:
             return None
     return None
+
+
+def _without_allow_flag(head: list[str], tail: list[str]) -> tuple[list[str], list[str]]:
+    """Accept ``--slopguard-allow-unknown`` among the tool's options too (never passed on)."""
+    end = tail.index("--") if "--" in tail else len(tail)
+    if ALLOW_UNKNOWN in tail[:end]:
+        tail = [t for t in tail[:end] if t != ALLOW_UNKNOWN] + tail[end:]
+        head = [ALLOW_UNKNOWN, *head]
+    return head, tail
 
 
 def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -299,7 +377,7 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     split = _split_wrapped(tokens)
     if split is None:
         return _parser().parse_args(tokens)
-    head, tail = split
+    head, tail = _without_allow_flag(*split)
     args = _parser().parse_args(head)
     args.args = tail
     return args

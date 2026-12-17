@@ -1,0 +1,149 @@
+# Fetched 2026-12-17 with: curl -sS --max-time 20 -A 'slopguard-verification/0.1' https://classic.yarnpkg.com/en/docs/cli/add
+# Response: HTTP/1.1 200 OK; Age: 0;Etag: "5152789cc17f4de77cd261efc983138e-ssl";
+# HTML stripped to text (scripts/styles/svg/nav removed, tags dropped, blank lines collapsed). Sidebar command lists left as-is. Not a binary run: claims derived from this file are UNVERIFIED until the tool is installed.
+
+    yarn add | Yarn
+      Important: This documentation covers Yarn 1 (Classic).
+      For Yarn 2+ docs and migration guide, see yarnpkg.com.
+# yarn add
+Installs a package and any packages that it depends on.
+### Adding dependencies
+In general, a package is simply a folder with code and a package.json file
+that describes the contents. When you want to use another package, you first
+need to add it to your dependencies. This means running yarn add [package-name]
+to install it into your project.
+This will also update your package.json and your yarn.lock so that other
+developers working on the project will get the same dependencies as you when
+they run yarn or yarn install.
+Most packages will be installed from the npm registry
+and referred to by simply their package name. For example, yarn add react
+will install the react package from
+the npm registry.
+You can specify versions using one of these:
+  yarn add package-name installs the “latest” version of the package.
+  yarn add package-name@1.2.3 installs a specific version of a package from
+the registry.
+  yarn add package-name@tag installs a specific
+“tag” (e.g. beta, next, or latest).
+You can also specify packages from different locations:
+  yarn add package-name installs the package from the
+npm registry unless you have specified another one
+in your package.json.
+  yarn add file:/path/to/local/folder installs a package that is on your
+local file system. This is useful to test out other packages of yours that
+haven’t been published to the registry.
+  yarn add file:/path/to/local/tarball.tgz installs a package from a gzipped
+tarball which could be used to share a package before publishing it.
+  yarn add link:/path/to/local/folder installs a symlink to a package that is
+on your local file system. This is useful to develop related packages in
+monorepo environments.
+  yarn add <git remote url> installs a package from a remote git repository.
+  yarn add <git remote url>#<branch/commit/tag> installs a package from a remote
+git repository at specific git branch, git commit or git tag.
+  yarn add https://my-project.org/package.tgz installs a package from a
+remote gzipped tarball.
+### Caveats
+If you have used a package manager like npm previously, you may be looking for
+how to add global dependencies.
+For the vast majority of packages it is considered a bad practice to have
+global dependencies because they are implicit. It is much better to add
+all of your dependencies locally so that they are explicit and anyone else
+using your project gets the same set of dependencies.
+If you are trying to use a CLI tool that has a bin you can access these in
+your ./node_modules/.bin directory. You can also use the
+global command:
+yarn global add <package...>
+### Commands
+##### yarn add <package...>
+This will install one or more packages in your
+dependencies.
+##### yarn add <package...> [--dev/-D]
+Using --dev or -D will install one or more packages in your
+devDependencies.
+##### yarn add <package...> [--peer/-P]
+Using --peer or -P will install one or more packages in your
+peerDependencies.
+##### yarn add <package...> [--optional/-O]
+Using --optional or -O will install one or more packages in your
+optionalDependencies.
+##### yarn add <package...> [--exact/-E]
+Using --exact or -E installs the packages as exact versions. The default is
+to use the most recent release with the same major version. For example,
+yarn add foo@1.2.3 would accept version 1.9.1, but
+yarn add foo@1.2.3 --exact would only accept version 1.2.3.
+##### yarn add <package...> [--tilde/-T]
+Using --tilde or -T installs the most recent release of the packages that
+have the same minor version. The default is to use the most recent release with
+the same major version. For example, yarn add foo@1.2.3 --tilde would accept
+1.2.9 but not 1.3.0.
+##### yarn add <package...> [--ignore-workspace-root-check/-W]
+Using --ignore-workspace-root-check or -W allows a package to be installed
+at the workspaces root. This tends not to be desired behaviour, as
+dependencies are generally expected to be part of a workspace. For example
+yarn add lerna --ignore-workspace-root-check --dev at the workspaces root
+would allow lerna to be used within the scripts of the root package.json.
+##### yarn add <alias-package>@npm:<package>
+This will install a package under a custom alias. Aliasing, allows multiple
+versions of the same dependency to be installed, each referenced via the
+alias-package name given. For example, yarn add my-foo@npm:foo
+will install the package foo (at the latest version) in your
+dependencies
+under the specified alias my-foo. Also, yarn add my-foo@npm:foo@1.0.1 allows
+a specific version of foo to be installed.
+##### yarn add <package...> --audit
+Checks for known security issues with the installed packages. A count of found issues will be added to the output. Use the yarn audit command for additional details.
+            ←
+            CLI Introduction
+            yarn audit
+            →
+  Additional Reading
+##### Dependencies & Versions
+    Using Yarn you'll be working with dependencies all the time. Let's go through
+the different types and versions of dependencies.
+              CLI Introduction
+              yarn add
+              yarn audit
+              yarn autoclean
+              yarn bin
+              yarn cache
+              yarn check
+              yarn config
+              yarn create
+              yarn dedupe
+              yarn generate-lock-entry
+              yarn global
+              yarn help
+              yarn import
+              yarn info
+              yarn init
+              yarn install
+              yarn licenses
+              yarn link
+              yarn list
+              yarn lockfile
+              yarn login
+              yarn logout
+              yarn outdated
+              yarn owner
+              yarn pack
+              yarn policies
+              yarn prune
+              yarn publish
+              yarn remove
+              yarn run
+              yarn self-update
+              yarn tag
+              yarn team
+              yarn test
+              yarn unlink
+              yarn upgrade
+              yarn upgrade-interactive
+              yarn version
+              yarn versions
+              yarn why
+              yarn workspace
+              yarn workspaces
+      Yarn
+      Distributed under BSD License
+      Code of Conduct
+        Edit this page

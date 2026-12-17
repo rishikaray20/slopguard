@@ -2,7 +2,10 @@
 
 ``pip install x`` with ``PIP_INDEX_URL`` set, or ``npm install x`` under an ``.npmrc`` that
 names another registry, fetches names from a server slopguard never asked. The verdicts it
-gives are about PyPI and npmjs.org, so such an install cannot be checked: the wrapper refuses.
+gives are about PyPI and npmjs.org, so such a setting is a ``SOURCE`` finding (a warning, or a
+block with ``--strict``). Settings that make the install read more requirements than the
+command shows (``PIP_REQUIREMENT``, ``editable`` in pip.conf) and config files that cannot be
+read as the tool would read them are ``UNCHECKED``: the fast parse cannot vouch for them.
 
 Only the presence of a setting is detected, by its key; a value equal to the public default
 is allowed. Files are read with a size cap and never followed beyond what is listed here.
@@ -15,7 +18,7 @@ import tomllib
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 
-from slopguard.ports.parsing import ParseIssue
+from slopguard.ports.parsing import IssueKind, ParseIssue
 
 _CAP = 256 * 1024
 _DEFAULTS = frozenset(
@@ -30,14 +33,17 @@ _DEFAULTS = frozenset(
 # --pypi-url and the options that make ``pip install x`` read more files count as well.
 _PIP_ENV = (
     "pip_index_url", "pip_extra_index_url", "pip_find_links", "pip_config_file", "pip_pypi_url",
-    "pip_requirement", "pip_editable", "pip_constraint", "pip_group",
+    "pip_trusted_host",
 )  # fmt: skip
+_PIP_EXTRA_ENV = ("pip_requirement", "pip_editable", "pip_constraint", "pip_group")
 _UV_ENV = (
     "uv_index_url", "uv_extra_index_url", "uv_default_index", "uv_index", "uv_find_links",
-    "uv_config_file",
+    "uv_config_file", "uv_override", "uv_torch_backend", "uv_insecure_host",
 )  # fmt: skip
+EXTRA_REQUIREMENTS = "adds requirements the command line does not show"
+UNREADABLE_CONFIG = "config file the tool would read could not be read the same way"
 _NPM_ENV = ("yarn_registry", "yarn_npm_registry_server", "npm_config_userconfig")
-_PIP_KEYS = frozenset({"index-url", "extra-index-url", "find-links", "pypi-url"})
+_PIP_KEYS = frozenset({"index-url", "extra-index-url", "find-links", "pypi-url", "trusted-host"})
 _PIP_EXTRA_FILES = frozenset({"requirement", "editable", "constraint", "group"})
 _UV_KEYS = ("index-url", "extra-index-url", "find-links", "default-index")
 # npm's ini parser unquotes keys, and yarn v1 writes scoped registries quoted.
@@ -56,12 +62,15 @@ def _is_default(value: str) -> bool:
     return value.strip().strip("\"'").rstrip("/") in _DEFAULTS
 
 
-def _env_issues(env: Mapping[str, str], names: Sequence[str]) -> Iterator[ParseIssue]:
+def _env_issues(
+    env: Mapping[str, str], names: Sequence[str], kind: IssueKind = IssueKind.SOURCE
+) -> Iterator[ParseIssue]:
     lowered = {key.lower(): value for key, value in env.items()}
+    message = "custom index or config set" if kind is IssueKind.SOURCE else EXTRA_REQUIREMENTS
     for name in names:
         value = lowered.get(name)
         if value and not _is_default(value):
-            yield ParseIssue(f"environment {name.upper()}", "custom index or config set")
+            yield ParseIssue(f"environment {name.upper()}", message, kind)
 
 
 def _npm_env_issues(env: Mapping[str, str]) -> Iterator[ParseIssue]:
@@ -70,7 +79,7 @@ def _npm_env_issues(env: Mapping[str, str]) -> Iterator[ParseIssue]:
         lowered = key.lower()
         is_registry = lowered.startswith("npm_config_") and lowered.endswith("registry")
         if is_registry and not _is_default(value):
-            yield ParseIssue(f"environment {key}", "custom registry set")
+            yield ParseIssue(f"environment {key}", "custom registry set", IssueKind.SOURCE)
 
 
 def _read_capped(path: Path) -> str | None:
@@ -81,37 +90,43 @@ def _read_capped(path: Path) -> str | None:
         return None
 
 
-type _Redirects = Callable[[Path, str], bool]
+# None: the file sets nothing of interest; otherwise the kind of issue it raises.
+type _Redirects = Callable[[Path, str], IssueKind | None]
 
 
 def _pattern(pattern: re.Pattern[str]) -> _Redirects:
-    """Build a predicate telling whether a matching setting names a non-default server."""
+    """Build a check telling whether a matching setting names a non-default server."""
 
-    def redirects(_: Path, text: str) -> bool:
+    def redirects(_: Path, text: str) -> IssueKind | None:
         for match in pattern.finditer(text):
             values = [g for g in match.groups() if g is not None]
             if not values or not all(_is_default(v) for v in values):
-                return True
-        return False
+                return IssueKind.SOURCE
+        return None
 
     return redirects
 
 
-def _pip_redirects(_: Path, text: str) -> bool:
+def _pip_setting(key: str, value: str) -> IssueKind | None:
+    name = key.lower().removeprefix("--").replace("_", "-")
+    if name in _PIP_EXTRA_FILES:
+        return IssueKind.UNCHECKED
+    if name in _PIP_KEYS and not all(_is_default(v) for v in value.split()):
+        return IssueKind.SOURCE
+    return None
+
+
+def _pip_redirects(_: Path, text: str) -> IssueKind | None:
     """Read pip.conf/pip.ini as pip does: keys lower-cased, ``_`` -> ``-``, ``--`` dropped."""
     parser = configparser.ConfigParser(strict=False, interpolation=None)
     try:
         parser.read_string(text)
     except configparser.Error:
-        return True  # pip itself would not run with it; nothing can be said about its index
-    for section in parser.sections():
-        for key, value in parser.items(section):
-            name = key.lower().removeprefix("--").replace("_", "-")
-            if name in _PIP_EXTRA_FILES:
-                return True
-            if name in _PIP_KEYS and not all(_is_default(v) for v in value.split()):
-                return True
-    return False
+        return IssueKind.UNCHECKED  # pip would not run with it; nothing can be said
+    kinds = {_pip_setting(k, v) for s in parser.sections() for k, v in parser.items(s)}
+    if IssueKind.UNCHECKED in kinds:
+        return IssueKind.UNCHECKED
+    return IssueKind.SOURCE if IssueKind.SOURCE in kinds else None
 
 
 def _strings(value: object) -> list[str]:
@@ -135,22 +150,29 @@ def _urls(table: object) -> Iterator[str]:
     yield from _urls(table.get("pip"))
 
 
-def _uv_redirects(path: Path, text: str) -> bool:
+def _uv_redirects(path: Path, text: str) -> IssueKind | None:
     """uv.toml settings are top level; pyproject.toml ones live under ``[tool.uv]``."""
     try:
         data = tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
-        return True
+    except (tomllib.TOMLDecodeError, RecursionError):
+        return IssueKind.UNCHECKED
     tool = data.get("tool")
     table = data if path.name == "uv.toml" else tool.get("uv") if isinstance(tool, dict) else None
-    return not all(_is_default(url) for url in _urls(table))
+    return None if all(_is_default(url) for url in _urls(table)) else IssueKind.SOURCE
+
+
+_FILE_MESSAGES = {
+    IssueKind.SOURCE: "custom index or registry configured",
+    IssueKind.UNCHECKED: f"{UNREADABLE_CONFIG}, or it {EXTRA_REQUIREMENTS}",
+}
 
 
 def _file_issues(paths: Sequence[Path], redirects: _Redirects) -> Iterator[ParseIssue]:
     for path in paths:
         text = _read_capped(path) if path.is_file() else None
-        if text is not None and redirects(path, text):
-            yield ParseIssue(str(path), "custom index or registry configured")
+        kind = redirects(path, text) if text is not None else None
+        if kind is not None:
+            yield ParseIssue(str(path), _FILE_MESSAGES[kind], kind)
 
 
 def _ancestors(cwd: Path, names: Sequence[str]) -> list[Path]:
@@ -197,6 +219,7 @@ def index_overrides(
     if kind == "pip":
         found = [
             *_env_issues(env, _PIP_ENV),
+            *_env_issues(env, _PIP_EXTRA_ENV, IssueKind.UNCHECKED),
             *_file_issues(_pip_files(cwd, home, env), _pip_redirects),
         ]
     elif kind == "uv":

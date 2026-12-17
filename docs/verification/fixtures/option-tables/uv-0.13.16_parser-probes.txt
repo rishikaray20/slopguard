@@ -1,0 +1,331 @@
+# uv 0.13.16 (x86_64-pc-windows-msvc) option-parser probes, 2026-12-17.
+# Fresh scratch dir containing: .venv (from 'uv venv --offline --no-python-downloads .venv', CPython 3.12.16),
+#   reqs.txt = single line 'zz-slopguard-probe-404', pyproject.toml = minimal [project] name=probe, dependencies=[].
+# Env: UV_CACHE_DIR=<scratch>/cache UV_NO_CONFIG=1 NO_COLOR=1; no other UV_* set. Every run is --offline; nothing fetched or installed.
+# pyproject.toml was byte-identical after all 'uv add' runs (diff against a copy). User name in paths replaced by <user>.
+
+########## uv pip install ##########
+$ uv pip install --offline --dry-run zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+error: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the cache and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+
+hint: Packages were unavailable because the network was disabled. When the network is disabled, registry packages may only be read from the cache.
+[exit code: 1]
+
+$ uv pip install --offline --dry-ru zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+error: unexpected argument '--dry-ru' found
+
+  tip: a similar argument exists: '--dry-run'
+
+Usage: uv.exe pip install --offline --dry-run <PACKAGE|--requirements <REQUIREMENTS>|--editable <EDITABLE>|--group <GROUP>>
+
+For more information, try '--help'.
+[exit code: 2]
+
+$ uv pip install --offl --dry-run zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+error: unexpected argument '--offl' found
+
+  tip: a similar argument exists: '--offline'
+
+Usage: uv.exe pip install --offline <PACKAGE|--requirements <REQUIREMENTS>|--editable <EDITABLE>|--group <GROUP>>
+
+For more information, try '--help'.
+[exit code: 2]
+
+$ uv pip install --offline --dry-run --zz-nope zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+error: unexpected argument '--zz-nope' found
+
+  tip: to pass '--zz-nope' as a value, use '-- --zz-nope'
+
+Usage: uv.exe pip install --offline --dry-run <PACKAGE|--requirements <REQUIREMENTS>|--editable <EDITABLE>|--group <GROUP>>
+
+For more information, try '--help'.
+[exit code: 2]
+
+$ uv pip install --offline --dry-run --requirement reqs.txt
+--- stdout:
+--- stderr:
+error: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the cache and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+
+hint: Packages were unavailable because the network was disabled. When the network is disabled, registry packages may only be read from the cache.
+[exit code: 1]
+
+$ uv pip install --offline --dry-run --requirement=reqs.txt
+--- stdout:
+--- stderr:
+error: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the cache and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+
+hint: Packages were unavailable because the network was disabled. When the network is disabled, registry packages may only be read from the cache.
+[exit code: 1]
+
+$ uv pip install --offline --dry-run --requirements=reqs.txt
+--- stdout:
+--- stderr:
+error: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the cache and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+
+hint: Packages were unavailable because the network was disabled. When the network is disabled, registry packages may only be read from the cache.
+[exit code: 1]
+
+$ uv pip install --offline --dry-run -rreqs.txt
+--- stdout:
+--- stderr:
+error: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the cache and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+
+hint: Packages were unavailable because the network was disabled. When the network is disabled, registry packages may only be read from the cache.
+[exit code: 1]
+
+$ uv pip install --offline --dry-run -r=reqs.txt
+--- stdout:
+--- stderr:
+error: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the cache and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+
+hint: Packages were unavailable because the network was disabled. When the network is disabled, registry packages may only be read from the cache.
+[exit code: 1]
+
+$ uv pip install --offline --dry-run -qq zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+[exit code: 1]
+
+$ uv pip install --offline --dry-run -qqr reqs.txt
+--- stdout:
+--- stderr:
+[exit code: 1]
+
+$ uv pip install --offline --dry-run --index-url=https://example.invalid/simple zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+error: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the cache and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+
+hint: Packages were unavailable because the network was disabled. When the network is disabled, registry packages may only be read from the cache.
+[exit code: 1]
+
+$ uv pip install --offline --dry-run --constraint reqs.txt zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+error: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the cache and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+
+hint: Packages were unavailable because the network was disabled. When the network is disabled, registry packages may only be read from the cache.
+[exit code: 1]
+
+$ uv pip install --offline --dry-run --override reqs.txt zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+error: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the cache and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+
+hint: Packages were unavailable because the network was disabled. When the network is disabled, registry packages may only be read from the cache.
+[exit code: 1]
+
+$ uv pip install --offline --dry-run --build-constraint reqs.txt zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+error: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the cache and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+
+hint: Packages were unavailable because the network was disabled. When the network is disabled, registry packages may only be read from the cache.
+[exit code: 1]
+
+$ uv pip install --offline --dry-run -i https://example.invalid/simple -f ./zz-links zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+error: Failed to read `--find-links` directory: C:\Users\<user>\AppData\Local\Temp\claude\s\121408549918\scratchpad\probes\uv\zz-links
+  cause: The system cannot find the path specified. (os error 3)
+[exit code: 2]
+
+
+########## uv add / uv pip compile / uv lock ##########
+$ uv add --offline --no-sync zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+error: Failed to add dependencies
+  cause: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the cache and your project depends on zz-slopguard-probe-404, we can conclude that your project's requirements are unsatisfiable.
+
+hint: Packages were unavailable because the network was disabled. When the network is disabled, registry packages may only be read from the cache.
+hint: If you want to add the package regardless of the failed resolution, provide the `--frozen` flag to skip locking and syncing
+[exit code: 1]
+
+$ uv add --offline --no-sync --requirement reqs.txt
+--- stdout:
+--- stderr:
+error: Failed to add dependencies
+  cause: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the cache and your project depends on zz-slopguard-probe-404, we can conclude that your project's requirements are unsatisfiable.
+
+hint: Packages were unavailable because the network was disabled. When the network is disabled, registry packages may only be read from the cache.
+hint: If you want to add the package regardless of the failed resolution, provide the `--frozen` flag to skip locking and syncing
+[exit code: 1]
+
+$ uv add --offline --no-sync --requirements=reqs.txt
+--- stdout:
+--- stderr:
+error: Failed to add dependencies
+  cause: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the cache and your project depends on zz-slopguard-probe-404, we can conclude that your project's requirements are unsatisfiable.
+
+hint: Packages were unavailable because the network was disabled. When the network is disabled, registry packages may only be read from the cache.
+hint: If you want to add the package regardless of the failed resolution, provide the `--frozen` flag to skip locking and syncing
+[exit code: 1]
+
+$ uv add --offline --no-sync -rreqs.txt
+--- stdout:
+--- stderr:
+error: Failed to add dependencies
+  cause: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the cache and your project depends on zz-slopguard-probe-404, we can conclude that your project's requirements are unsatisfiable.
+
+hint: Packages were unavailable because the network was disabled. When the network is disabled, registry packages may only be read from the cache.
+hint: If you want to add the package regardless of the failed resolution, provide the `--frozen` flag to skip locking and syncing
+[exit code: 1]
+
+$ uv add --offline --no-sync --constraint reqs.txt zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+error: Failed to add dependencies
+  cause: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the cache and your project depends on zz-slopguard-probe-404, we can conclude that your project's requirements are unsatisfiable.
+
+hint: Packages were unavailable because the network was disabled. When the network is disabled, registry packages may only be read from the cache.
+hint: If you want to add the package regardless of the failed resolution, provide the `--frozen` flag to skip locking and syncing
+[exit code: 1]
+
+$ uv add --offline --no-sync --dry-run zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+error: unexpected argument '--dry-run' found
+
+  tip: to pass '--dry-run' as a value, use '-- --dry-run'
+
+Usage: uv.exe add --offline --no-sync <PACKAGES|--requirements <REQUIREMENTS>>
+
+For more information, try '--help'.
+[exit code: 2]
+
+$ uv add --offline --no-sy zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+error: unexpected argument '--no-sy' found
+
+  tip: a similar argument exists: '--no-sync'
+
+Usage: uv.exe add --offline --no-sync <PACKAGES|--requirements <REQUIREMENTS>>
+
+For more information, try '--help'.
+[exit code: 2]
+
+$ uv add --offline --no-sync -qq zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+[exit code: 1]
+
+$ uv pip inst --offline --dry-run zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+error: unrecognized subcommand 'inst'
+
+  tip: some similar subcommands exist: 'uninstall', 'list', 'install'
+
+Usage: uv.exe pip [OPTIONS] <COMMAND>
+
+For more information, try '--help'.
+[exit code: 2]
+
+$ uv pip i --offline --dry-run zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+error: unrecognized subcommand 'i'
+
+  tip: some similar subcommands exist: 'uninstall', 'install', 'list'
+
+Usage: uv.exe pip [OPTIONS] <COMMAND>
+
+For more information, try '--help'.
+[exit code: 2]
+
+$ uv pip compile --offline --requirement reqs.txt
+--- stdout:
+--- stderr:
+error: unexpected argument '--requirement' found
+
+  tip: to pass '--requirement' as a value, use '-- --requirement'
+
+Usage: uv.exe pip compile --offline <SRC_FILE|--group <GROUP>>
+
+For more information, try '--help'.
+[exit code: 2]
+
+$ uv pip compile --offline reqs.txt
+--- stdout:
+--- stderr:
+error: No solution found when resolving dependencies
+  cause: Because zz-slopguard-probe-404 was not found in the cache and you require zz-slopguard-probe-404, we can conclude that your requirements are unsatisfiable.
+
+hint: Packages were unavailable because the network was disabled. When the network is disabled, registry packages may only be read from the cache.
+[exit code: 1]
+
+$ uv lock --offline --dry-run
+--- stdout:
+--- stderr:
+Resolved 1 package in 3ms
+Add probe v0.1.0
+[exit code: 0]
+
+
+
+########## Adversarial re-check, 2026-12-17 (verifier) ##########
+# Fresh scratch dir with an empty .venv ('uv venv --offline --no-python-downloads .venv'); UV_CACHE_DIR=<scratch>/cache UV_NO_CONFIG=1 NO_COLOR=1; every run --offline.
+# stdout/stderr merged, first lines only.
+$ uv pip install --offline --dry-run -r=zz-missing.txt
+error: File not found: zz-missing.txt
+[exit code: 2]
+# (-r=FILE takes the value 'zz-missing.txt', not '=zz-missing.txt')
+$ uv pip install --offline --dry-run --trusted-host example.invalid zz-slopguard-probe-404
+error: No solution found when resolving dependencies
+[exit code: 1]
+$ uv pip install --offline --dry-run --force-reinstall zz-slopguard-probe-404
+error: No solution found when resolving dependencies
+[exit code: 1]
+$ uv pip install --offline --dry-run --compile zz-slopguard-probe-404
+error: No solution found when resolving dependencies
+[exit code: 1]
+$ uv pip install --offline --dry-run --no-compile zz-slopguard-probe-404
+error: No solution found when resolving dependencies
+[exit code: 1]
+$ uv pip install --offline --dry-run --config-settings a=b zz-slopguard-probe-404
+error: No solution found when resolving dependencies
+[exit code: 1]
+$ uv pip install --offline --dry-run --preview-feature x zz-slopguard-probe-404
+warning: Unknown preview feature: `x`
+[exit code: 1]
+$ uv pip install --offline --dry-run --unsafe-package x zz-slopguard-probe-404
+error: unexpected argument '--unsafe-package' found
+[exit code: 2]
+$ uv pip compile --offline --unsafe-package x reqs.txt
+error: No solution found when resolving dependencies
+[exit code: 1]
+# (--unsafe-package is a compile option, not a pip-install option)
+$ uv pip install --offline --dry-run --user zz-slopguard-probe-404
+error: pip's `--user` is unsupported (use a virtual environment instead)
+[exit code: 2]
+# Subcommand aliases DO exist elsewhere in uv (lib.rs at tag 0.13.16: lines 450-451 venv alias "virtualenv"/"v", 849 pip list alias "ls", 5141 tool upgrade alias "update", 5144 tool list alias "ls"):
+$ uv pip ls --help        -> [exit code: 0]
+$ uv v --help             -> [exit code: 0]
+$ uv virtualenv --help    -> [exit code: 0]
+$ uv tool update --help   -> [exit code: 0]
+# No alias is defined for pip install / pip compile / add / lock / sync in that file (grep 'alias' over lib.rs).

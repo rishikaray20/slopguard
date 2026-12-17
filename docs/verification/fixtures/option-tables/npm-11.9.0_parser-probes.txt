@@ -1,0 +1,309 @@
+# npm 11.9.0 (node v24.14.0, Windows 11) option-parser probes, 2026-12-17. Bundled nopt 9.0.0, @npmcli/config 10.6.0.
+# All runs in a NEW scratch dir containing only package.json {"name":"probe","version":"1.0.0"}.
+# --userconfig points at an EMPTY scratch .npmrc so the user's own config is not read; no npm_config_* vars were set in the base env.
+# 'npm config get' is read-only. Install probes use --dry-run --ignore-scripts --offline and a scratch --cache (empty).
+# package.json was byte-identical afterwards and no node_modules/ or package-lock.json was created. Paths shortened to <scratch>; user name -> <user>.
+
+########## npm config get (read-only) ##########
+$ npm config get dry-run ignore-scripts --userconfig=<scratch>\empty.npmrc
+--- stdout:
+dry-run=false
+ignore-scripts=false
+--- stderr:
+[exit code: 0]
+
+$ npm config get dry-run ignore-scripts --dry --ignore-scr --userconfig=<scratch>\empty.npmrc
+--- stdout:
+dry-run=true
+ignore-scripts=true
+--- stderr:
+npm warn Expanding --dry to --dry-run. This will stop working in the next major version of npm.
+npm warn Expanding --ignore-scr to --ignore-scripts. This will stop working in the next major version of npm.
+[exit code: 0]
+
+$ npm config get dry-run --dry-run false --userconfig=<scratch>\empty.npmrc
+--- stdout:
+false
+--- stderr:
+[exit code: 0]
+
+$ npm config get dry-run --no-dry-run --userconfig=<scratch>\empty.npmrc
+--- stdout:
+false
+--- stderr:
+[exit code: 0]
+
+$ npm config get update-notifier --no-update-notifier --userconfig=<scratch>\empty.npmrc
+--- stdout:
+false
+--- stderr:
+[exit code: 0]
+
+$ npm config get fund audit --no-fund --no-aud --userconfig=<scratch>\empty.npmrc
+--- stdout:
+fund=false
+audit=true
+--- stderr:
+npm warn Unknown cli config "--aud". This will stop working in the next major version of npm.
+[exit code: 0]
+
+$ npm config get registry --userconfig=<scratch>\empty.npmrc
+--- stdout:
+https://registry.npmjs.org/
+--- stderr:
+[exit code: 0]
+
+$ npm config get registry -registry=https://example.invalid/ --userconfig=<scratch>\empty.npmrc
+--- stdout:
+https://example.invalid/
+--- stderr:
+[exit code: 0]
+
+$ npm config get registry --registry=https://example.invalid/ --userconfig=<scratch>\empty.npmrc
+--- stdout:
+https://example.invalid/
+--- stderr:
+[exit code: 0]
+
+$ npm config get registry --reg https://example.invalid/ --userconfig=<scratch>\empty.npmrc
+--- stdout:
+https://example.invalid/
+--- stderr:
+[exit code: 0]
+
+$ npm config get registry --re https://example.invalid/ --userconfig=<scratch>\empty.npmrc
+--- stdout:
+registry=https://registry.npmjs.org/
+https://example.invalid/=undefined
+--- stderr:
+npm warn "https://example.invalid/" is being parsed as a normal command line argument.
+npm warn Unknown cli config "--re". This will stop working in the next major version of npm.
+[exit code: 0]
+
+$ npm config get zz-nope --zz-nope --userconfig=<scratch>\empty.npmrc
+--- stdout:
+true
+--- stderr:
+npm warn Unknown cli config "--zz-nope". This will stop working in the next major version of npm.
+[exit code: 0]
+
+$ npm config get zz-nope --zz-nope somevalue --userconfig=<scratch>\empty.npmrc
+--- stdout:
+zz-nope=true
+somevalue=undefined
+--- stderr:
+npm warn "somevalue" is being parsed as a normal command line argument.
+npm warn Unknown cli config "--zz-nope". This will stop working in the next major version of npm.
+[exit code: 0]
+
+$ npm config get global save-dev -gD --userconfig=<scratch>\empty.npmrc
+--- stdout:
+global=true
+save-dev=true
+--- stderr:
+[exit code: 0]
+
+$ npm config get global save-exact save-dev -gED --userconfig=<scratch>\empty.npmrc
+--- stdout:
+global=true
+save-exact=true
+save-dev=true
+--- stderr:
+[exit code: 0]
+
+$ npm config get save-dev --save-dev false --userconfig=<scratch>\empty.npmrc
+--- stdout:
+false
+--- stderr:
+[exit code: 0]
+
+$ npm config get prefix --prefix=C:/zz-slopguard-prefix --userconfig=<scratch>\empty.npmrc
+--- stdout:
+C:\zz-slopguard-prefix
+--- stderr:
+[exit code: 0]
+
+$ npm config get prefix -C C:/zz-slopguard-prefix --userconfig=<scratch>\empty.npmrc
+--- stdout:
+C:\zz-slopguard-prefix
+--- stderr:
+[exit code: 0]
+
+$ npm config get workspace -w zz-ws --userconfig=<scratch>\empty.npmrc
+--- stdout:
+--- stderr:
+npm error code ENOWORKSPACES
+npm error This command does not support workspaces.
+npm error A complete log of this run can be found in: C:\Users\<user>\AppData\Local\npm-cache\_logs\2026-12-17T03_38_40_147Z-debug-0.log
+[exit code: 1]
+
+$ npm config get call -c echo hi --userconfig=<scratch>\empty.npmrc
+--- stdout:
+echo hi
+--- stderr:
+[exit code: 0]
+
+
+########## npm install --dry-run --ignore-scripts --offline ##########
+$ npm install --dry-run --ignore-scripts --offline --userconfig=<scratch>\empty.npmrc --cache=<scratch>\cache zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+npm error code ENOTCACHED
+npm error request to https://registry.npmjs.org/zz-slopguard-probe-404 failed: cache mode is 'only-if-cached' but no cached response is available.
+npm error A complete log of this run can be found in: <scratch>\cache\_logs\2026-12-17T03_39_29_757Z-debug-0.log
+[exit code: 1]
+
+$ npm install --dry --ignore-scr --offline --userconfig=<scratch>\empty.npmrc --cache=<scratch>\cache zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+npm warn Expanding --dry to --dry-run. This will stop working in the next major version of npm.
+npm warn Expanding --ignore-scr to --ignore-scripts. This will stop working in the next major version of npm.
+npm error code ENOTCACHED
+npm error request to https://registry.npmjs.org/zz-slopguard-probe-404 failed: cache mode is 'only-if-cached' but no cached response is available.
+npm error A complete log of this run can be found in: <scratch>\cache\_logs\2026-12-17T03_39_32_194Z-debug-0.log
+[exit code: 1]
+
+$ npm install --dry-run --ignore-scripts --offline --zz-nope --userconfig=<scratch>\empty.npmrc --cache=<scratch>\cache zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+npm warn Unknown cli config "--zz-nope". This will stop working in the next major version of npm.
+npm error code ENOTCACHED
+npm error request to https://registry.npmjs.org/zz-slopguard-probe-404 failed: cache mode is 'only-if-cached' but no cached response is available.
+npm error A complete log of this run can be found in: <scratch>\cache\_logs\2026-12-17T03_39_34_529Z-debug-0.log
+[exit code: 1]
+
+$ npm install --dry-run --ignore-scripts --offline --userconfig=<scratch>\empty.npmrc --cache=<scratch>\cache --zz-nope zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+npm warn "zz-slopguard-probe-404" is being parsed as a normal command line argument.
+npm warn Unknown cli config "--zz-nope". This will stop working in the next major version of npm.
+npm error code ENOTCACHED
+npm error request to https://registry.npmjs.org/zz-slopguard-probe-404 failed: cache mode is 'only-if-cached' but no cached response is available.
+npm error A complete log of this run can be found in: <scratch>\cache\_logs\2026-12-17T03_39_36_902Z-debug-0.log
+[exit code: 1]
+
+$ npm install --dry-run --ignore-scripts --offline --userconfig=<scratch>\empty.npmrc --cache=<scratch>\cache
+--- stdout:
+
+up to date in 1s
+--- stderr:
+[exit code: 0]
+
+$ npm install --dry-run --ignore-scripts --offline --userconfig=<scratch>\empty.npmrc --cache=<scratch>\cache --re https://example.invalid/ zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+npm warn "https://example.invalid/" is being parsed as a normal command line argument.
+npm warn Unknown cli config "--re". This will stop working in the next major version of npm.
+npm error code ENOTCACHED
+npm error request to https://example.invalid/ failed: cache mode is 'only-if-cached' but no cached response is available.
+npm error A complete log of this run can be found in: <scratch>\cache\_logs\2026-12-17T03_39_41_601Z-debug-0.log
+[exit code: 1]
+
+$ npm install --dry-run --ignore-scripts --offline --userconfig=<scratch>\empty.npmrc --cache=<scratch>\cache -registry=https://example.invalid/ zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+npm error code ENOTCACHED
+npm error request to https://example.invalid/zz-slopguard-probe-404 failed: cache mode is 'only-if-cached' but no cached response is available.
+npm error A complete log of this run can be found in: <scratch>\cache\_logs\2026-12-17T03_39_43_950Z-debug-0.log
+[exit code: 1]
+
+$ npm i --dry-run --ignore-scripts --offline --userconfig=<scratch>\empty.npmrc --cache=<scratch>\cache --save-dev false zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+npm error code ENOTCACHED
+npm error request to https://registry.npmjs.org/zz-slopguard-probe-404 failed: cache mode is 'only-if-cached' but no cached response is available.
+npm error A complete log of this run can be found in: <scratch>\cache\_logs\2026-12-17T03_39_46_288Z-debug-0.log
+[exit code: 1]
+
+
+########## environment variables and project .npmrc (separate scratch dir proj2; .npmrc removed afterwards) ##########
+# env npm_config_registry=https://example.invalid/env/
+$ npm config get registry --userconfig=<scratch>\empty.npmrc
+--- stdout:
+https://example.invalid/env/
+--- stderr:
+[exit code: 0]
+
+# env NPM_CONFIG_IGNORE_SCRIPTS=true (upper case)
+true
+[exit code: 0]
+
+# env npm_config_zz_nope=1
+$ npm config get zz-nope --userconfig=<scratch>\empty.npmrc
+--- stdout:
+1
+--- stderr:
+npm warn Unknown env config "zz-nope". This will stop working in the next major version of npm.
+[exit code: 0]
+
+# project .npmrc containing: registry=https://example.invalid/project/
+$ npm config get registry --userconfig=<scratch>\empty.npmrc
+--- stdout:
+https://example.invalid/project/
+--- stderr:
+[exit code: 0]
+
+# project .npmrc AND --registry on CLI
+$ npm config get registry --registry=https://example.invalid/cli/ --userconfig=<scratch>\empty.npmrc
+--- stdout:
+https://example.invalid/cli/
+--- stderr:
+[exit code: 0]
+
+
+########## scoped-registry key on the command line; --shell vs --script-shell (npm config get, read-only) ##########
+$ npm config get @zzscope:registry --@zzscope:registry=https://example.invalid/scoped/ --userconfig=<scratch>\empty.npmrc
+--- stdout:
+https://example.invalid/scoped/
+--- stderr:
+[exit code: 0]
+
+$ npm config get script-shell --shell=zz-shell --userconfig=<scratch>\empty.npmrc
+--- stdout:
+null
+--- stderr:
+[exit code: 0]
+
+$ npm config get script-shell --script-shell=zz-shell --userconfig=<scratch>\empty.npmrc
+--- stdout:
+zz-shell
+--- stderr:
+[exit code: 0]
+
+
+
+########## Adversarial re-check, 2026-12-17 (verifier): mixed-type value consumption (npm config get, read-only, empty --userconfig) ##########
+# 'zz2' is a positional placed before the option so that a NOT-consumed value shows up as '<value>=undefined'.
+$ npm config get browser zz2 --browser zzval      (browser type: null / Boolean / String)
+browser=true
+zz2=undefined
+[exit code: 0]
+# -> 'zzval' was consumed (no 'zzval=undefined' line); the stored value prints as true.
+$ npm config get color --color always             (color type: always / Boolean)
+always
+[exit code: 0]
+$ npm config get color --color zzval
+color=true
+zzval=undefined
+[exit code: 0]
+# -> color consumes only 'always' (or true/false); any other following word stays a positional.
+$ npm config get color zz2 --color false
+color=false
+zz2=undefined
+[exit code: 0]
+$ npm config get yes zz2 --yes null               (yes type: null / Boolean)
+yes=null
+zz2=undefined
+[exit code: 0]
+$ npm config get yes zz2 --yes zzval
+yes=true
+zz2=undefined
+zzval=undefined
+[exit code: 0]
+# -> null/Boolean keys also consume a literal 'null', but not other words.
+$ npm config get parseable -p
+true
+[exit code: 0]
+$ npm --help              -> [exit code: 1]
+$ npm install --help      -> [exit code: 0]
+$ npm exec --help         -> [exit code: 0]

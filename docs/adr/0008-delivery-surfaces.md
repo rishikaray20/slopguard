@@ -99,6 +99,53 @@ surprises such as network access when the user asked for none.
     new process and exits immediately, which breaks the console), so there it runs a child process
     and returns its exit code.
 
+### Amendment 1 (refinement pass 1, R1): default-deny option tables
+
+Three review rounds each found a new way past the wrapper's hand-written option lists
+(abbreviated pip options, config-file registries, other target directories, workspace members).
+Patching single cases does not close that class, so the option handling is now default-deny:
+
+- **One table per tool and verb**, built from the tool's own `--help` captured as a versioned
+  fixture (`docs/verification/fixtures/option-tables/`: pip 25.3 and 26.3.1, uv 0.13.16,
+  npm 11.9.0 plus npm's bundled `config.md` for shorthands; yarn and pnpm from their official
+  docs, UNVERIFIED until a binary can be probed). Every option is classified as harmless,
+  takes-a-value (with a role when the value must be read: requirements file, constraints file,
+  editable target, package to run, dependency group, input the fast parse cannot read),
+  changes-package-source, changes-target (install location, or another project/workspace
+  member), or forbidden (`npm exec --call`, `--node-options`, `pnpm dlx --shell-mode`: each
+  runs code that can install anything). Options that name a local executable (`--git`,
+  `--script-shell`) or a cache only take a value: they cannot add a name slopguard has not
+  checked.
+- **One parser** (`adapters/commands/options.py`) reads argv with that table the way the tool
+  does: pip's optparse unique-prefix expansion against every name pip's own parser registers
+  (hidden aliases included; expanding against the union of pip versions is safe, see the module
+  docstring), clap's exact names (uv's hidden aliases come from its source at the same tag),
+  nopt's single-dash long options, `--flag true|false`, `--color always` and `String` values that
+  leave a following option alone, combined short flags where the tool allows them, pip's literal
+  `-r=FILE` against clap's `-r FILE`, and npx's stop at the first positional. npm's table is every
+  config key on every verb (nopt accepts them all). npm, pnpm and yarn prefixes of a known name
+  are refused even with `--slopguard-allow-unknown`: nopt would expand them, and modelling its
+  abbreviation rules exactly is riskier than asking for the full name. The shipped wrapper and the harness shim share it
+  through `bootstrap/parsing.py`.
+- **Unknown options** (including abbreviations the tool would expand but the table does not list)
+  give exit 3 with a hint, unless the user passes `--slopguard-allow-unknown` (before the tool or
+  among its options; never passed on). Each use is reported on stderr and appended to
+  `$SLOPGUARD_HOME/allowed-unknown-options.jsonl`; the unknown option is then read as a flag, so the
+  next word is checked as a package. Two cases stay refused even then: forbidden options, and any
+  unknown option before the package npx would run (npx-cli may take the next word as that option's
+  value, so the package cannot be identified). Unknown npm names that look like a registry or
+  config file (`--@scope:registry`, `--regis`, `--userc`) are still classified as package sources.
+- **Issue kinds** (`ports/parsing.py`): `unknown-option` and `forbidden-option` stop the install;
+  `unchecked` (another project or workspace member, a requirement file option line, an
+  unreadable config, PEP 723 input, `PIP_REQUIREMENT`) stops it in parse-only mode; `source` (an
+  index, registry, find-links location or config file other than the public default, from the
+  command line, environment or config files) is now a **warning** and blocks only with
+  `--strict` (exit 1): slopguard's registry data cannot vouch for a private registry, but refusing
+  every private-registry install made the wrapper unusable for those users.
+- **Drift check**: `tests/unit/test_option_tables.py` diffs every fixture against its table and, when
+  the tool is installed, the live `--help` too; a new or unclassified option in a tool upgrade fails
+  the test suite.
+
 ## Consequences
 
 - A blocked install leaves nothing installed and explains why on stderr.

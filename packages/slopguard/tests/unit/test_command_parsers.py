@@ -3,12 +3,14 @@ from typing import TypeGuard
 import pytest
 
 from slopguard.adapters.commands.npm_command import NpmCommandParser
+from slopguard.adapters.commands.options import OptionKind, Role, parse_options
 from slopguard.adapters.commands.pip_command import PipCommandParser
-from slopguard.adapters.parsing.argv import program_name, split_args
+from slopguard.adapters.commands.tables.pip import PIP_INSTALL
+from slopguard.adapters.parsing.argv import program_name
 from slopguard.domain.ecosystem import NpmEcosystem, PyPIEcosystem
 from slopguard.domain.names import NPM, PYPI
 from slopguard.domain.package import DirectKind, DirectReference, PackageRef
-from slopguard.ports.parsing import InstallRequest
+from slopguard.ports.parsing import InstallRequest, IssueKind
 
 PY, JS = PyPIEcosystem(), NpmEcosystem()
 PIP = PipCommandParser(PY)
@@ -61,7 +63,7 @@ def test_pip_manifests_editables_urls_and_index_warning() -> None:
     vcs = [r for r in request.requirements if _is_vcs(r)]
     assert vcs[0].target == "git+https://***@host/r.git#egg=pkg"
     assert vcs[0].name is not None
-    assert any("custom index" in i.message for i in request.issues)
+    assert any(i.kind is IssueKind.SOURCE for i in request.issues)
 
 
 def test_pip_editable_bare_name_and_bad_requirements() -> None:
@@ -147,11 +149,9 @@ def test_npm_non_install_commands(argv: list[str]) -> None:
 def test_argv_helpers() -> None:
     assert program_name("/usr/bin/pip3") == "pip3"
     assert program_name("C:\\tools\\NPM.CMD") == "npm"
-    split = split_args(
-        ["-rreq.txt", "--index-url=https://x", "-q", "pkg", "-i"],
-        frozenset({"-r", "-i", "--index-url"}),
-    )
-    assert split.values("-r") == ("req.txt",)
-    assert split.values("--index-url") == ("https://x",)
+    split = parse_options(["-rreq.txt", "--index-url=https://x", "-q", "pkg", "-i"], PIP_INSTALL)
+    assert split.values(Role.REQUIREMENTS) == ("req.txt",)
+    sources = [o.value for o in split.occurrences if o.spec.kind is OptionKind.SOURCE]
+    assert sources == ["https://x", None]
     assert split.positionals == ("pkg",)
-    assert split.has("-i")
+    assert split.issues  # "-i" at the end has no value

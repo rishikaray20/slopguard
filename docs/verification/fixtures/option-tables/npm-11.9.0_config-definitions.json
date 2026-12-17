@@ -1,0 +1,1394 @@
+{
+ "_slopguard_note": "Generated 2026-12-17 by requiring npm 11.9.0 @npmcli/config lib/definitions/index.js and lib/type-defs.js; type names mapped via type-defs identity. A value-less flag is a Boolean-only type; anything else takes a value.",
+ "npm_version": "11.9.0",
+ "shorthands": {
+  "enjoy-by": [
+   "--before"
+  ],
+  "d": [
+   "--loglevel",
+   "info"
+  ],
+  "dd": [
+   "--loglevel",
+   "verbose"
+  ],
+  "ddd": [
+   "--loglevel",
+   "silly"
+  ],
+  "quiet": [
+   "--loglevel",
+   "warn"
+  ],
+  "q": [
+   "--loglevel",
+   "warn"
+  ],
+  "s": [
+   "--loglevel",
+   "silent"
+  ],
+  "silent": [
+   "--loglevel",
+   "silent"
+  ],
+  "verbose": [
+   "--loglevel",
+   "verbose"
+  ],
+  "desc": [
+   "--description"
+  ],
+  "help": [
+   "--usage"
+  ],
+  "local": [
+   "--no-global"
+  ],
+  "n": [
+   "--no-yes"
+  ],
+  "no": [
+   "--no-yes"
+  ],
+  "porcelain": [
+   "--parseable"
+  ],
+  "readonly": [
+   "--read-only"
+  ],
+  "reg": [
+   "--registry"
+  ],
+  "iwr": [
+   "--include-workspace-root"
+  ],
+  "ws": [
+   "--workspaces"
+  ],
+  "a": [
+   "--all"
+  ],
+  "c": [
+   "--call"
+  ],
+  "f": [
+   "--force"
+  ],
+  "g": [
+   "--global"
+  ],
+  "L": [
+   "--location"
+  ],
+  "l": [
+   "--long"
+  ],
+  "m": [
+   "--message"
+  ],
+  "p": [
+   "--parseable"
+  ],
+  "C": [
+   "--prefix"
+  ],
+  "S": [
+   "--save"
+  ],
+  "B": [
+   "--save-bundle"
+  ],
+  "D": [
+   "--save-dev"
+  ],
+  "E": [
+   "--save-exact"
+  ],
+  "O": [
+   "--save-optional"
+  ],
+  "P": [
+   "--save-prod"
+  ],
+  "?": [
+   "--usage"
+  ],
+  "H": [
+   "--usage"
+  ],
+  "h": [
+   "--usage"
+  ],
+  "v": [
+   "--version"
+  ],
+  "w": [
+   "--workspace"
+  ],
+  "y": [
+   "--yes"
+  ]
+ },
+ "definitions": {
+  "_auth": {
+   "type": [
+    null,
+    "String"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "access": {
+   "type": [
+    null,
+    "restricted",
+    "public"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "all": {
+   "type": "Boolean",
+   "short": "a",
+   "deprecated": false,
+   "exclusive": null
+  },
+  "allow-same-version": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "allow-git": {
+   "type": [
+    "all",
+    "none",
+    "root"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "also": {
+   "type": [
+    null,
+    "dev",
+    "development"
+   ],
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "audit": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "audit-level": {
+   "type": [
+    null,
+    "info",
+    "low",
+    "moderate",
+    "high",
+    "critical",
+    "none"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "auth-type": {
+   "type": [
+    "legacy",
+    "web"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "before": {
+   "type": [
+    null,
+    "Date"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "bin-links": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "browser": {
+   "type": [
+    null,
+    "Boolean",
+    "String"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "bypass-2fa": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "ca": {
+   "type": [
+    null,
+    "String",
+    "Array"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "cache": {
+   "type": "path",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "cache-max": {
+   "type": "Number",
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "cache-min": {
+   "type": "Number",
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "cafile": {
+   "type": "path",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "call": {
+   "type": "String",
+   "short": "c",
+   "deprecated": false,
+   "exclusive": null
+  },
+  "cert": {
+   "type": [
+    null,
+    "String"
+   ],
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "cidr": {
+   "type": [
+    null,
+    "String",
+    "Array"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "color": {
+   "type": [
+    "always",
+    "Boolean"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "commit-hooks": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "cpu": {
+   "type": [
+    null,
+    "String"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "depth": {
+   "type": [
+    null,
+    "Number"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "description": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "dev": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "diff": {
+   "type": [
+    "String",
+    "Array"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "diff-ignore-all-space": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "diff-name-only": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "diff-no-prefix": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "diff-dst-prefix": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "diff-src-prefix": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "diff-text": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "diff-unified": {
+   "type": "Number",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "dry-run": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "editor": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "engine-strict": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "expect-result-count": {
+   "type": [
+    null,
+    "Number"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": [
+    "expect-results"
+   ]
+  },
+  "expect-results": {
+   "type": [
+    null,
+    "Boolean"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": [
+    "expect-result-count"
+   ]
+  },
+  "expires": {
+   "type": [
+    null,
+    "Number"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "fetch-retries": {
+   "type": "Number",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "fetch-retry-factor": {
+   "type": "Number",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "fetch-retry-maxtimeout": {
+   "type": "Number",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "fetch-retry-mintimeout": {
+   "type": "Number",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "fetch-timeout": {
+   "type": "Number",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "force": {
+   "type": "Boolean",
+   "short": "f",
+   "deprecated": false,
+   "exclusive": null
+  },
+  "foreground-scripts": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "format-package-lock": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "fund": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "git": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "git-tag-version": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "global": {
+   "type": "Boolean",
+   "short": "g",
+   "deprecated": false,
+   "exclusive": null
+  },
+  "globalconfig": {
+   "type": "path",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "global-style": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "heading": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "https-proxy": {
+   "type": [
+    null,
+    "url"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "if-present": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "ignore-scripts": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "include": {
+   "type": [
+    "Array",
+    "prod",
+    "dev",
+    "optional",
+    "peer"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "include-staged": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "include-workspace-root": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "init-author-email": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "init-author-name": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "init-author-url": {
+   "type": [
+    "",
+    "url"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "init-license": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "init-module": {
+   "type": "path",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "init-type": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "init-version": {
+   "type": "semver",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "init-private": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "init.author.email": {
+   "type": "String",
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "init.author.name": {
+   "type": "String",
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "init.author.url": {
+   "type": [
+    "",
+    "url"
+   ],
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "init.license": {
+   "type": "String",
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "init.module": {
+   "type": "path",
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "init.version": {
+   "type": "semver",
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "install-links": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "install-strategy": {
+   "type": [
+    "hoisted",
+    "nested",
+    "shallow",
+    "linked"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "json": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "key": {
+   "type": [
+    null,
+    "String"
+   ],
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "legacy-bundling": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "legacy-peer-deps": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "libc": {
+   "type": [
+    null,
+    "String"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "link": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "local-address": {
+   "type": [
+    null,
+    "<this host's interface IP addresses: redacted by slopguard-verification>"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "location": {
+   "type": [
+    "global",
+    "user",
+    "project"
+   ],
+   "short": "L",
+   "deprecated": false,
+   "exclusive": null
+  },
+  "lockfile-version": {
+   "type": [
+    null,
+    1,
+    2,
+    3,
+    "1",
+    "2",
+    "3"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "loglevel": {
+   "type": [
+    "silent",
+    "error",
+    "warn",
+    "notice",
+    "http",
+    "info",
+    "verbose",
+    "silly"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "logs-dir": {
+   "type": [
+    null,
+    "path"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "logs-max": {
+   "type": "Number",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "long": {
+   "type": "Boolean",
+   "short": "l",
+   "deprecated": false,
+   "exclusive": null
+  },
+  "name": {
+   "type": [
+    null,
+    "String"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "maxsockets": {
+   "type": "Number",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "message": {
+   "type": "String",
+   "short": "m",
+   "deprecated": false,
+   "exclusive": null
+  },
+  "node-gyp": {
+   "type": "path",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "node-options": {
+   "type": [
+    null,
+    "String"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "noproxy": {
+   "type": [
+    "String",
+    "Array"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "offline": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "omit": {
+   "type": [
+    "Array",
+    "dev",
+    "optional",
+    "peer"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "omit-lockfile-registry-resolved": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "only": {
+   "type": [
+    null,
+    "prod",
+    "production"
+   ],
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "orgs": {
+   "type": [
+    null,
+    "String",
+    "Array"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "optional": {
+   "type": [
+    null,
+    "Boolean"
+   ],
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "os": {
+   "type": [
+    null,
+    "String"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "otp": {
+   "type": [
+    null,
+    "String"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "package": {
+   "type": [
+    "String",
+    "Array"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "package-lock": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "package-lock-only": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "pack-destination": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "packages": {
+   "type": [
+    null,
+    "String",
+    "Array"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "parseable": {
+   "type": "Boolean",
+   "short": "p",
+   "deprecated": false,
+   "exclusive": null
+  },
+  "prefer-dedupe": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "prefer-offline": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "prefer-online": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "prefix": {
+   "type": "path",
+   "short": "C",
+   "deprecated": false,
+   "exclusive": null
+  },
+  "preid": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "production": {
+   "type": [
+    null,
+    "Boolean"
+   ],
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "progress": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "provenance": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": [
+    "provenance-file"
+   ]
+  },
+  "provenance-file": {
+   "type": "path",
+   "short": null,
+   "deprecated": false,
+   "exclusive": [
+    "provenance"
+   ]
+  },
+  "proxy": {
+   "type": [
+    null,
+    false,
+    "url"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "read-only": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "rebuild-bundle": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "registry": {
+   "type": "url",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "replace-registry-host": {
+   "type": [
+    "npmjs",
+    "never",
+    "always",
+    "String"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "save": {
+   "type": "Boolean",
+   "short": "S",
+   "deprecated": false,
+   "exclusive": null
+  },
+  "save-bundle": {
+   "type": "Boolean",
+   "short": "B",
+   "deprecated": false,
+   "exclusive": null
+  },
+  "save-dev": {
+   "type": "Boolean",
+   "short": "D",
+   "deprecated": false,
+   "exclusive": [
+    "save-optional",
+    "save-peer",
+    "save-prod"
+   ]
+  },
+  "save-exact": {
+   "type": "Boolean",
+   "short": "E",
+   "deprecated": false,
+   "exclusive": null
+  },
+  "save-optional": {
+   "type": "Boolean",
+   "short": "O",
+   "deprecated": false,
+   "exclusive": [
+    "save-dev",
+    "save-peer",
+    "save-prod"
+   ]
+  },
+  "save-peer": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": [
+    "save-dev",
+    "save-optional",
+    "save-prod"
+   ]
+  },
+  "save-prefix": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "save-prod": {
+   "type": "Boolean",
+   "short": "P",
+   "deprecated": false,
+   "exclusive": [
+    "save-dev",
+    "save-optional",
+    "save-peer"
+   ]
+  },
+  "sbom-format": {
+   "type": [
+    "cyclonedx",
+    "spdx"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "sbom-type": {
+   "type": [
+    "library",
+    "application",
+    "framework"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "scope": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "scopes": {
+   "type": [
+    null,
+    "String",
+    "Array"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "packages-all": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "packages-and-scopes-permission": {
+   "type": [
+    null,
+    "read-only",
+    "read-write",
+    "no-access"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "orgs-permission": {
+   "type": [
+    null,
+    "read-only",
+    "read-write",
+    "no-access"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "password": {
+   "type": [
+    null,
+    "String"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "token-description": {
+   "type": [
+    null,
+    "String"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "script-shell": {
+   "type": [
+    null,
+    "String"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "searchexclude": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "searchlimit": {
+   "type": "Number",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "searchopts": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "searchstaleness": {
+   "type": "Number",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "shell": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "shrinkwrap": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": true,
+   "exclusive": null
+  },
+  "sign-git-commit": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "sign-git-tag": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "strict-peer-deps": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "strict-ssl": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "tag": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "tag-version-prefix": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "timing": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "umask": {
+   "type": "Umask",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "unicode": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "update-notifier": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "usage": {
+   "type": "Boolean",
+   "short": [
+    "?",
+    "H",
+    "h"
+   ],
+   "deprecated": false,
+   "exclusive": null
+  },
+  "user-agent": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "userconfig": {
+   "type": "path",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "version": {
+   "type": "Boolean",
+   "short": "v",
+   "deprecated": false,
+   "exclusive": null
+  },
+  "versions": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "viewer": {
+   "type": "String",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "which": {
+   "type": [
+    null,
+    "Number"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "workspace": {
+   "type": [
+    "String",
+    "Array"
+   ],
+   "short": "w",
+   "deprecated": false,
+   "exclusive": null
+  },
+  "workspaces": {
+   "type": [
+    null,
+    "Boolean"
+   ],
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "workspaces-update": {
+   "type": "Boolean",
+   "short": null,
+   "deprecated": false,
+   "exclusive": null
+  },
+  "yes": {
+   "type": [
+    null,
+    "Boolean"
+   ],
+   "short": "y",
+   "deprecated": false,
+   "exclusive": null
+  }
+ }
+}

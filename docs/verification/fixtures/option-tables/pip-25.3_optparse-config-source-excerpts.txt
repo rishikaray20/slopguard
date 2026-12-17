@@ -1,0 +1,349 @@
+# Verbatim source excerpts from the pip 25.3 install (C:/Python314/Lib/site-packages/pip) and CPython 3.14 stdlib optparse (C:/Python314/Lib/optparse.py), 2026-12-17.
+# 'grep -rn "abbrev\|_match_long_opt" pip/_internal' finds only an unrelated comment in vcs/git.py:203 -> pip does not override optparse's prefix matching.
+
+===== Lib/optparse.py lines 128-150 =====
+  128      Raised if an invalid option is seen on the command line.
+  129      """
+  130      def __init__(self, opt_str):
+  131          self.opt_str = opt_str
+  132  
+  133      def __str__(self):
+  134          return _("no such option: %s") % self.opt_str
+  135  
+  136  class AmbiguousOptionError (BadOptionError):
+  137      """
+  138      Raised if an ambiguous option is seen on the command line.
+  139      """
+  140      def __init__(self, opt_str, possibilities):
+  141          BadOptionError.__init__(self, opt_str)
+  142          self.possibilities = possibilities
+  143  
+  144      def __str__(self):
+  145          return (_("ambiguous option: %s (%s?)")
+  146                  % (self.opt_str, ", ".join(self.possibilities)))
+  147  
+  148  
+  149  class HelpFormatter:
+  150  
+
+===== Lib/optparse.py lines 1448-1530 =====
+ 1448      def _match_long_opt(self, opt):
+ 1449          """_match_long_opt(opt : string) -> string
+ 1450  
+ 1451          Determine which long option string 'opt' matches, ie. which one
+ 1452          it is an unambiguous abbreviation for.  Raises BadOptionError if
+ 1453          'opt' doesn't unambiguously match any long option string.
+ 1454          """
+ 1455          return _match_abbrev(opt, self._long_opt)
+ 1456  
+ 1457      def _process_long_opt(self, rargs, values):
+ 1458          arg = rargs.pop(0)
+ 1459  
+ 1460          # Value explicitly attached to arg?  Pretend it's the next
+ 1461          # argument.
+ 1462          if "=" in arg:
+ 1463              (opt, next_arg) = arg.split("=", 1)
+ 1464              rargs.insert(0, next_arg)
+ 1465              had_explicit_value = True
+ 1466          else:
+ 1467              opt = arg
+ 1468              had_explicit_value = False
+ 1469  
+ 1470          opt = self._match_long_opt(opt)
+ 1471          option = self._long_opt[opt]
+ 1472          if option.takes_value():
+ 1473              nargs = option.nargs
+ 1474              if len(rargs) < nargs:
+ 1475                  self.error(ngettext(
+ 1476                      "%(option)s option requires %(number)d argument",
+ 1477                      "%(option)s option requires %(number)d arguments",
+ 1478                      nargs) % {"option": opt, "number": nargs})
+ 1479              elif nargs == 1:
+ 1480                  value = rargs.pop(0)
+ 1481              else:
+ 1482                  value = tuple(rargs[0:nargs])
+ 1483                  del rargs[0:nargs]
+ 1484  
+ 1485          elif had_explicit_value:
+ 1486              self.error(_("%s option does not take a value") % opt)
+ 1487  
+ 1488          else:
+ 1489              value = None
+ 1490  
+ 1491          option.process(opt, value, values, self)
+ 1492  
+ 1493      def _process_short_opts(self, rargs, values):
+ 1494          arg = rargs.pop(0)
+ 1495          stop = False
+ 1496          i = 1
+ 1497          for ch in arg[1:]:
+ 1498              opt = "-" + ch
+ 1499              option = self._short_opt.get(opt)
+ 1500              i += 1                      # we have consumed a character
+ 1501  
+ 1502              if not option:
+ 1503                  raise BadOptionError(opt)
+ 1504              if option.takes_value():
+ 1505                  # Any characters left in arg?  Pretend they're the
+ 1506                  # next arg, and stop consuming characters of arg.
+ 1507                  if i < len(arg):
+ 1508                      rargs.insert(0, arg[i:])
+ 1509                      stop = True
+ 1510  
+ 1511                  nargs = option.nargs
+ 1512                  if len(rargs) < nargs:
+ 1513                      self.error(ngettext(
+ 1514                          "%(option)s option requires %(number)d argument",
+ 1515                          "%(option)s option requires %(number)d arguments",
+ 1516                          nargs) % {"option": opt, "number": nargs})
+ 1517                  elif nargs == 1:
+ 1518                      value = rargs.pop(0)
+ 1519                  else:
+ 1520                      value = tuple(rargs[0:nargs])
+ 1521                      del rargs[0:nargs]
+ 1522  
+ 1523              else:                       # option doesn't take a value
+ 1524                  value = None
+ 1525  
+ 1526              option.process(opt, value, values, self)
+ 1527  
+ 1528              if stop:
+ 1529                  break
+ 1530  
+
+===== Lib/optparse.py lines 1642-1662 =====
+ 1642  def _match_abbrev(s, wordmap):
+ 1643      """_match_abbrev(s : string, wordmap : {string : Option}) -> string
+ 1644  
+ 1645      Return the string key in 'wordmap' for which 's' is an unambiguous
+ 1646      abbreviation.  If 's' is found to be ambiguous or doesn't match any of
+ 1647      'words', raise BadOptionError.
+ 1648      """
+ 1649      # Is there an exact match?
+ 1650      if s in wordmap:
+ 1651          return s
+ 1652      else:
+ 1653          # Isolate all words with s as a prefix.
+ 1654          possibilities = [word for word in wordmap.keys()
+ 1655                           if word.startswith(s)]
+ 1656          # No exact match, so there had better be just one possibility.
+ 1657          if len(possibilities) == 1:
+ 1658              return possibilities[0]
+ 1659          elif not possibilities:
+ 1660              raise BadOptionError(s)
+ 1661          else:
+ 1662              # More than one possible completion: ambiguous prefix.
+
+===== Lib/optparse.py lines 1021-1023 =====
+ 1021      def get_option(self, opt_str):
+ 1022          return (self._short_opt.get(opt_str) or
+ 1023                  self._long_opt.get(opt_str))
+
+===== pip/_internal/cli/parser.py lines 34-58 =====
+   34      def _format_option_strings(
+   35          self, option: optparse.Option, mvarfmt: str = " <{}>", optsep: str = ", "
+   36      ) -> str:
+   37          """
+   38          Return a comma-separated list of option strings and metavars.
+   39  
+   40          :param option:  tuple of (short opt, long opt), e.g: ('-f', '--format')
+   41          :param mvarfmt: metavar format string
+   42          :param optsep:  separator
+   43          """
+   44          opts = []
+   45  
+   46          if option._short_opts:
+   47              opts.append(option._short_opts[0])
+   48          if option._long_opts:
+   49              opts.append(option._long_opts[0])
+   50          if len(opts) > 1:
+   51              opts.insert(1, optsep)
+   52  
+   53          if option.takes_value():
+   54              assert option.dest is not None
+   55              metavar = option.metavar or option.dest.lower()
+   56              opts.append(mvarfmt.format(metavar.lower()))
+   57  
+   58          return "".join(opts)
+
+===== pip/_internal/cli/parser.py lines 181-272 =====
+  181      def _get_ordered_configuration_items(
+  182          self,
+  183      ) -> Generator[tuple[str, Any], None, None]:
+  184          # Configuration gives keys in an unordered manner. Order them.
+  185          override_order = ["global", self.name, ":env:"]
+  186  
+  187          # Pool the options into different groups
+  188          section_items: dict[str, list[tuple[str, Any]]] = {
+  189              name: [] for name in override_order
+  190          }
+  191  
+  192          for _, value in self.config.items():  # noqa: PERF102
+  193              for section_key, val in value.items():
+  194                  # ignore empty values
+  195                  if not val:
+  196                      logger.debug(
+  197                          "Ignoring configuration key '%s' as its value is empty.",
+  198                          section_key,
+  199                      )
+  200                      continue
+  201  
+  202                  section, key = section_key.split(".", 1)
+  203                  if section in override_order:
+  204                      section_items[section].append((key, val))
+  205  
+  206          # Yield each group in their override order
+  207          for section in override_order:
+  208              yield from section_items[section]
+  209  
+  210      def _update_defaults(self, defaults: dict[str, Any]) -> dict[str, Any]:
+  211          """Updates the given defaults with values from the config files and
+  212          the environ. Does a little special handling for certain types of
+  213          options (lists)."""
+  214  
+  215          # Accumulate complex default state.
+  216          self.values = optparse.Values(self.defaults)
+  217          late_eval = set()
+  218          # Then set the options with those values
+  219          for key, val in self._get_ordered_configuration_items():
+  220              # '--' because configuration supports only long names
+  221              option = self.get_option("--" + key)
+  222  
+  223              # Ignore options not present in this parser. E.g. non-globals put
+  224              # in [global] by users that want them to apply to all applicable
+  225              # commands.
+  226              if option is None:
+  227                  continue
+  228  
+  229              assert option.dest is not None
+  230  
+  231              if option.action in ("store_true", "store_false"):
+  232                  try:
+  233                      val = strtobool(val)
+  234                  except ValueError:
+  235                      self.error(
+  236                          f"{val} is not a valid value for {key} option, "
+  237                          "please specify a boolean value like yes/no, "
+  238                          "true/false or 1/0 instead."
+  239                      )
+  240              elif option.action == "count":
+  241                  with suppress(ValueError):
+  242                      val = strtobool(val)
+  243                  with suppress(ValueError):
+  244                      val = int(val)
+  245                  if not isinstance(val, int) or val < 0:
+  246                      self.error(
+  247                          f"{val} is not a valid value for {key} option, "
+  248                          "please instead specify either a non-negative integer "
+  249                          "or a boolean value like yes/no or false/true "
+  250                          "which is equivalent to 1/0."
+  251                      )
+  252              elif option.action == "append":
+  253                  val = val.split()
+  254                  val = [self.check_default(option, key, v) for v in val]
+  255              elif option.action == "callback":
+  256                  assert option.callback is not None
+  257                  late_eval.add(option.dest)
+  258                  opt_str = option.get_opt_string()
+  259                  val = option.convert_value(opt_str, val)
+  260                  # From take_action
+  261                  args = option.callback_args or ()
+  262                  kwargs = option.callback_kwargs or {}
+  263                  option.callback(option, opt_str, val, self, *args, **kwargs)
+  264              else:
+  265                  val = self.check_default(option, key, val)
+  266  
+  267              defaults[option.dest] = val
+  268  
+  269          for key in late_eval:
+  270              defaults[key] = getattr(self.values, key)
+  271          self.values = None
+  272          return defaults
+
+===== pip/_internal/cli/parser.py lines 296-298 =====
+  296      def error(self, msg: str) -> NoReturn:
+  297          self.print_usage(sys.stderr)
+  298          self.exit(UNKNOWN_ERROR, f"{msg}\n")
+
+===== pip/_internal/configuration.py lines 35-36 =====
+   35  CONFIG_BASENAME = "pip.ini" if WINDOWS else "pip.conf"
+   36  ENV_NAMES_IGNORED = "version", "help"
+
+===== pip/_internal/configuration.py lines 53-58 =====
+   53  def _normalize_name(name: str) -> str:
+   54      """Make a name consistent regardless of source (environment or file)"""
+   55      name = name.lower().replace("_", "-")
+   56      name = name.removeprefix("--")  # only prefer long opts
+   57      return name
+   58  
+
+===== pip/_internal/configuration.py lines 70-86 =====
+   70  def get_configuration_files() -> dict[Kind, list[str]]:
+   71      global_config_files = [
+   72          os.path.join(path, CONFIG_BASENAME) for path in appdirs.site_config_dirs("pip")
+   73      ]
+   74  
+   75      site_config_file = os.path.join(sys.prefix, CONFIG_BASENAME)
+   76      legacy_config_file = os.path.join(
+   77          os.path.expanduser("~"),
+   78          "pip" if WINDOWS else ".pip",
+   79          CONFIG_BASENAME,
+   80      )
+   81      new_config_file = os.path.join(appdirs.user_config_dir("pip"), CONFIG_BASENAME)
+   82      return {
+   83          kinds.GLOBAL: global_config_files,
+   84          kinds.SITE: [site_config_file],
+   85          kinds.USER: [legacy_config_file, new_config_file],
+   86      }
+
+===== pip/_internal/configuration.py lines 331-372 =====
+  331      def get_environ_vars(self) -> Iterable[tuple[str, str]]:
+  332          """Returns a generator with all environmental vars with prefix PIP_"""
+  333          for key, val in os.environ.items():
+  334              if key.startswith("PIP_"):
+  335                  name = key[4:].lower()
+  336                  if name not in ENV_NAMES_IGNORED:
+  337                      yield name, val
+  338  
+  339      # XXX: This is patched in the tests.
+  340      def iter_config_files(self) -> Iterable[tuple[Kind, list[str]]]:
+  341          """Yields variant and configuration files associated with it.
+  342  
+  343          This should be treated like items of a dictionary. The order
+  344          here doesn't affect what gets overridden. That is controlled
+  345          by OVERRIDE_ORDER. However this does control the order they are
+  346          displayed to the user. It's probably most ergonomic to display
+  347          things in the same order as OVERRIDE_ORDER
+  348          """
+  349          # SMELL: Move the conditions out of this function
+  350  
+  351          env_config_file = os.environ.get("PIP_CONFIG_FILE", None)
+  352          config_files = get_configuration_files()
+  353  
+  354          yield kinds.GLOBAL, config_files[kinds.GLOBAL]
+  355  
+  356          # per-user config is not loaded when env_config_file exists
+  357          should_load_user_config = not self.isolated and not (
+  358              env_config_file and os.path.exists(env_config_file)
+  359          )
+  360          if should_load_user_config:
+  361              # The legacy config file is overridden by the new config file
+  362              yield kinds.USER, config_files[kinds.USER]
+  363  
+  364          # virtualenv config
+  365          yield kinds.SITE, config_files[kinds.SITE]
+  366  
+  367          if env_config_file is not None:
+  368              yield kinds.ENV, [env_config_file]
+  369          else:
+  370              yield kinds.ENV, []
+  371  
+  372      def get_values_in_config(self, variant: Kind) -> dict[str, Any]:
+
+===== pip/_internal/cli/status_codes.py lines 1-8 =====
+    1  SUCCESS = 0
+    2  ERROR = 1
+    3  UNKNOWN_ERROR = 2
+    4  VIRTUALENV_NOT_FOUND = 3
+    5  PREVIOUS_BUILD_DIR_ERROR = 4
+    6  NO_MATCHES_FOUND = 23

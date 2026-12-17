@@ -1,0 +1,1110 @@
+{
+ "_slopguard_note": "Generated 2026-12-17 by introspecting pip 25.3's own optparse parsers (pip._internal.commands.create_command('install').parser and cli.main_parser.create_main_parser()); lists every registered option string, including aliases that --help does not print (pip's help formatter shows only the first short and first long name, parser.py:45-49) and SUPPRESS_HELP (hidden) options. Nothing was installed.",
+ "main_parser": [
+  {
+   "short": [
+    "-h"
+   ],
+   "long": [
+    "--help"
+   ],
+   "takes_value": false,
+   "action": "help",
+   "dest": "help",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--debug"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "debug_mode",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--isolated"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "isolated_mode",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--require-virtualenv",
+    "--require-venv"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "require_venv",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--python"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "python",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [
+    "-v"
+   ],
+   "long": [
+    "--verbose"
+   ],
+   "takes_value": false,
+   "action": "count",
+   "dest": "verbose",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [
+    "-V"
+   ],
+   "long": [
+    "--version"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "version",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [
+    "-q"
+   ],
+   "long": [
+    "--quiet"
+   ],
+   "takes_value": false,
+   "action": "count",
+   "dest": "quiet",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--log",
+    "--log-file",
+    "--local-log"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "log",
+   "hidden": false,
+   "metavar": "path"
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-input"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "no_input",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--keyring-provider"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "keyring_provider",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--proxy"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "proxy",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--retries"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "retries",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--timeout",
+    "--default-timeout"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "timeout",
+   "hidden": false,
+   "metavar": "sec"
+  },
+  {
+   "short": [],
+   "long": [
+    "--exists-action"
+   ],
+   "takes_value": true,
+   "action": "append",
+   "dest": "exists_action",
+   "hidden": false,
+   "metavar": "action"
+  },
+  {
+   "short": [],
+   "long": [
+    "--trusted-host"
+   ],
+   "takes_value": true,
+   "action": "append",
+   "dest": "trusted_hosts",
+   "hidden": false,
+   "metavar": "HOSTNAME"
+  },
+  {
+   "short": [],
+   "long": [
+    "--cert"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "cert",
+   "hidden": false,
+   "metavar": "path"
+  },
+  {
+   "short": [],
+   "long": [
+    "--client-cert"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "client_cert",
+   "hidden": false,
+   "metavar": "path"
+  },
+  {
+   "short": [],
+   "long": [
+    "--cache-dir"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "cache_dir",
+   "hidden": false,
+   "metavar": "dir"
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-cache-dir"
+   ],
+   "takes_value": false,
+   "action": "callback",
+   "dest": "cache_dir",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--disable-pip-version-check"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "disable_pip_version_check",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-color"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "no_color",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-python-version-warning"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "no_python_version_warning",
+   "hidden": true,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--use-feature"
+   ],
+   "takes_value": true,
+   "action": "append",
+   "dest": "features_enabled",
+   "hidden": false,
+   "metavar": "feature"
+  },
+  {
+   "short": [],
+   "long": [
+    "--use-deprecated"
+   ],
+   "takes_value": true,
+   "action": "append",
+   "dest": "deprecated_features_enabled",
+   "hidden": false,
+   "metavar": "feature"
+  },
+  {
+   "short": [],
+   "long": [
+    "--resume-retries"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "resume_retries",
+   "hidden": false,
+   "metavar": null
+  }
+ ],
+ "install": [
+  {
+   "short": [
+    "-r"
+   ],
+   "long": [
+    "--requirement"
+   ],
+   "takes_value": true,
+   "action": "append",
+   "dest": "requirements",
+   "hidden": false,
+   "metavar": "file"
+  },
+  {
+   "short": [
+    "-c"
+   ],
+   "long": [
+    "--constraint"
+   ],
+   "takes_value": true,
+   "action": "append",
+   "dest": "constraints",
+   "hidden": false,
+   "metavar": "file"
+  },
+  {
+   "short": [],
+   "long": [
+    "--build-constraint"
+   ],
+   "takes_value": true,
+   "action": "append",
+   "dest": "build_constraints",
+   "hidden": false,
+   "metavar": "file"
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-deps",
+    "--no-dependencies"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "ignore_dependencies",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--pre"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "pre",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [
+    "-e"
+   ],
+   "long": [
+    "--editable"
+   ],
+   "takes_value": true,
+   "action": "append",
+   "dest": "editables",
+   "hidden": false,
+   "metavar": "path/url"
+  },
+  {
+   "short": [],
+   "long": [
+    "--dry-run"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "dry_run",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [
+    "-t"
+   ],
+   "long": [
+    "--target"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "target_dir",
+   "hidden": false,
+   "metavar": "dir"
+  },
+  {
+   "short": [],
+   "long": [
+    "--platform"
+   ],
+   "takes_value": true,
+   "action": "append",
+   "dest": "platforms",
+   "hidden": false,
+   "metavar": "platform"
+  },
+  {
+   "short": [],
+   "long": [
+    "--python-version"
+   ],
+   "takes_value": true,
+   "action": "callback",
+   "dest": "python_version",
+   "hidden": false,
+   "metavar": "python_version"
+  },
+  {
+   "short": [],
+   "long": [
+    "--implementation"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "implementation",
+   "hidden": false,
+   "metavar": "implementation"
+  },
+  {
+   "short": [],
+   "long": [
+    "--abi"
+   ],
+   "takes_value": true,
+   "action": "append",
+   "dest": "abis",
+   "hidden": false,
+   "metavar": "abi"
+  },
+  {
+   "short": [],
+   "long": [
+    "--user"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "use_user_site",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-user"
+   ],
+   "takes_value": false,
+   "action": "store_false",
+   "dest": "use_user_site",
+   "hidden": true,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--root"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "root_path",
+   "hidden": false,
+   "metavar": "dir"
+  },
+  {
+   "short": [],
+   "long": [
+    "--prefix"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "prefix_path",
+   "hidden": false,
+   "metavar": "dir"
+  },
+  {
+   "short": [],
+   "long": [
+    "--src",
+    "--source",
+    "--source-dir",
+    "--source-directory"
+   ],
+   "takes_value": true,
+   "action": "callback",
+   "dest": "src_dir",
+   "hidden": false,
+   "metavar": "dir"
+  },
+  {
+   "short": [
+    "-U"
+   ],
+   "long": [
+    "--upgrade"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "upgrade",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--upgrade-strategy"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "upgrade_strategy",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--force-reinstall"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "force_reinstall",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [
+    "-I"
+   ],
+   "long": [
+    "--ignore-installed"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "ignore_installed",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--ignore-requires-python"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "ignore_requires_python",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-build-isolation"
+   ],
+   "takes_value": false,
+   "action": "store_false",
+   "dest": "build_isolation",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--use-pep517"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "use_pep517",
+   "hidden": true,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--check-build-dependencies"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "check_build_deps",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--break-system-packages"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "override_externally_managed",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [
+    "-C"
+   ],
+   "long": [
+    "--config-settings"
+   ],
+   "takes_value": true,
+   "action": "callback",
+   "dest": "config_settings",
+   "hidden": false,
+   "metavar": "settings"
+  },
+  {
+   "short": [],
+   "long": [
+    "--compile"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "compile",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-compile"
+   ],
+   "takes_value": false,
+   "action": "store_false",
+   "dest": "compile",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-warn-script-location"
+   ],
+   "takes_value": false,
+   "action": "store_false",
+   "dest": "warn_script_location",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-warn-conflicts"
+   ],
+   "takes_value": false,
+   "action": "store_false",
+   "dest": "warn_about_conflicts",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-binary"
+   ],
+   "takes_value": true,
+   "action": "callback",
+   "dest": "format_control",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--only-binary"
+   ],
+   "takes_value": true,
+   "action": "callback",
+   "dest": "format_control",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--prefer-binary"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "prefer_binary",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--require-hashes"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "require_hashes",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--progress-bar"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "progress_bar",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--root-user-action"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "root_user_action",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--report"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "json_report_file",
+   "hidden": false,
+   "metavar": "file"
+  },
+  {
+   "short": [],
+   "long": [
+    "--group"
+   ],
+   "takes_value": true,
+   "action": "callback",
+   "dest": "dependency_groups",
+   "hidden": false,
+   "metavar": "[path:]group"
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-clean"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "no_clean",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [
+    "-i"
+   ],
+   "long": [
+    "--index-url",
+    "--pypi-url"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "index_url",
+   "hidden": false,
+   "metavar": "URL"
+  },
+  {
+   "short": [],
+   "long": [
+    "--extra-index-url"
+   ],
+   "takes_value": true,
+   "action": "append",
+   "dest": "extra_index_urls",
+   "hidden": false,
+   "metavar": "URL"
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-index"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "no_index",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [
+    "-f"
+   ],
+   "long": [
+    "--find-links"
+   ],
+   "takes_value": true,
+   "action": "append",
+   "dest": "find_links",
+   "hidden": false,
+   "metavar": "url"
+  },
+  {
+   "short": [
+    "-h"
+   ],
+   "long": [
+    "--help"
+   ],
+   "takes_value": false,
+   "action": "help",
+   "dest": "help",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--debug"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "debug_mode",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--isolated"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "isolated_mode",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--require-virtualenv",
+    "--require-venv"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "require_venv",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--python"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "python",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [
+    "-v"
+   ],
+   "long": [
+    "--verbose"
+   ],
+   "takes_value": false,
+   "action": "count",
+   "dest": "verbose",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [
+    "-V"
+   ],
+   "long": [
+    "--version"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "version",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [
+    "-q"
+   ],
+   "long": [
+    "--quiet"
+   ],
+   "takes_value": false,
+   "action": "count",
+   "dest": "quiet",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--log",
+    "--log-file",
+    "--local-log"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "log",
+   "hidden": false,
+   "metavar": "path"
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-input"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "no_input",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--keyring-provider"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "keyring_provider",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--proxy"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "proxy",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--retries"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "retries",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--timeout",
+    "--default-timeout"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "timeout",
+   "hidden": false,
+   "metavar": "sec"
+  },
+  {
+   "short": [],
+   "long": [
+    "--exists-action"
+   ],
+   "takes_value": true,
+   "action": "append",
+   "dest": "exists_action",
+   "hidden": false,
+   "metavar": "action"
+  },
+  {
+   "short": [],
+   "long": [
+    "--trusted-host"
+   ],
+   "takes_value": true,
+   "action": "append",
+   "dest": "trusted_hosts",
+   "hidden": false,
+   "metavar": "HOSTNAME"
+  },
+  {
+   "short": [],
+   "long": [
+    "--cert"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "cert",
+   "hidden": false,
+   "metavar": "path"
+  },
+  {
+   "short": [],
+   "long": [
+    "--client-cert"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "client_cert",
+   "hidden": false,
+   "metavar": "path"
+  },
+  {
+   "short": [],
+   "long": [
+    "--cache-dir"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "cache_dir",
+   "hidden": false,
+   "metavar": "dir"
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-cache-dir"
+   ],
+   "takes_value": false,
+   "action": "callback",
+   "dest": "cache_dir",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--disable-pip-version-check"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "disable_pip_version_check",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-color"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "no_color",
+   "hidden": false,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--no-python-version-warning"
+   ],
+   "takes_value": false,
+   "action": "store_true",
+   "dest": "no_python_version_warning",
+   "hidden": true,
+   "metavar": null
+  },
+  {
+   "short": [],
+   "long": [
+    "--use-feature"
+   ],
+   "takes_value": true,
+   "action": "append",
+   "dest": "features_enabled",
+   "hidden": false,
+   "metavar": "feature"
+  },
+  {
+   "short": [],
+   "long": [
+    "--use-deprecated"
+   ],
+   "takes_value": true,
+   "action": "append",
+   "dest": "deprecated_features_enabled",
+   "hidden": false,
+   "metavar": "feature"
+  },
+  {
+   "short": [],
+   "long": [
+    "--resume-retries"
+   ],
+   "takes_value": true,
+   "action": "store",
+   "dest": "resume_retries",
+   "hidden": false,
+   "metavar": null
+  }
+ ]
+}

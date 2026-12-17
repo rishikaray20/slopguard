@@ -1,0 +1,243 @@
+# pip 25.3 (Python 3.14, Windows 11) option-parser probes, 2026-12-17.
+# Run in an empty scratch dir; reqs.txt contains the single line: zz-slopguard-probe-404
+# Every run uses --no-index --dry-run; nothing was installed. User name in paths replaced by <user>.
+# TRIMMED: the -vvr run's verbose temp-dir lines and Python traceback were cut (marked [...]).
+
+$ pip install --no-index --dry-run zz-slopguard-probe-404
+--- stdout:
+Defaulting to user installation because normal site-packages is not writeable
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+$ pip install --no-ind --dry-ru zz-slopguard-probe-404
+--- stdout:
+Defaulting to user installation because normal site-packages is not writeable
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+$ pip install --no-index --dry-run --no-c zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+
+Usage:   
+  pip install [options] <requirement specifier> [package-index-options] ...
+  pip install [options] -r <requirements file> [package-index-options] ...
+  pip install [options] [-e] <vcs project url> ...
+  pip install [options] [-e] <local project path> ...
+  pip install [options] <archive url/path> ...
+
+ambiguous option: --no-c (--no-cache-dir, --no-clean, --no-color, --no-compile?)
+[exit code: 2]
+
+$ pip install --no-index --dry-run --zz-nope zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+
+Usage:   
+  pip install [options] <requirement specifier> [package-index-options] ...
+  pip install [options] -r <requirements file> [package-index-options] ...
+  pip install [options] [-e] <vcs project url> ...
+  pip install [options] [-e] <local project path> ...
+  pip install [options] <archive url/path> ...
+
+no such option: --zz-nope
+[exit code: 2]
+
+$ pip install --no-index --dry-run --extra-ind=https://example.invalid/simple zz-slopguard-probe-404
+--- stdout:
+Defaulting to user installation because normal site-packages is not writeable
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+$ pip install --no-index --dry-run -v --extra-ind=https://example.invalid/simple zz-slopguard-probe-404
+--- stdout:
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Defaulting to user installation because normal site-packages is not writeable
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+$ pip install --no-index --dry-run -qqr reqs.txt
+--- stdout:
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+$ pip install --no-index --dry-run -rreqs.txt
+--- stdout:
+Defaulting to user installation because normal site-packages is not writeable
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+$ pip install --no-index --dry-run -r=reqs.txt
+--- stdout:
+Defaulting to user installation because normal site-packages is not writeable
+--- stderr:
+ERROR: Could not open requirements file: [Errno 2] No such file or directory: '=reqs.txt'
+[exit code: 1]
+
+$ pip install --no-index --dry-run --requirement=reqs.txt
+--- stdout:
+Defaulting to user installation because normal site-packages is not writeable
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+$ pip install --no-index --dry-run --req reqs.txt
+--- stdout:
+--- stderr:
+
+Usage:   
+  pip install [options] <requirement specifier> [package-index-options] ...
+  pip install [options] -r <requirements file> [package-index-options] ...
+  pip install [options] [-e] <vcs project url> ...
+  pip install [options] [-e] <local project path> ...
+  pip install [options] <archive url/path> ...
+
+ambiguous option: --req (--require-hashes, --require-venv, --require-virtualenv, --requirement?)
+[exit code: 2]
+
+$ pip install --no-index --dry-run -vvr reqs.txt
+--- stdout:
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Defaulting to user installation because normal site-packages is not writeable
+Ignoring indexes: https://pypi.org/simple
+[... verbose temp-dir lines / traceback trimmed ...]
+0 location(s) to search for versions of zz-slopguard-probe-404:
+Given no hashes to check 0 links for project 'zz-slopguard-probe-404': discarding no candidates
+[... verbose temp-dir lines / traceback trimmed ...]
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+[... verbose temp-dir lines / traceback trimmed ...]
+
+# --- index-option abbreviation probes (-vv; only the 'Ignoring indexes'/'Looking in links' lines kept from stdout) ---
+# NOTE: --find=https://example.invalid/links made pip attempt DNS resolution of the reserved .invalid name (fails by design; 5 retries).
+$ pip install --no-index --dry-run -vv --extra-ind=https://example.invalid/simple zz-slopguard-probe-404
+--- stdout (lines matching Ignoring indexes / Looking / Using):
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Defaulting to user installation because normal site-packages is not writeable
+Ignoring indexes: https://pypi.org/simple,https://example.invalid/simple
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+$ pip install --no-index --dry-run -vv --extra-ind https://example.invalid/simple zz-slopguard-probe-404
+--- stdout (lines matching Ignoring indexes / Looking / Using):
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Defaulting to user installation because normal site-packages is not writeable
+Ignoring indexes: https://pypi.org/simple,https://example.invalid/simple
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+$ pip install --no-index --dry-run -vv --index-u=https://example.invalid/simple zz-slopguard-probe-404
+--- stdout (lines matching Ignoring indexes / Looking / Using):
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Defaulting to user installation because normal site-packages is not writeable
+Ignoring indexes: https://example.invalid/simple
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+$ pip install --no-index --dry-run -vv --ind=https://example.invalid/simple zz-slopguard-probe-404
+--- stdout (lines matching Ignoring indexes / Looking / Using):
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Defaulting to user installation because normal site-packages is not writeable
+Ignoring indexes: https://example.invalid/simple
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+$ pip install --no-index --dry-run -vv -ihttps://example.invalid/simple zz-slopguard-probe-404
+--- stdout (lines matching Ignoring indexes / Looking / Using):
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Defaulting to user installation because normal site-packages is not writeable
+Ignoring indexes: https://example.invalid/simple
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+$ pip install --no-index --dry-run -vv --find=https://example.invalid/links zz-slopguard-probe-404
+--- stdout (lines matching Ignoring indexes / Looking / Using):
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Defaulting to user installation because normal site-packages is not writeable
+Ignoring indexes: https://pypi.org/simple
+Looking in links: https://example.invalid/links
+--- stderr:
+WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x<addr>>: Failed to establish a new connection: [Errno 11001] getaddrinfo failed')': /links
+WARNING: Retrying (Retry(total=3, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x<addr>>: Failed to establish a new connection: [Errno 11001] getaddrinfo failed')': /links
+WARNING: Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x<addr>>: Failed to establish a new connection: [Errno 11001] getaddrinfo failed')': /links
+WARNING: Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x<addr>>: Failed to establish a new connection: [Errno 11001] getaddrinfo failed')': /links
+WARNING: Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x<addr>>: Failed to establish a new connection: [Errno 11001] getaddrinfo failed')': /links
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+$ pip install --no-index --dry-run -vv -qqqvvv zz-slopguard-probe-404
+--- stdout (lines matching Ignoring indexes / Looking / Using):
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Defaulting to user installation because normal site-packages is not writeable
+Ignoring indexes: https://pypi.org/simple
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+
+# --- subcommand abbreviation, general-option placement, hidden alias --pypi-url (abbreviated as --pypi) ---
+$ pip inst --no-index --dry-run zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+ERROR: unknown command "inst" - maybe you meant "list"
+[exit code: 1]
+$ pip --isol install --no-index --dry-run zz-slopguard-probe-404
+--- stdout:
+Defaulting to user installation because normal site-packages is not writeable
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+$ pip --no-index install --dry-run zz-slopguard-probe-404
+--- stdout:
+--- stderr:
+Usage:   
+  pip <command> [options]
+no such option: --no-index
+[exit code: 2]
+$ pip install --no-index --dry-run --pypi=https://example.invalid/simple -vv zz-slopguard-probe-404
+--- stdout:
+Using pip 25.3 from C:\Python314\Lib\site-packages\pip (python 3.14)
+Defaulting to user installation because normal site-packages is not writeable
+Ignoring indexes: https://example.invalid/simple
+--- stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+[exit code: 1]
+
+# --- Adversarial re-check, 2026-12-17 (verifier): the abbreviated --no-ind really sets --no-index (stdout/stderr merged, grep Ignoring|ERROR)
+$ pip install --no-ind --dry-ru -vv zz-slopguard-probe-404
+Ignoring indexes: https://pypi.org/simple
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-404 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-404
+# Parser introspection re-run (python -I; create_command("install").parser): options with >1 spelling or SUPPRESS_HELP:
+# ['--no-deps','--no-dependencies']; ['--no-user'] HIDDEN; ['--src','--source','--source-dir','--source-directory']; ['--use-pep517'] HIDDEN;
+# ['-i'] ['--index-url','--pypi-url']; ['--require-virtualenv','--require-venv']; ['--log','--log-file','--local-log'];
+# ['--timeout','--default-timeout']; ['--no-python-version-warning'] HIDDEN

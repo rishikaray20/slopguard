@@ -1,0 +1,325 @@
+# Verbatim source excerpts from the npm 11.9.0 install on this host (C:/Program Files/nodejs/node_modules/npm), 2026-12-17.
+# nopt 9.0.0 (node_modules/nopt), @npmcli/config 10.6.0 (node_modules/@npmcli/config). Line numbers are the installed files' lines.
+
+===== node_modules/nopt/lib/nopt-lib.js lines 249-436 =====
+  249  function parse (args, data, remain, {
+  250    types = {},
+  251    typeDefs = {},
+  252    shorthands = {},
+  253    dynamicTypes,
+  254    unknownHandler,
+  255    abbrevHandler,
+  256  } = {}) {
+  257    const StringType = typeDefs.String?.type
+  258    const NumberType = typeDefs.Number?.type
+  259    const ArrayType = typeDefs.Array?.type
+  260    const BooleanType = typeDefs.Boolean?.type
+  261  
+  262    debug('parse', args, data, remain)
+  263  
+  264    const abbrevs = abbrev(Object.keys(types))
+  265    debug('abbrevs=%j', abbrevs)
+  266    const shortAbbr = abbrev(Object.keys(shorthands))
+  267  
+  268    for (let i = 0; i < args.length; i++) {
+  269      let arg = args[i]
+  270      debug('arg', arg)
+  271  
+  272      if (arg.match(/^-{2,}$/)) {
+  273        // done with keys.
+  274        // the rest are args.
+  275        remain.push.apply(remain, args.slice(i + 1))
+  276        args[i] = '--'
+  277        break
+  278      }
+  279      let hadEq = false
+  280      if (arg.charAt(0) === '-' && arg.length > 1) {
+  281        const at = arg.indexOf('=')
+  282        if (at > -1) {
+  283          hadEq = true
+  284          const v = arg.slice(at + 1)
+  285          arg = arg.slice(0, at)
+  286          args.splice(i, 1, arg, v)
+  287        }
+  288  
+  289        // see if it's a shorthand
+  290        // if so, splice and back up to re-parse it.
+  291        const shRes = resolveShort(arg, shortAbbr, abbrevs, { shorthands, abbrevHandler })
+  292        debug('arg=%j shRes=%j', arg, shRes)
+  293        if (shRes) {
+  294          args.splice.apply(args, [i, 1].concat(shRes))
+  295          if (arg !== shRes[0]) {
+  296            i--
+  297            continue
+  298          }
+  299        }
+  300        arg = arg.replace(/^-+/, '')
+  301        let no = null
+  302        while (arg.toLowerCase().indexOf('no-') === 0) {
+  303          no = !no
+  304          arg = arg.slice(3)
+  305        }
+  306  
+  307        // abbrev includes the original full string in its abbrev list
+  308        if (abbrevs[arg] && abbrevs[arg] !== arg) {
+  309          if (abbrevHandler) {
+  310            abbrevHandler(arg, abbrevs[arg])
+  311          } else if (abbrevHandler !== false) {
+  312            debug(`abbrev: ${arg} -> ${abbrevs[arg]}`)
+  313          }
+  314          arg = abbrevs[arg]
+  315        }
+  316  
+  317        let [hasType, argType] = getType(arg, { types, dynamicTypes })
+  318        let isTypeArray = Array.isArray(argType)
+  319        if (isTypeArray && argType.length === 1) {
+  320          isTypeArray = false
+  321          argType = argType[0]
+  322        }
+  323  
+  324        let isArray = isTypeDef(argType, ArrayType) ||
+  325          isTypeArray && hasTypeDef(argType, ArrayType)
+  326  
+  327        // allow unknown things to be arrays if specified multiple times.
+  328        if (!hasType && hasOwn(data, arg)) {
+  329          if (!Array.isArray(data[arg])) {
+  330            data[arg] = [data[arg]]
+  331          }
+  332          isArray = true
+  333        }
+  334  
+  335        let val
+  336        let la = args[i + 1]
+  337  
+  338        const isBool = typeof no === 'boolean' ||
+  339          isTypeDef(argType, BooleanType) ||
+  340          isTypeArray && hasTypeDef(argType, BooleanType) ||
+  341          (typeof argType === 'undefined' && !hadEq) ||
+  342          (la === 'false' &&
+  343           (argType === null ||
+  344            isTypeArray && ~argType.indexOf(null)))
+  345  
+  346        if (typeof argType === 'undefined') {
+  347          // la is going to unexpectedly be parsed outside the context of this arg
+  348          const hangingLa = !hadEq && la && !la?.startsWith('-') && !['true', 'false'].includes(la)
+  349          if (unknownHandler) {
+  350            if (hangingLa) {
+  351              unknownHandler(arg, la)
+  352            } else {
+  353              unknownHandler(arg)
+  354            }
+  355          } else if (unknownHandler !== false) {
+  356            debug(`unknown: ${arg}`)
+  357            if (hangingLa) {
+  358              debug(`unknown: ${la} parsed as normal opt`)
+  359            }
+  360          }
+  361        }
+  362  
+  363        if (isBool) {
+  364          // just set and move along
+  365          val = !no
+  366          // however, also support --bool true or --bool false
+  367          if (la === 'true' || la === 'false') {
+  368            val = JSON.parse(la)
+  369            la = null
+  370            if (no) {
+  371              val = !val
+  372            }
+  373            i++
+  374          }
+  375  
+  376          // also support "foo":[Boolean, "bar"] and "--foo bar"
+  377          if (isTypeArray && la) {
+  378            if (~argType.indexOf(la)) {
+  379              // an explicit type
+  380              val = la
+  381              i++
+  382            } else if (la === 'null' && ~argType.indexOf(null)) {
+  383              // null allowed
+  384              val = null
+  385              i++
+  386            } else if (!la.match(/^-{2,}[^-]/) &&
+  387                        !isNaN(la) &&
+  388                        hasTypeDef(argType, NumberType)) {
+  389              // number
+  390              val = +la
+  391              i++
+  392            } else if (!la.match(/^-[^-]/) && hasTypeDef(argType, StringType)) {
+  393              // string
+  394              val = la
+  395              i++
+  396            }
+  397          }
+  398  
+  399          if (isArray) {
+  400            (data[arg] = data[arg] || []).push(val)
+  401          } else {
+  402            data[arg] = val
+  403          }
+  404  
+  405          continue
+  406        }
+  407  
+  408        if (isTypeDef(argType, StringType)) {
+  409          if (la === undefined) {
+  410            la = ''
+  411          } else if (la.match(/^-{1,2}[^-]+/)) {
+  412            la = ''
+  413            i--
+  414          }
+  415        }
+  416  
+  417        if (la && la.match(/^-{2,}$/)) {
+  418          la = undefined
+  419          i--
+  420        }
+  421  
+  422        val = la === undefined ? true : la
+  423        if (isArray) {
+  424          (data[arg] = data[arg] || []).push(val)
+  425        } else {
+  426          data[arg] = val
+  427        }
+  428  
+  429        i++
+  430        continue
+  431      }
+  432      remain.push(arg)
+  433    }
+  434  }
+  435  
+  436  const SINGLES = Symbol('singles')
+
+===== node_modules/nopt/lib/nopt-lib.js lines 437-505 =====
+  437  const singleCharacters = (arg, shorthands) => {
+  438    let singles = shorthands[SINGLES]
+  439    if (!singles) {
+  440      singles = Object.keys(shorthands).filter((s) => s.length === 1).reduce((l, r) => {
+  441        l[r] = true
+  442        return l
+  443      }, {})
+  444      shorthands[SINGLES] = singles
+  445      debug('shorthand singles', singles)
+  446    }
+  447    const chrs = arg.split('').filter((c) => singles[c])
+  448    return chrs.join('') === arg ? chrs : null
+  449  }
+  450  
+  451  function resolveShort (arg, ...rest) {
+  452    const { abbrevHandler, types = {}, shorthands = {} } = rest.length ? rest.pop() : {}
+  453    const shortAbbr = rest[0] ?? abbrev(Object.keys(shorthands))
+  454    const abbrevs = rest[1] ?? abbrev(Object.keys(types))
+  455  
+  456    // handle single-char shorthands glommed together, like
+  457    // npm ls -glp, but only if there is one dash, and only if
+  458    // all of the chars are single-char shorthands, and it's
+  459    // not a match to some other abbrev.
+  460    arg = arg.replace(/^-+/, '')
+  461  
+  462    // if it's an exact known option, then don't go any further
+  463    if (abbrevs[arg] === arg) {
+  464      return null
+  465    }
+  466  
+  467    // if it's an exact known shortopt, same deal
+  468    if (shorthands[arg]) {
+  469      // make it an array, if it's a list of words
+  470      if (shorthands[arg] && !Array.isArray(shorthands[arg])) {
+  471        shorthands[arg] = shorthands[arg].split(/\s+/)
+  472      }
+  473  
+  474      return shorthands[arg]
+  475    }
+  476  
+  477    // first check to see if this arg is a set of single-char shorthands
+  478    const chrs = singleCharacters(arg, shorthands)
+  479    if (chrs) {
+  480      return chrs.map((c) => shorthands[c]).reduce((l, r) => l.concat(r), [])
+  481    }
+  482  
+  483    // if it's an arg abbrev, and not a literal shorthand, then prefer the arg
+  484    if (abbrevs[arg] && !shorthands[arg]) {
+  485      return null
+  486    }
+  487  
+  488    // if it's an abbr for a shorthand, then use that
+  489    // exact match has already happened so we don't need to account for that here
+  490    if (shortAbbr[arg]) {
+  491      if (abbrevHandler) {
+  492        abbrevHandler(arg, shortAbbr[arg])
+  493      } else if (abbrevHandler !== false) {
+  494        debug(`abbrev: ${arg} -> ${shortAbbr[arg]}`)
+  495      }
+  496      arg = shortAbbr[arg]
+  497    }
+  498  
+  499    // make it an array, if it's a list of words
+  500    if (shorthands[arg] && !Array.isArray(shorthands[arg])) {
+  501      shorthands[arg] = shorthands[arg].split(/\s+/)
+  502    }
+  503  
+  504    return shorthands[arg]
+  505  }
+
+===== node_modules/@npmcli/config/lib/index.js lines 346-378 =====
+  346    }
+  347  
+  348    loadEnv () {
+  349      const conf = Object.create(null)
+  350      for (const [envKey, envVal] of Object.entries(this.env)) {
+  351        if (!/^npm_config_/i.test(envKey) || envVal === '') {
+  352          continue
+  353        }
+  354        let key = envKey.slice('npm_config_'.length)
+  355        if (!key.startsWith('//')) { // don't normalize nerf-darted keys
+  356          key = key.replace(/(?!^)_/g, '-') // don't replace _ at the start of the key
+  357            .toLowerCase()
+  358        }
+  359        conf[key] = envVal
+  360      }
+  361      this.#loadObject(conf, 'env', 'environment')
+  362    }
+  363  
+  364    loadCLI () {
+  365      for (const s of Object.keys(this.shorthands)) {
+  366        if (s.length > 1 && this.argv.includes(`-${s}`)) {
+  367          log.warn(`-${s} is not a valid single-hyphen cli flag and will be removed in the future`)
+  368        }
+  369      }
+  370      nopt.invalidHandler = (k, val, type) =>
+  371        this.invalidHandler(k, val, type, 'command line options', 'cli')
+  372      nopt.unknownHandler = this.unknownHandler
+  373      nopt.abbrevHandler = this.abbrevHandler
+  374      const conf = nopt(this.types, this.shorthands, this.argv)
+  375      nopt.invalidHandler = null
+  376      nopt.unknownHandler = null
+  377      this.parsedArgv = conf.argv
+  378      delete conf.argv
+
+===== node_modules/@npmcli/config/lib/index.js lines 542-550 =====
+  542    abbrevHandler (short, long) {
+  543      log.warn(`Expanding --${short} to --${long}. This will stop working in the next major version of npm.`)
+  544    }
+  545  
+  546    unknownHandler (key, next) {
+  547      if (next) {
+  548        log.warn(`"${next}" is being parsed as a normal command line argument.`)
+  549      }
+  550    }
+
+===== node_modules/@npmcli/config/lib/index.js lines 611-624 =====
+  611    checkUnknown (where, key) {
+  612      if (!this.definitions[key]) {
+  613        if (internalEnv.includes(key)) {
+  614          return
+  615        }
+  616        if (!key.includes(':')) {
+  617          log.warn(`Unknown ${where} config "${where === 'cli' ? '--' : ''}${key}". This will stop working in the next major version of npm.`)
+  618          return
+  619        }
+  620        const baseKey = key.split(':').pop()
+  621        if (!this.definitions[baseKey] && !this.nerfDarts.includes(baseKey)) {
+  622          log.warn(`Unknown ${where} config "${baseKey}" (${key}). This will stop working in the next major version of npm.`)
+  623        }
+  624      }

@@ -1,0 +1,193 @@
+# Verbatim excerpts of uv's CLI definition at tag 0.13.16 (the locally installed uv is 0.13.16, commit 8787597ab).
+# Fetched 2026-12-17: curl -sS --max-time 20 -A 'slopguard-verification/0.1' https://raw.githubusercontent.com/astral-sh/uv/0.13.16/crates/uv-cli/src/lib.rs -> 200, ETag "c23aad949900d90479e83e63e1209abfda8296e52dcfe0e42cb050e8e9fe990a", 296229 bytes, 7734 lines
+#          .../crates/uv-cli/src/compat.rs -> 200, ETag "aee0845c8efe79b01ef684734a845a15ea4b66a4c0622766ed54188629241b98", 396 lines
+
+===== crates/uv-cli/src/lib.rs (DependencyConstraintsArgs: --constraints/--overrides/--excludes/--build-constraints) lines 1325-1390 =====
+ 1325      /// Constrain versions using the given requirements files [env: `UV_CONSTRAINT`=]
+ 1326      ///
+ 1327      /// Constraints files are `requirements.txt`-like files that only control the _version_ of a
+ 1328      /// requirement that's installed. However, including a package in a constraints file will _not_
+ 1329      /// trigger the installation of that package.
+ 1330      ///
+ 1331      /// This is equivalent to pip's `--constraint` option.
+ 1332      #[arg(
+ 1333          long,
+ 1334          short,
+ 1335          alias = "constraint",
+ 1336          value_hint = ValueHint::FilePath,
+ 1337      )]
+ 1338      constraints: Vec<Maybe<RequirementsInput>>,
+ 1339  
+ 1340      /// Override versions using the given requirements files [env: `UV_OVERRIDE`=]
+ 1341      ///
+ 1342      /// Overrides files are `requirements.txt`-like files that force a specific version of a
+ 1343      /// requirement to be installed, regardless of the requirements declared by any constituent
+ 1344      /// package, and regardless of whether this would be considered an invalid resolution.
+ 1345      ///
+ 1346      /// While constraints are _additive_, in that they're combined with the requirements of the
+ 1347      /// constituent packages, overrides are _absolute_, in that they completely replace the
+ 1348      /// requirements of the constituent packages.
+ 1349      #[arg(
+ 1350          long,
+ 1351          alias = "override",
+ 1352          value_hint = ValueHint::FilePath,
+ 1353      )]
+ 1354      overrides: Vec<Maybe<RequirementsInput>>,
+ 1355  
+ 1356      /// Exclude packages from resolution using the given requirements files [env: `UV_EXCLUDE`=]
+ 1357      ///
+ 1358      /// Excludes files are `requirements.txt`-like files that specify packages to exclude
+ 1359      /// from the resolution. When a package is excluded, it will be omitted from the
+ 1360      /// dependency list entirely and its own dependencies will be ignored during the resolution
+ 1361      /// phase. Excludes are unconditional in that requirement specifiers and markers are ignored;
+ 1362      /// any package listed in the provided file will be omitted from all resolved environments.
+ 1363      #[arg(
+ 1364          long,
+ 1365          alias = "exclude",
+ 1366          value_hint = ValueHint::FilePath,
+ 1367      )]
+ 1368      excludes: Vec<Maybe<RequirementsInput>>,
+ 1369  
+ 1370      /// Constrain build dependencies using the given requirements files when building source
+ 1371      /// distributions [env: `UV_BUILD_CONSTRAINT`=]
+ 1372      ///
+ 1373      /// Constraints files are `requirements.txt`-like files that only control the _version_ of a
+ 1374      /// requirement that's installed. However, including a package in a constraints file will _not_
+ 1375      /// trigger the installation of that package.
+ 1376      #[arg(
+ 1377          long,
+ 1378          short,
+ 1379          alias = "build-constraint",
+ 1380          value_hint = ValueHint::FilePath,
+ 1381      )]
+ 1382      build_constraints: Vec<Maybe<RequirementsInput>>,
+ 1383  }
+ 1384  
+ 1385  #[derive(Args)]
+ 1386  #[command(group = clap::ArgGroup::new("sources").required(true).multiple(true))]
+ 1387  pub struct PipCompileArgs {
+ 1388      /// Include the packages listed in the given files.
+ 1389      ///
+ 1390      /// The following formats are supported: `requirements.txt`, `.py` files with inline metadata,
+
+===== crates/uv-cli/src/lib.rs (PipInstallArgs: -r/--requirements) lines 1950-1975 =====
+ 1950      /// The following formats are supported: `requirements.txt`, `.py` files with inline metadata,
+ 1951      /// `pylock.toml`, `pyproject.toml`, `setup.py`, and `setup.cfg`.
+ 1952      ///
+ 1953      /// If a `pyproject.toml`, `setup.py`, or `setup.cfg` file is provided, uv will extract the
+ 1954      /// requirements for the relevant project.
+ 1955      ///
+ 1956      /// If `-` is provided, then requirements will be read from stdin.
+ 1957      #[arg(
+ 1958          long,
+ 1959          short,
+ 1960          alias = "requirement",
+ 1961          group = "sources",
+ 1962          value_hint = ValueHint::FilePath,
+ 1963      )]
+ 1964      pub requirements: Vec<RequirementsInput>,
+ 1965  
+ 1966      /// Install the editable package based on the provided local file path.
+ 1967      #[arg(long, short, group = "sources")]
+ 1968      pub editable: Vec<String>,
+ 1969  
+ 1970      /// Install any editable dependencies as non-editable [env: UV_NO_EDITABLE=]
+ 1971      #[arg(long, value_parser = clap::builder::BoolishValueParser::new())]
+ 1972      pub no_editable: bool,
+ 1973  
+ 1974      /// Install the specified editable packages as non-editable.
+ 1975      #[arg(long, value_delimiter = ' ', value_hint = ValueHint::Other)]
+
+===== crates/uv-cli/src/lib.rs (AddArgs: -r/--requirements, -c/--constraints) lines 3825-3860 =====
+ 3825  
+ 3826      /// Add the packages listed in the given files.
+ 3827      ///
+ 3828      /// The following formats are supported: `requirements.txt`, `.py` files with inline metadata,
+ 3829      /// `pylock.toml`, `pyproject.toml`, `setup.py`, and `setup.cfg`.
+ 3830      #[arg(
+ 3831          long,
+ 3832          short,
+ 3833          alias = "requirement",
+ 3834          group = "sources",
+ 3835          value_hint = ValueHint::FilePath,
+ 3836      )]
+ 3837      pub requirements: Vec<RequirementsInput>,
+ 3838  
+ 3839      /// Constrain versions using the given requirements files [env: `UV_CONSTRAINT`=]
+ 3840      ///
+ 3841      /// Constraints files are `requirements.txt`-like files that only control the _version_ of a
+ 3842      /// requirement that's installed. The constraints will _not_ be added to the project's
+ 3843      /// `pyproject.toml` file, but _will_ be respected during dependency resolution.
+ 3844      ///
+ 3845      /// This is equivalent to pip's `--constraint` option.
+ 3846      #[arg(
+ 3847          long,
+ 3848          short,
+ 3849          alias = "constraint",
+ 3850          value_hint = ValueHint::FilePath,
+ 3851      )]
+ 3852      pub constraints: Vec<Maybe<RequirementsInput>>,
+ 3853  
+ 3854      /// Apply this marker to all added packages.
+ 3855      #[arg(long, short, value_parser = MarkerTree::parse_environment, value_hint = ValueHint::Other)]
+ 3856      pub marker: Option<MarkerTree>,
+ 3857  
+ 3858      /// Add the requirements to the development dependency group [env: UV_DEV=]
+ 3859      ///
+ 3860      /// This option is an alias for `--group dev`.
+
+===== crates/uv-cli/src/lib.rs (GlobalArgs: --allow-insecure-host alias trusted-host) lines 255-270 =====
+  255      ///
+  256      /// WARNING: Hosts included in this list will not be verified against the system's certificate
+  257      /// store. Only use `--allow-insecure-host` in a secure network with verified sources, as it
+  258      /// bypasses SSL verification and could expose you to MITM attacks.
+  259      #[arg(
+  260          global = true,
+  261          long,
+  262          alias = "trusted-host",
+  263          env = EnvVars::UV_INSECURE_HOST,
+  264          value_delimiter = ' ',
+  265          value_parser = parse_insecure_host,
+  266          value_hint = ValueHint::Url,
+  267      )]
+  268      pub allow_insecure_host: Option<Vec<Maybe<TrustedHost>>>,
+  269  
+  270      /// Whether to enable all experimental preview features [env: UV_PREVIEW=]
+
+===== crates/uv-cli/src/compat.rs (PipInstallCompatArgs) lines 340-375 =====
+  340  
+  341  /// Arguments for `pip install` compatibility.
+  342  ///
+  343  /// These represent a subset of the `pip install` interface that uv supports by default.
+  344  #[derive(Args)]
+  345  pub struct PipInstallCompatArgs {
+  346      #[clap(long, hide = true)]
+  347      disable_pip_version_check: bool,
+  348  
+  349      #[clap(long, hide = false)]
+  350      user: bool,
+  351  }
+  352  
+  353  impl CompatArgs for PipInstallCompatArgs {
+  354      /// Validate the arguments passed for `pip install` compatibility.
+  355      ///
+  356      /// This method will warn when an argument is passed that has no effect but matches uv's
+  357      /// behavior. If an argument is passed that does _not_ match uv's behavior, this method will
+  358      /// return an error.
+  359      fn validate(&self) -> Result<()> {
+  360          if self.disable_pip_version_check {
+  361              warn_user!("pip's `--disable-pip-version-check` has no effect");
+  362          }
+  363  
+  364          if self.user {
+  365              return Err(anyhow!(
+  366                  "pip's `--user` is unsupported (use a virtual environment instead)"
+  367              ));
+  368          }
+  369  
+  370          Ok(())
+  371      }
+  372  }
+  373  
+  374  /// Arguments for generic `pip` command compatibility.
+  375  ///

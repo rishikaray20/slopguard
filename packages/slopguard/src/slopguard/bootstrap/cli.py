@@ -1,5 +1,6 @@
 """Composition root for the ``slopguard`` command line."""
 
+import json
 import os
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
@@ -10,6 +11,7 @@ from pathlib import Path
 from slopguard.adapters.cache.sqlite_cache import connect
 from slopguard.adapters.config.policy_yaml import load_policy
 from slopguard.adapters.http.fetcher import HttpSettings
+from slopguard.adapters.manifests.python import RequirementsParser
 from slopguard.adapters.npm.downloads import NpmDownloadStats
 from slopguard.adapters.osv.feed import OsvMaliciousFeed
 from slopguard.adapters.popularity.similarity import RapidfuzzSimilarity
@@ -86,6 +88,25 @@ class Parsers:
 def parsers() -> Parsers:
     ecosystems = EcosystemRegistry(builtin_ecosystems())
     return Parsers(ecosystems, manifest_parsers(ecosystems), install_parsers(ecosystems))
+
+
+def constraints_parser() -> RequirementsParser:
+    """pip/uv constraint files share the requirements-file syntax, whatever their name."""
+    return RequirementsParser(EcosystemRegistry(builtin_ecosystems()).get(PYPI))
+
+
+ALLOWED_UNKNOWN_LOG = "allowed-unknown-options.jsonl"
+
+
+def record_allowed_unknown(tool: str, messages: Sequence[str]) -> Path:
+    """Append one audit line per wrapped command whose unknown options the user allowed."""
+    directory = data_dir()
+    directory.mkdir(parents=True, exist_ok=True)
+    line = {"at": SystemClock().now().isoformat(), "tool": tool, "options": list(messages)}
+    target = directory / ALLOWED_UNKNOWN_LOG
+    with target.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(line) + "\n")
+    return target
 
 
 def _registries(offline: bool) -> LiveRegistries:  # noqa: FBT001 - internal helper
