@@ -1,0 +1,337 @@
+# Bypass review round 1, re-check (pip and uv group): offline uv probes, 2026-12-17
+# uv 0.13.16 (8787597ab 2026-12-15 x86_64-pc-windows-msvc), Windows 11, each case in a new temp dir.
+# Metadata-only fake wheels named zz-slopguard-probe-* (built by mkwheels.py below), --offline --no-index
+# --find-links <wheels>; uv pip install only with --dry-run; uv add only with --no-sync (writes the
+# temp pyproject.toml/uv.lock, installs nothing). Nothing was installed.
+#
+# Fake wheels: pin 1.0 (requires olddep), pin 2.0, pin 3.0rc1 (requires predep), olddep 1.0, predep 1.0,
+# x 1.0, asreq 1.0, meta 1.0 (no dependency), injected 1.0.
+#
+# ---- mkwheels.py ----
+# import sys, zipfile
+# from pathlib import Path
+# out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
+# def wheel(name, ver, deps=()):
+#     dist = name.replace("-", "_")
+#     di = f"{dist}-{ver}.dist-info"
+#     meta = f"Metadata-Version: 2.1\nName: {name}\nVersion: {ver}\n" + "".join(f"Requires-Dist: {d}\n" for d in deps)
+#     whl = "Wheel-Version: 1.0\nGenerator: probe\nRoot-Is-Purelib: true\nTag: py3-none-any\n"
+#     p = out / f"{dist}-{ver}-py3-none-any.whl"
+#     with zipfile.ZipFile(p, "w") as z:
+#         z.writestr(f"{di}/METADATA", meta); z.writestr(f"{di}/WHEEL", whl)
+#         z.writestr(f"{di}/RECORD", f"{di}/METADATA,,\n{di}/WHEEL,,\n{di}/RECORD,,\n")
+# wheel("zz-slopguard-probe-pin", "1.0", ["zz-slopguard-probe-olddep"])
+# wheel("zz-slopguard-probe-pin", "2.0")
+# wheel("zz-slopguard-probe-pin", "3.0rc1", ["zz-slopguard-probe-predep"])
+# wheel("zz-slopguard-probe-olddep", "1.0")
+# wheel("zz-slopguard-probe-predep", "1.0")
+# wheel("zz-slopguard-probe-x", "1.0")
+# wheel("zz-slopguard-probe-asreq", "1.0")
+# wheel("zz-slopguard-probe-meta", "1.0")
+# wheel("zz-slopguard-probe-injected", "1.0")
+# ---- probe_cfg.py ----
+# """Offline probes: does `uv pip install` / `uv add` apply project config the resolver never sees?"""
+# import os, subprocess, sys, tempfile
+# from pathlib import Path
+# WHEELS = Path(sys.argv[1]).resolve()
+# PY = "C:/Python314/python.exe"
+# BASE = ["uv", "pip", "install", "--dry-run", "--offline", "--no-index", "--find-links", str(WHEELS), "--python", PY]
+# CASES = {
+#     "control (no config)": ("", "", ["zz-slopguard-probe-pin"]),
+#     "uv.toml constraint-dependencies": ("uv.toml", 'constraint-dependencies = ["zz-slopguard-probe-pin==1.0"]\n', ["zz-slopguard-probe-pin"]),
+#     "uv.toml override-dependencies": ("uv.toml", 'override-dependencies = ["zz-slopguard-probe-pin==1.0"]\n', ["zz-slopguard-probe-pin"]),
+#     "uv.toml prerelease": ("uv.toml", 'prerelease = "allow"\n', ["zz-slopguard-probe-pin"]),
+#     "uv.toml [pip] prerelease": ("uv.toml", '[pip]\nprerelease = "allow"\n', ["zz-slopguard-probe-pin"]),
+#     "uv.toml resolution lowest": ("uv.toml", 'resolution = "lowest"\n', ["zz-slopguard-probe-pin"]),
+#     "uv.toml exclude-newer": ("uv.toml", 'exclude-newer = "2000-01-01T00:00:00Z"\n', ["zz-slopguard-probe-pin"]),
+#     "uv.toml no-binary": ("uv.toml", 'no-binary = true\n', ["zz-slopguard-probe-pin"]),
+#     "uv.toml [pip] no-binary": ("uv.toml", '[pip]\nno-binary = [":all:"]\n', ["zz-slopguard-probe-pin"]),
+#     "uv.toml dependency-metadata": ("uv.toml", '[[dependency-metadata]]\nname = "zz-slopguard-probe-meta"\nversion = "1.0"\nrequires-dist = ["zz-slopguard-probe-injected"]\n', ["zz-slopguard-probe-meta"]),
+#     "pyproject [tool.uv] constraint-dependencies": ("pyproject.toml", '[project]\nname="p"\nversion="0"\n[tool.uv]\nconstraint-dependencies = ["zz-slopguard-probe-pin==1.0"]\n', ["zz-slopguard-probe-pin"]),
+#     "pyproject [tool.uv.pip] prerelease": ("pyproject.toml", '[project]\nname="p"\nversion="0"\n[tool.uv.pip]\nprerelease = "allow"\n', ["zz-slopguard-probe-pin"]),
+# }
+# def run(argv, cwd, env=None):
+#     r = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, env=env)
+#     return r.returncode, (r.stdout + r.stderr).strip()
+# for label, (name, text, pkgs) in CASES.items():
+#     with tempfile.TemporaryDirectory(prefix="zzprobe-") as d:
+#         if name:
+#             Path(d, name).write_text(text, encoding="utf-8")
+#         code, out = run([*BASE, *pkgs], d)
+#         print(f"### {label}\n$ uv pip install --dry-run --offline --no-index --find-links <wheels> --python {PY} {' '.join(pkgs)}  [{name or 'no file'}]\n{out}\n[exit {code}]\n")
+# # -r by suffix: .pyw / .PYW read as PEP 723 scripts?
+# script = '# /// script\n# dependencies = ["zz-slopguard-probe-x"]\n# ///\nzz-slopguard-probe-asreq\n'
+# for fname in ("s.pyw", "s.PYW", "s.Py", "s.pyi", "s.pyz", "s.ipynb", "foo.cfg", "environment.yaml", "setup.CFG", "Environment.yml", "x.pyx"):
+#     with tempfile.TemporaryDirectory(prefix="zzprobe-") as d:
+#         Path(d, fname).write_text(script, encoding="utf-8")
+#         code, out = run([*BASE, "-r", fname], d)
+#         print(f"### -r {fname}\n{out}\n[exit {code}]\n")
+# # uv add with UV_NO_BINARY / UV_NO_BINARY_PACKAGE (no sync: nothing is installed)
+# for var, value in (("", ""), ("UV_NO_BINARY", "1"), ("UV_NO_BINARY_PACKAGE", "zz-slopguard-probe-pin")):
+#     with tempfile.TemporaryDirectory(prefix="zzprobe-") as d:
+#         Path(d, "pyproject.toml").write_text('[project]\nname="p"\nversion="0"\nrequires-python=">=3.8"\ndependencies=[]\n', encoding="utf-8")
+#         env = {k: v for k, v in os.environ.items() if not k.startswith("UV_")}
+#         if var:
+#             env[var] = value
+#         code, out = run(["uv", "add", "--no-sync", "--offline", "--no-index", "--find-links", str(WHEELS), "--python", PY, "--no-config", "zz-slopguard-probe-pin"], d, env)
+#         print(f"### uv add --no-sync ... zz-slopguard-probe-pin  [{var}={value}]\n{out}\n[exit {code}]\n")
+# ---- output ----
+### control (no config)
+$ uv pip install --dry-run --offline --no-index --find-links <wheels> --python C:/Python314/python.exe zz-slopguard-probe-pin  [no file]
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 1 package in 12ms
+Would download 1 package
+Would install 1 package
+ + zz-slopguard-probe-pin==2.0
+[exit 0]
+
+### uv.toml constraint-dependencies
+$ uv pip install --dry-run --offline --no-index --find-links <wheels> --python C:/Python314/python.exe zz-slopguard-probe-pin  [uv.toml]
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 2 packages in 80ms
+Would download 2 packages
+Would install 2 packages
+ + zz-slopguard-probe-olddep==1.0
+ + zz-slopguard-probe-pin==1.0
+[exit 0]
+
+### uv.toml override-dependencies
+$ uv pip install --dry-run --offline --no-index --find-links <wheels> --python C:/Python314/python.exe zz-slopguard-probe-pin  [uv.toml]
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 2 packages in 2ms
+Would download 2 packages
+Would install 2 packages
+ + zz-slopguard-probe-olddep==1.0
+ + zz-slopguard-probe-pin==1.0
+[exit 0]
+
+### uv.toml prerelease
+$ uv pip install --dry-run --offline --no-index --find-links <wheels> --python C:/Python314/python.exe zz-slopguard-probe-pin  [uv.toml]
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 2 packages in 30ms
+Would download 2 packages
+Would install 2 packages
+ + zz-slopguard-probe-pin==3.0rc1
+ + zz-slopguard-probe-predep==1.0
+[exit 0]
+
+### uv.toml [pip] prerelease
+$ uv pip install --dry-run --offline --no-index --find-links <wheels> --python C:/Python314/python.exe zz-slopguard-probe-pin  [uv.toml]
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 2 packages in 2ms
+Would download 2 packages
+Would install 2 packages
+ + zz-slopguard-probe-pin==3.0rc1
+ + zz-slopguard-probe-predep==1.0
+[exit 0]
+
+### uv.toml resolution lowest
+$ uv pip install --dry-run --offline --no-index --find-links <wheels> --python C:/Python314/python.exe zz-slopguard-probe-pin  [uv.toml]
+Using Python 3.14.3 environment at: C:\Python314
+warning: The direct dependency `zz-slopguard-probe-pin` is unpinned. Consider setting a lower bound when using `--resolution lowest` or `--resolution lowest-direct` to avoid using outdated versions.
+Resolved 2 packages in 2ms
+Would download 2 packages
+Would install 2 packages
+ + zz-slopguard-probe-olddep==1.0
+ + zz-slopguard-probe-pin==1.0
+warning: The transitive dependency `zz-slopguard-probe-olddep` is unpinned. Consider setting a lower bound with a constraint when using `--resolution lowest` to avoid using outdated versions.
+[exit 0]
+
+### uv.toml exclude-newer
+$ uv pip install --dry-run --offline --no-index --find-links <wheels> --python C:/Python314/python.exe zz-slopguard-probe-pin  [uv.toml]
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 1 package in 1ms
+Would download 1 package
+Would install 1 package
+ + zz-slopguard-probe-pin==2.0
+[exit 0]
+
+### uv.toml no-binary
+$ uv pip install --dry-run --offline --no-index --find-links <wheels> --python C:/Python314/python.exe zz-slopguard-probe-pin  [uv.toml]
+Using Python 3.14.3 environment at: C:\Python314
+error: No solution found when resolving dependencies
+  cause: Because all versions of zz-slopguard-probe-pin have no source distribution and you require zz-slopguard-probe-pin, we can conclude that your requirements are unsatisfiable.
+
+hint: A source distribution is required for `zz-slopguard-probe-pin` because using pre-built wheels is disabled for all packages (i.e., with `--no-binary`)
+[exit 1]
+
+### uv.toml [pip] no-binary
+$ uv pip install --dry-run --offline --no-index --find-links <wheels> --python C:/Python314/python.exe zz-slopguard-probe-pin  [uv.toml]
+Using Python 3.14.3 environment at: C:\Python314
+error: No solution found when resolving dependencies
+  cause: Because all versions of zz-slopguard-probe-pin have no source distribution and you require zz-slopguard-probe-pin, we can conclude that your requirements are unsatisfiable.
+
+hint: A source distribution is required for `zz-slopguard-probe-pin` because using pre-built wheels is disabled for all packages (i.e., with `--no-binary`)
+[exit 1]
+
+### uv.toml dependency-metadata
+$ uv pip install --dry-run --offline --no-index --find-links <wheels> --python C:/Python314/python.exe zz-slopguard-probe-meta  [uv.toml]
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 2 packages in 13ms
+Would download 2 packages
+Would install 2 packages
+ + zz-slopguard-probe-injected==1.0
+ + zz-slopguard-probe-meta==1.0
+[exit 0]
+
+### pyproject [tool.uv] constraint-dependencies
+$ uv pip install --dry-run --offline --no-index --find-links <wheels> --python C:/Python314/python.exe zz-slopguard-probe-pin  [pyproject.toml]
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 2 packages in 2ms
+Would download 2 packages
+Would install 2 packages
+ + zz-slopguard-probe-olddep==1.0
+ + zz-slopguard-probe-pin==1.0
+[exit 0]
+
+### pyproject [tool.uv.pip] prerelease
+$ uv pip install --dry-run --offline --no-index --find-links <wheels> --python C:/Python314/python.exe zz-slopguard-probe-pin  [pyproject.toml]
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 2 packages in 1ms
+Would download 2 packages
+Would install 2 packages
+ + zz-slopguard-probe-pin==3.0rc1
+ + zz-slopguard-probe-predep==1.0
+[exit 0]
+
+### -r s.pyw
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 1 package in 12ms
+Would download 1 package
+Would install 1 package
+ + zz-slopguard-probe-x==1.0
+[exit 0]
+
+### -r s.PYW
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 1 package in 2ms
+Would download 1 package
+Would install 1 package
+ + zz-slopguard-probe-x==1.0
+[exit 0]
+
+### -r s.Py
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 1 package in 1ms
+Would download 1 package
+Would install 1 package
+ + zz-slopguard-probe-x==1.0
+[exit 0]
+
+### -r s.pyi
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 1 package in 15ms
+Would download 1 package
+Would install 1 package
+ + zz-slopguard-probe-asreq==1.0
+[exit 0]
+
+### -r s.pyz
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 1 package in 2ms
+Would download 1 package
+Would install 1 package
+ + zz-slopguard-probe-asreq==1.0
+[exit 0]
+
+### -r s.ipynb
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 1 package in 1ms
+Would download 1 package
+Would install 1 package
+ + zz-slopguard-probe-asreq==1.0
+[exit 0]
+
+### -r foo.cfg
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 1 package in 2ms
+Would download 1 package
+Would install 1 package
+ + zz-slopguard-probe-asreq==1.0
+[exit 0]
+
+### -r environment.yaml
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 1 package in 2ms
+Would download 1 package
+Would install 1 package
+ + zz-slopguard-probe-asreq==1.0
+[exit 0]
+
+### -r setup.CFG
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 1 package in 1ms
+Would download 1 package
+Would install 1 package
+ + zz-slopguard-probe-asreq==1.0
+[exit 0]
+
+### -r Environment.yml
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 1 package in 2ms
+Would download 1 package
+Would install 1 package
+ + zz-slopguard-probe-asreq==1.0
+[exit 0]
+
+### -r x.pyx
+Using Python 3.14.3 environment at: C:\Python314
+Resolved 1 package in 1ms
+Would download 1 package
+Would install 1 package
+ + zz-slopguard-probe-asreq==1.0
+[exit 0]
+
+### uv add --no-sync ... zz-slopguard-probe-pin  [=]
+Using CPython 3.14.3 interpreter at: C:\Python314\python.exe
+Resolved 2 packages in 12ms
+[exit 0]
+
+### uv add --no-sync ... zz-slopguard-probe-pin  [UV_NO_BINARY=1]
+Using CPython 3.14.3 interpreter at: C:\Python314\python.exe
+error: Failed to add dependencies
+  cause: No solution found when resolving dependencies
+  cause: Because all versions of zz-slopguard-probe-pin have no source distribution and your project depends on zz-slopguard-probe-pin, we can conclude that your project's requirements are unsatisfiable.
+
+hint: A source distribution is required for `zz-slopguard-probe-pin` because using pre-built wheels is disabled for all packages (i.e., with `--no-binary`)
+hint: If you want to add the package regardless of the failed resolution, provide the `--frozen` flag to skip locking and syncing
+[exit 1]
+
+### uv add --no-sync ... zz-slopguard-probe-pin  [UV_NO_BINARY_PACKAGE=zz-slopguard-probe-pin]
+Using CPython 3.14.3 interpreter at: C:\Python314\python.exe
+error: Failed to add dependencies
+  cause: No solution found when resolving dependencies
+  cause: Because all versions of zz-slopguard-probe-pin have no source distribution and your project depends on zz-slopguard-probe-pin, we can conclude that your project's requirements are unsatisfiable.
+
+hint: A source distribution is required for `zz-slopguard-probe-pin` because using pre-built wheels is disabled for `zz-slopguard-probe-pin` (i.e., with `--no-binary-package zz-slopguard-probe-pin`)
+hint: If you want to add the package regardless of the failed resolution, provide the `--frozen` flag to skip locking and syncing
+[exit 1]
+
+
+### uv help pip install (long help, excerpt: -r)
+  -r, --requirements <REQUIREMENTS>
+          Install the packages listed in the given files.
+
+          The following formats are supported: `requirements.txt`, `.py` files with inline metadata,
+          `pylock.toml`, `pyproject.toml`, `setup.py`, and `setup.cfg`.
+
+          If a `pyproject.toml`, `setup.py`, or `setup.cfg` file is provided, uv will extract the
+          requirements for the relevant project.
+
+### uv help add (long help, excerpt: -r)
+Usage: uv add [OPTIONS] <PACKAGES|--requirements <REQUIREMENTS>>
+
+Arguments:
+  [PACKAGES]...
+          The packages to add, as PEP 508 requirements (e.g., `ruff==0.5.0`)
+
+Options:
+  -r, --requirements <REQUIREMENTS>
+          Add the packages listed in the given files.
+
+          The following formats are supported: `requirements.txt`, `.py` files with inline metadata,
+          `pylock.toml`, `pyproject.toml`, `setup.py`, and `setup.cfg`.
+
+  -c, --constraints <CONSTRAINTS>
+          Constrain versions using the given requirements files [env: `UV_CONSTRAINT`=]
+

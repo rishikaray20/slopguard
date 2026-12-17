@@ -34,9 +34,9 @@ PROJECT_ISSUE = "the command works on another project or workspace member, which
 SOURCE_BUILD_ISSUE = "forces source builds, whose build steps resolver mode cannot check"
 _NO_BINARY_NONE = frozenset({":none:"})
 # uv picks the format of a ``-r`` file by its name (pyproject.toml, any other .toml as pylock,
-# setup.py/.cfg, .py scripts, environment.yml); every other name is a requirements file. pip
-# reads every ``-r`` file as a requirements file (docs/verification/option-tables.md, BR1-BR2).
-_UV_OWN_FORMAT = re.compile(r"(?:\.toml|\.py|^setup\.cfg|^environment\.yml)$", re.IGNORECASE)
+# setup.py/.cfg, .py and .pyw scripts in any case, environment.yml); every other name is a
+# requirements file. pip reads every ``-r`` file as one (option-tables.md, BR1-BR2, BR9).
+_UV_OWN_FORMAT = re.compile(r"(?:\.toml|\.pyw?|^setup\.cfg|^environment\.yml)$", re.IGNORECASE)
 
 
 def _after_verb(
