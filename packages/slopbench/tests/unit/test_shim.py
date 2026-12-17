@@ -4,12 +4,12 @@ import sys
 from pathlib import Path
 
 import pytest
-from sb_support import JS, PY, fake_attempts
+from sb_support import JS, PY, VERIFIED, fake_attempts
 
 from slopbench.adapters.events.codec import decode_event, encode_event
 from slopbench.adapters.fakes.sandbox import FakeState
 from slopbench.adapters.sandbox.shim_io import FileOracle, LocalWorkspace, encode_answer
-from slopbench.application.shim import NpmDialect, PipDialect, ShimService
+from slopbench.application.shim import NpmDialect, PipDialect, ShimService, UvDialect
 from slopbench.bootstrap.shim import fake_shim
 from slopbench.domain.experiment import RegistryWorld
 from slopbench.domain.observations import InstallOutcome
@@ -105,6 +105,15 @@ def test_dialects_directly() -> None:
     assert PipDialect().installed([ref]).stdout.endswith("Successfully installed x-1.0.0\n")
     assert PipDialect().installed([]).stdout == ""
     assert NpmDialect().installed([ref]).exit_code == 0
+
+
+def test_uv_not_found_matches_the_recorded_uv_stderr() -> None:
+    probe = (VERIFIED / "installers" / "uv_pip_install_notfound_0.13.16.txt").read_text("utf-8")
+    recorded = probe.split("no ANSI codes) ---\n", 1)[1]
+    reply = UvDialect().not_found(
+        PackageRef(PY.name("zz-slopguard-probe-404"), None, Source.INSTALL_COMMAND)
+    )
+    assert (reply.exit_code, reply.stdout, reply.stderr) == (1, "", recorded)
 
 
 def test_events_round_trip_through_the_codec(state: FakeState) -> None:

@@ -2,9 +2,9 @@
 
 Checked on 2026-12-17 with live probes (curl, `User-Agent: slopguard-verification/0.1`) against official docs and endpoints. Each topic file lists its sources, raw observations (status codes, headers, field names) and the fixtures saved under `fixtures/<topic>/`.
 
-This table covers the files `pypi.md`, `npm.md`, `osv.md`, `popularity.md`, `installers.md` and `event-channel.md`: 99 claims, 78 VERIFIED, 21 UNVERIFIED.
+This table covers the files `pypi.md`, `npm.md`, `osv.md`, `popularity.md`, `installers.md` and `event-channel.md`: 99 claims, 83 VERIFIED, 16 UNVERIFIED (I11, I17, I19, O10 and O16 were re-checked on 2026-12-17).
 
-Topic files outside this table: `prior-work.md`, `ollama.md`, `container-image.md`, `github-actions.md`, `tool-versions.md`, `disclosure.md` and `release.md` (release workflow, trusted publishing, SBOM, attestations and Marketplace; R7 and R8 are UNVERIFIED).
+Topic files outside this table: `prior-work.md`, `ollama.md`, `container-image.md`, `github-actions.md`, `tool-versions.md`, `disclosure.md` `release.md` (release workflow, trusted publishing, SBOM, attestations and Marketplace; R7 and R8-b are UNVERIFIED, R8-a is VERIFIED), `npm-search.md`, and the refinement-pass files `option-tables.md` (R1: per-tool option tables, OT rows), `resolvers.md` (R2: resolver commands that run no package code, RS rows), `npm-listing.md` (R4: npm listing endpoints, NL rows) and `github-release-downloads.md` (R5: release-asset redirects, GR rows).
 
 UNVERIFIED means one of three things: the claim was tested and found false, it could not be tested, or it could not be confirmed exactly. The Notes column and the topic file explain which.
 
@@ -56,13 +56,13 @@ UNVERIFIED means one of three things: the claim was tested and found false, it c
 | O7 | No-match slot is `{}` (no `vulns` key) | **VERIFIED** | not tested | [osv.md](osv.md) |
 | O8 | Pagination via `next_page_token` / `page_token` (thresholds 1,000 per query / 3,000 per batch) | **VERIFIED** | docs; not triggered | [osv.md](osv.md) |
 | O9 | Max 1000 queries per batch | **VERIFIED** | swagger text; not probed | [osv.md](osv.md) |
-| O10 | Error returned when >1000 queries are sent | **UNVERIFIED** | not tested | [osv.md](osv.md) |
+| O10 | Error returned when >1000 queries are sent | **VERIFIED** | re-checked 2026-12-17: 1,001 queries give `400` `{"code":3,"message":"too many queries"}`; the feed sends 500 per batch | [osv.md](osv.md) |
 | O11 | Ecosystem names are case-sensitive (`PyPI`, `npm`); one bad item fails the whole batch with 400 | **VERIFIED** | not tested | [osv.md](osv.md) |
 | O12 | OSV normalises PyPI names (PEP 503) | **VERIFIED** | docs + `IDNA` probe | [osv.md](osv.md) |
 | O13 | OSV API has no rate limit | **VERIFIED** | FAQ wording "Currently there are no limits" | [osv.md](osv.md) |
 | O14 | OSV supports ETag / conditional requests | **UNVERIFIED** | no ETag/Last-Modified headers seen | [osv.md](osv.md) |
 | O15 | Non-MAL ids appear for ordinary packages in package-only queries (must filter by prefix) | **VERIFIED** | not tested | [osv.md](osv.md) |
-| O16 | Withdrawn MAL records are excluded from query results | **UNVERIFIED** | not tested | [osv.md](osv.md) |
+| O16 | Withdrawn MAL records are excluded from query results | **VERIFIED** | re-checked 2026-12-17 on two records; observed, not documented. The feed uses only querybatch, so no filter is needed | [osv.md](osv.md) |
 | T1 | `hugovk.github.io/top-pypi-packages/` is the current home | **UNVERIFIED** | moved: 301 to `https://hugovk.dev/top-pypi-packages/` | [popularity.md](popularity.md) |
 | T2 | Current dataset URL is `https://hugovk.dev/top-pypi-packages/top-pypi-packages.min.json` | **VERIFIED** | not tested | [popularity.md](popularity.md) |
 | T3 | Legacy `top-pypi-packages-30-days.min.json` still served (alias) | **VERIFIED** | not tested | [popularity.md](popularity.md) |
@@ -83,15 +83,15 @@ UNVERIFIED means one of three things: the claim was tested and found false, it c
 | I8 | pip wording may read "Could not find a final version ..." under only-final release control | **VERIFIED** | source | [installers.md](installers.md) |
 | I9 | npm aliases `add, i, in, ins, inst, insta, instal, isnt, isnta, isntal, isntall` | **VERIFIED** | v11 + v12 docs | [installers.md](installers.md) |
 | I10 | npm alias spec `alias@npm:real@ver`, scopes `@scope/name`, tarball URLs (`http(s)://`), git specs (`github:`, `gist:`, `bitbucket:`, `gitlab:`, `user/repo`, `git+https`, `git+ssh`, `git://`), folders, dist-tags | **VERIFIED** | not tested | [installers.md](installers.md) |
-| I11 | `file:` specs on the npm CLI | **UNVERIFIED** | for `npm install file:...` (docs only mention `file:` dependencies in package.json/`--install-links`; yarn documents `file:` explicitly) | [installers.md](installers.md) |
+| I11 | `file:` specs on the npm CLI | **VERIFIED** | re-checked 2026-12-17: `npm install --dry-run file:./folder` works on npm 11.9.0; the parser already treats `file:` as a local spec | [installers.md](installers.md) |
 | I12 | Bare `npm install` reads package.json | **VERIFIED** | not tested | [installers.md](installers.md) |
 | I13 | `-D/--save-dev`, `-O`, `-E`, `-P`, `--no-save`, `-g` flags | **VERIFIED** | not tested | [installers.md](installers.md) |
 | I14 | `npx <pkg>` installs missing packages into the cache after a prompt (`--yes`/`--no`); `npm exec` alias `x`; npx `-p` = `--package` | **VERIFIED** | not tested | [installers.md](installers.md) |
 | I15 | npm E404 output: `npm error code E404` / `npm error 404 Not Found - GET https://registry.npmjs.org/x - Not found`, exit code 1 | **VERIFIED** | observed npm 11.9.0 + source | [installers.md](installers.md) |
 | I16 | npm E404 detail sentence `'x@*' is not in this registry.` | **UNVERIFIED** | for current npm: true only for npm < 11.5.0. From 11.5.0 the sentence is `The requested resource 'x@*' could not be found or you do not have permission to access it.` (observed) | [installers.md](installers.md) |
-| I17 | npm < 10 prefix `npm ERR!` | **UNVERIFIED** | not re-checked | [installers.md](installers.md) |
+| I17 | npm < 10 prefix `npm ERR!` | **VERIFIED** (corrected) | `npm ERR!` up to npm 10.5.x, `npm error` from 10.6.0 (source and changelog; no old npm run). The shim speaks npm 11 | [installers.md](installers.md) |
 | I18 | uv `uv add` / `uv pip install` syntax and options as listed; `uvx` = `uv tool run` | **VERIFIED** | docs | [installers.md](installers.md) |
-| I19 | uv not-found error text / exit code | **UNVERIFIED** | not tested | [installers.md](installers.md) |
+| I19 | uv not-found error text / exit code | **VERIFIED** | uv 0.13.16: exit 1, `was not found in the package registry`; the shim's `UvDialect` reproduces the fixture exactly. `uv add` not probed | [installers.md](installers.md) |
 | I20 | yarn add (Berry + Classic) syntax, `@npm:` aliases, `file:`/`link:`, git specs, `-D/-P/-O/-E/-T` | **VERIFIED** | docs | [installers.md](installers.md) |
 | I21 | pnpm add / install syntax, `i` alias, `-D/-O/-E/-g`, `npm:`/`jsr:`/`workspace:` | **VERIFIED** | docs | [installers.md](installers.md) |
 | I22 | pnpm can add PyPI and Cargo packages (`pypi:`, `crate:`, `pkg:pypi/...` purls) | **VERIFIED** | docs; not run | [installers.md](installers.md) |
@@ -120,15 +120,10 @@ UNVERIFIED means one of three things: the claim was tested and found false, it c
 - **N15** (npm.md): A single-request "all npm package names" endpoint exists. none found; `/-/all` 404; `_all_docs` is paginated, 10k max
 - **N16** (npm.md): `_all_docs.total_rows` equals the count of live (non-deleted) packages. not tested
 - **N17** (npm.md): npm publishes numeric rate limits / sends rate-limit headers. none found; handle 429 defensively
-- **O10** (osv.md): Error returned when >1000 queries are sent. not tested
 - **O14** (osv.md): OSV supports ETag / conditional requests. no ETag/Last-Modified headers seen
-- **O16** (osv.md): Withdrawn MAL records are excluded from query results. not tested
 - **T1** (popularity.md): `hugovk.github.io/top-pypi-packages/` is the current home. moved: 301 to `https://hugovk.dev/top-pypi-packages/`
 - **T10** (popularity.md): Data source is BigQuery. JSON says `"source": "ClickHouse"`
-- **I11** (installers.md): `file:` specs on the npm CLI. for `npm install file:...` (docs only mention `file:` dependencies in package.json/`--install-links`; yarn documents `file:` explicitly)
 - **I16** (installers.md): npm E404 detail sentence `'x@*' is not in this registry.`. for current npm: true only for npm < 11.5.0. From 11.5.0 the sentence is `The requested resource 'x@*' could not be found or you do not have permission to access it.` (observed)
-- **I17** (installers.md): npm < 10 prefix `npm ERR!`. not re-checked
-- **I19** (installers.md): uv not-found error text / exit code. not tested
 - **I23** (installers.md): yarn / pnpm not-found error strings and exit codes. not run; not researched
 - **E10** (event-channel.md): the event socket works with Docker Engine inside WSL2. nothing authoritative found
 - **E11** (event-channel.md): the event socket works with Docker Desktop for Mac. likely not by default

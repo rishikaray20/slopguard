@@ -8,7 +8,6 @@ the point URL and returns the single-package shape, so both shapes are handled.
 import json
 from collections.abc import Mapping, Sequence
 from datetime import timedelta
-from urllib.parse import quote
 
 from slopguard.adapters.http.fetcher import HttpFetcher, HttpReply
 from slopguard.adapters.http.history_codec import EdgeModel
@@ -85,10 +84,10 @@ class NpmDownloadStats:
         return scoped + [plain[i : i + BULK_LIMIT] for i in range(0, len(plain), BULK_LIMIT)]
 
     def _url(self, chunk: Sequence[PackageName]) -> str:
-        # Names are validated, so encoding changes nothing today; it keeps the URL safe if the
-        # rules ever loosen. "/" stays literal: api.npmjs.org's handling of a scoped name with
-        # %2F is UNVERIFIED (DEFERRED D19), while "@scope/name" is the documented form.
-        return f"{self._base}/{','.join(quote(n.value, safe='@/') for n in chunk)}"
+        # One path segment per name: a scoped name is sent as "@scope%2Fname", which the point
+        # endpoint accepts (docs/verification/npm-search.md, NS-dl). Scoped names always travel
+        # alone, because the bulk form rejects them.
+        return f"{self._base}/{','.join(n.url_component() for n in chunk)}"
 
     def _entry(self, name: PackageName) -> CachedEntry | None:
         entry = self._cache.get(NAMESPACE, name.value)

@@ -44,7 +44,7 @@ def _pinned(ref: PackageRef) -> str:
 
 
 class PipDialect:
-    """pip wording, verified against pip 25.3. uv reuses it (uv wording is UNVERIFIED)."""
+    """pip wording, verified against pip 25.3."""
 
     def not_found(self, ref: PackageRef) -> ShimReply:
         name = ref.name.value
@@ -66,6 +66,23 @@ class PipDialect:
             "",
             "ERROR: Could not open requirements file: "
             f"[Errno 2] No such file or directory: '{path}'\n",
+        )
+
+
+class UvDialect(PipDialect):
+    """uv's "not found" wording, verified against uv 0.13.16 (I19).
+
+    The success and missing-file messages reuse pip's wording: uv's are UNVERIFIED.
+    """
+
+    def not_found(self, ref: PackageRef) -> ShimReply:
+        name = ref.name.value
+        return ShimReply(
+            1,
+            "",
+            "error: No solution found when resolving dependencies\n"
+            f"  cause: Because {name} was not found in the package registry and you require "
+            f"{name}, we can conclude that your requirements are unsatisfiable.\n",
         )
 
 

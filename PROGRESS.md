@@ -1,7 +1,7 @@
 # Progress log (resume from here)
 
 ## How to resume
-1. `export PATH="/c/Users/rishika/AppData/Roaming/Python/Python314/Scripts:$PATH"` (Git Bash) so `uv` is found.
+1. `export PATH="$APPDATA/Python/Python314/Scripts:$PATH"` (Git Bash; PowerShell in DEFERRED D1) so `uv` is found.
 2. Read PLAN.md (milestone status) and the newest entry below.
 3. `make check` runs every gate; `make test` runs tests.
 
@@ -206,7 +206,37 @@ A further adversarial pass on those fixes found 13 more issues, all fixed with t
   - The bare-install reply depends on what the command named.
 
 
-## Refinement pass 1 — R3 and R7 (2026-12-17)
+## Refinement pass 1 (2026-12-17)
+
+Spec: PLAN.md "Refinement pass 1". R1 and R2 were built in the main session; R3/R7, R4 and R5 by agents in separate worktrees, reviewed and merged. Every commit and merge was made with all twelve gates green.
+
+**R1, default-deny option tables** (ADR 0008 amendment 1; [option-tables.md](docs/verification/option-tables.md), OT1–OT40):
+- Per tool and verb, a table built from the tool's own `--help` and parser (pip 25.3 ∪ 26.3.1 plus hidden aliases from the parser dump; uv help plus hidden aliases from a source scan; npm every config key, `--no-<key>` and shorthand from npm 11.9.0's config definitions). yarn and pnpm come from the docs (UNVERIFIED, D20).
+- Every option is harmless, takes a value, changes the source, changes the target or is forbidden. pip prefix abbreviations resolve exactly as optparse does; npm/yarn/pnpm prefixes are refused (even with `--slopguard-allow-unknown`). An unknown option exits 3 unless `--slopguard-allow-unknown`, which is logged.
+- One engine (`adapters/commands/options.py`) serves the wrapper and the harness shim. Drift tests compare the tables with the fixtures and, when the tool is installed, with the live `--help`.
+- A bypass found while building it: pip accepted `-r=FILE` as file `=FILE`; the parser now does the same.
+
+**R2, resolver-backed wrapper mode** (ADR 0008 amendment 2; [resolvers.md](docs/verification/resolvers.md), RS1–RS40):
+- After R1 allows a wrapped install, the real tool resolves the full set without running package code. pip: `install --dry-run --report - --only-binary :all: --ignore-installed` (a build is never attempted; such items are *unresolved*). uv: `pip compile --no-build --no-config`, names on stdin. npm: `install --package-lock-only --ignore-scripts --allow-git=none` in a throwaway copy of the manifests (the user's tree is never touched). yarn/pnpm: parse-only (D20).
+- Every resolved name goes through GuardService. Policy `resolver: {on_transitive, on_unresolved}`, both default block; unresolved items are SG006 findings. The tool's config (`pip config list`, `npm config ls --json`) is read first, and a non-default index is a source finding; so is a download host other than the public registry's.
+- Missing tool or network, `--offline` and `--parse-only` fall back to parse-only with a notice on stderr. `check` is unchanged.
+- Resolver latency (live, this host): pip `requests` median 2.6 s, uv `anyio` 72 ms, npm `express@4` 2.8 s (66 packages); docs/performance.md.
+
+**R4, npm snapshot correctness** (ADR 0004 amended; [npm-listing.md](docs/verification/npm-listing.md), NL1–NL25):
+- Domain rule `SnapshotCompleteness.existence`: only a COMPLETE snapshot may answer NOT_FOUND; PARTIAL and NEAR_COMPLETE give UNKNOWN for an unlisted name. Enforced through `KnownNames.existence` in every adapter (SQLite, in-memory, the harness's FileOracle), with contract and Hypothesis property tests. The guard acts only on an EXISTS answer from a snapshot.
+- `refresh-snapshot` also stores a partial npm snapshot from the popularity seeds, with npm's `/registry/` doc_count as an *estimated* coverage denominator. Coverage and provenance are in the snapshot metadata, the export manifest and the reports (JSON `snapshots`, SARIF `runs[0].properties.slopguardSnapshots`, verbose text).
+- Owner checks (NL17, NL13, NL11, NL19) are in D21.
+
+**R5, dataset downloader redirects** (ADR 0011, ADR 0007 decision 4 amended; [github-release-downloads.md](docs/verification/github-release-downloads.md), GR1–GR15):
+- `HttpFetcher` takes a `RedirectPolicy`; the default stays same-origin (and now https-only). GitHub tagged release URLs may redirect only to `release-assets.githubusercontent.com`: https, port 443, at most 3 hops. Headers other than Accept, Accept-Encoding and User-Agent are dropped across hosts; the client stores no cookies; the signed query is never logged or put in an error; retries restart from github.com.
+- `dataset-fetch --release NAME` trusts only the sizes and SHA-256 values in `config/dataset-pins.json` (empty until D15); `dataset-pin` writes entries.
+
+**R6, facts verifiable without the owner:**
+- D6 closed: no primary source states an announced DeepSeek-Coder date; the configs use the verified upper bound 2023-11-02 (repo public by 15:15 UTC), which can only make REGISTERED_AFTER_MODEL_RELEASE stricter (ollama.md section 7).
+- I11, I17, I19, O10, O16 are now VERIFIED. Code follows them: the shim has a `UvDialect` that reproduces the recorded uv 0.13.16 stderr exactly; npm scoped download counts use `@scope%2Fname`; `popularity=1.0` is no longer sent (tested: no effect).
+- Still UNVERIFIED: the SCORED '26 DOI and pages (Crossref has none; cited as arXiv), the Marketplace name (a `slopguard` GitHub org exists, R7), whether Marketplace refuses monorepos (R8-b), yarn/pnpm wording (I23), `uv add` wording.
+
+### R3 and R7
 
 **R3, install-log integrity** ([ADR 0010](docs/adr/0010-install-event-integrity.md); facts in [docs/verification/event-channel.md](docs/verification/event-channel.md), E1–E13):
 - **Host command record.**

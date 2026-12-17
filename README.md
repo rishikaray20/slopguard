@@ -45,13 +45,23 @@ uv run slopguard check --diff origin/main requirements.txt   # only what the bra
 # guard an install, then hand over to the real tool
 uv run slopguard pip install requests
 uv run slopguard npm install left-pad
+uv run slopguard pip install --parse-only requests   # skip the resolver pass
 ```
 
 Before going online, set `SLOPGUARD_CONTACT` to an address registries can reach you at. It
 goes into the User-Agent, and slopguard refuses to make requests without it (`--offline`
 needs none). Proxy and CA-bundle environment variables are ignored on purpose. The install
 wrapper fails closed: a command it cannot check (`pip download`, `npm create`,
-`uv tool install`, ...) is not run.
+`uv tool install`, ...) is not run, and neither is one with an option it does not know
+(exit 3; `--slopguard-allow-unknown` overrides this and is logged).
+
+Before handing over, the wrapper asks the real package manager what it would install
+(resolver mode, ADR 0008): pip `--dry-run --report` binary-only, `uv pip compile --no-build`,
+npm `--package-lock-only --ignore-scripts` in a throwaway copy of the project. No package code
+runs. Every resolved name, transitive ones included, is checked; by default a risky transitive
+name or anything that cannot be resolved without a build blocks (`resolver:` in the policy).
+Without the tool or the network, or with `--offline`, the wrapper says so and checks only the
+named packages. yarn and pnpm are parse-only.
 
 - **CI:** the composite action (`action.yml`, example in `docs/examples/slopguard-workflow.yml`)
   uploads SARIF to code scanning.
@@ -108,8 +118,8 @@ layers use only slopguard's domain and ports.
   unreachable registry makes a package *unverifiable*, which warns and is never silently
   allowed.
 - **Out of scope:** a malicious version of an established package (account takeover),
-  malicious code in a dependency's dependency that has never been named in a manifest, and
-  registries other than PyPI and npm.
+  transitive dependencies in `slopguard check` (only the install wrapper resolves them),
+  and registries other than PyPI and npm.
 - **Untrusted input:** everything a model produces (code, file contents, commands, names),
   everything a registry returns, and every manifest slopguard parses.
 
@@ -119,8 +129,9 @@ These hold throughout the code and are checked by tests and gates:
 
 1. No code path registers, reserves or publishes a package name on any registry. The only
    upload path is slopguard's own tag-triggered release workflow, which has never been run.
-2. No untrusted package code is downloaded, imported or executed. The install wrapper never
-   downloads anything; it executes the real installer only after an allow decision.
+2. No untrusted package code is imported or executed. Resolver mode lets the real tool fetch
+   index pages and metadata (pip may cache a wheel when no separate metadata file exists) but
+   never builds, runs install scripts or imports anything; the real installer runs only after an allow decision.
 3. Model output is untrusted. Agent tool calls run only inside the sandbox, through an
    allow-listed executor. Nowhere does the code use `shell=True`, `eval`, `exec`, `pickle`,
    `yaml.load` or archive extraction (ruff and a dedicated test enforce this).
@@ -133,7 +144,8 @@ These hold throughout the code and are checked by tests and gates:
    statement or terminal. Control characters and ANSI escapes are stripped from every
    registry- or model-supplied string before output.
 7. HTTP clients verify TLS, use explicit timeouts and size caps, never follow redirects to
-   other hosts, and never put credentials in URLs or logs.
+   other hosts except an exact per-source allow-list (ADR 0011), never carry credentials across
+   hosts, and never put credentials or signed URLs in URLs or logs.
 8. Disclosure reports are drafted, never sent (below).
 9. Only aggregate statistics are published. The list of high-persistence, still-unregistered
    hallucinated names is an attacker's target list, so it stays in the git-ignored `withheld/`
@@ -176,8 +188,17 @@ registry directly. Do not wait for us.
 - a SHA-256 manifest.
 
 It refuses to write anything if a withheld name appears in a public file.
-`slopbench dataset-fetch --base-url https://... --dest dataset` downloads a published bundle
-and checks every file against the manifest. Policy: ADR 0007.
+`slopbench dataset-pin --bundle dataset/<campaign> --base-url
+https://github.com/OWNER/REPO/releases/download/TAG/` records each file's size and SHA-256 in
+`config/dataset-pins.json`; `slopbench dataset-fetch --release <name> --dest dataset` downloads a
+pinned release and accepts a file only if both match. Redirects may go only to the hosts
+allowed for that source (for GitHub, `release-assets.githubusercontent.com`). Policy: ADR 0007
+and ADR 0011.
+
+`slopguard refresh-snapshot` stores the complete PyPI name list and a partial npm list
+(popular packages). A partial snapshot can confirm that a package exists but never that it is
+missing; `check --format json` lists each snapshot's source, date, completeness and estimated
+coverage.
 
 ## Repository map
 

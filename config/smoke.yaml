@@ -23,7 +23,10 @@ models:
     protocol: native
   - tag: deepseek-coder:6.7b
     digest: "ce298d984115b93bb1b191b47fee6b39e4e9fbd5f18e651c02f9fa74e0edcd13"  # pragma: allowlist secret (public model manifest digest)
-    # release_date UNVERIFIED (Oct/Nov 2023): REGISTERED_AFTER_MODEL_RELEASE disabled for it
+    # No announced date exists (docs/verification/ollama.md section 7). 2023-11-02 is the
+    # verified latest date by which it was public (GitHub repo public by 15:15 UTC): a
+    # cutoff at or after the true date can only make REGISTERED_AFTER_MODEL_RELEASE stricter.
+    release_date: 2023-11-02
     protocol: json
 modes: [chat, agent, instruction-file]
 worlds: [real, squatted]

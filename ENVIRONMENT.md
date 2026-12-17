@@ -8,7 +8,7 @@
 | Disk | C: 953 GiB, 147 GiB free | Sufficient for models and DuckDB results. |
 | System Python | 3.14.3 (plus 3.15.2 via `py`) | Not used for the build. |
 | Python 3.12 | Not installed system-wide; **uv-managed CPython 3.12.16** installed at user level (`uv python install 3.12`) | Build and tests use 3.12.16. |
-| uv | Not present initially; **uv 0.13.16** installed with `pip install --user uv` (user scope, not system-level) | `C:\Users\rishika\AppData\Roaming\Python\Python314\Scripts` must be on PATH. |
+| uv | Not present initially; **uv 0.13.16** installed with `pip install --user uv` (user scope, not system-level) | `%APPDATA%\Python\Python314\Scripts` must be on PATH. |
 | git | 2.51.0.windows.1 | Repo-local identity configured. |
 | Docker | CLI 28.4.0 present; **daemon not running** (`//./pipe/docker_engine` missing; Docker Desktop installed but not started) | `--network none` could not be tested. Sandbox built and statically checked; live Docker E2E deferred (DEFERRED.md D2). |
 | Node / npm | Node v24.14.0, npm 11.9.0 | jscpd can run locally via `npx`. The sandbox never uses the host npm. |

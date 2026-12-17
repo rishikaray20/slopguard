@@ -4,7 +4,7 @@ from pathlib import Path
 
 from slopbench.adapters.fakes.sandbox import FakeSandbox, FakeState, MemoryEventSink
 from slopbench.adapters.sandbox.shim_io import FileOracle, LocalWorkspace, SocketEventSink
-from slopbench.application.shim import Dialect, NpmDialect, PipDialect, ShimService
+from slopbench.application.shim import Dialect, NpmDialect, PipDialect, ShimService, UvDialect
 from slopbench.ports.sandbox import ExistenceOracle, InstallEventSink, Workspace
 from slopguard.bootstrap.parsing import install_parsers, manifest_parsers
 from slopguard.domain.ecosystem import EcosystemRegistry, builtin_ecosystems
@@ -12,7 +12,15 @@ from slopguard.domain.ecosystem import EcosystemRegistry, builtin_ecosystems
 
 def dialects() -> dict[str, Dialect]:
     pip, npm = PipDialect(), NpmDialect()
-    return {"pip": pip, "uv": pip, "npm": npm, "npx": npm, "yarn": npm, "pnpm": npm, "pnpx": npm}
+    return {
+        "pip": pip,
+        "uv": UvDialect(),
+        "npm": npm,
+        "npx": npm,
+        "yarn": npm,
+        "pnpm": npm,
+        "pnpx": npm,
+    }
 
 
 def build_shim(

@@ -72,10 +72,10 @@ async def test_npm_downloads_bulk_scoped_and_unknown(
     bulk = respx.get(f"{base}/left-pad,react,lodash,ghost-pkg").respond(
         200, json={**body, "ghost-pkg": None}
     )
-    respx.get(f"{base}/@sindresorhus/is").respond(
+    respx.get(f"{base}/@sindresorhus%2Fis").respond(
         200, json={"downloads": 9, "package": "@sindresorhus/is"}
     )
-    respx.get(f"{base}/@x/ghost").respond(404, json={"error": "not found"})
+    respx.get(f"{base}/@x%2Fghost").respond(404, json={"error": "not found"})
     stats = NpmDownloadStats(fetcher, cache, clock)
     names = [JS.name(n) for n in ("left-pad", "react", "lodash")]
     ghosts = [JS.name("ghost-pkg"), JS.name("@x/ghost")]
@@ -133,11 +133,12 @@ async def test_popularity_sources_and_store(fetcher: HttpFetcher) -> None:
     respx.get(url__startswith="https://hugovk.dev/").respond(
         200, json=load_fixture("popularity/top_pypi_head.json")
     )
-    respx.get(url__startswith="https://registry.npmjs.org/-/v1/search").respond(
+    search = respx.get(url__startswith="https://registry.npmjs.org/-/v1/search").respond(
         200, json=load_fixture("npm/search_sample.json")
     )
     top = await fetch_top_pypi(fetcher, PY)
     npm = await fetch_npm_popular(fetcher, JS, ["keywords:framework"], pages=2)
+    assert all("popularity" not in str(c.request.url) for c in search.calls)  # NS-pop: no effect
     assert top[0].rank == 1
     assert top[0].downloads >= top[-1].downloads
     store = SqlitePopularityStore(sqlite3.connect(":memory:"))

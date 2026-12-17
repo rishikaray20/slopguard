@@ -91,11 +91,15 @@ async def fetch_top_pypi(
 async def fetch_npm_popular(
     fetcher: HttpFetcher, ecosystem: Ecosystem, queries: Sequence[str], pages: int = 4
 ) -> list[PopularityEntry]:
-    """Collect search pages for each seed query (size 250, ``popularity=1.0``)."""
+    """Collect search pages for each seed query (size 250).
+
+    No ranking weights are sent: ``popularity=1.0`` was tested and changes neither the names
+    nor their order (docs/verification/npm-search.md, NS-pop); ranks come from downloads.
+    """
     bodies = []
     for query in queries:
         for page in range(pages):
-            params = f"text={query}&size={NPM_PAGE_SIZE}&from={page * NPM_PAGE_SIZE}&popularity=1.0"
+            params = f"text={query}&size={NPM_PAGE_SIZE}&from={page * NPM_PAGE_SIZE}"
             bodies.append(await _get_json(fetcher, f"{NPM_SEARCH_URL}?{params}"))
     return parse_npm_search(bodies, ecosystem)
 
