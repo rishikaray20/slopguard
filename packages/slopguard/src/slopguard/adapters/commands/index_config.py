@@ -8,7 +8,8 @@ command shows (``PIP_REQUIREMENT``, ``editable`` in pip.conf) and config files t
 read as the tool would read them are ``UNCHECKED``: the fast parse cannot vouch for them.
 
 Only the presence of a setting is detected, by its key; a value equal to the public default
-is allowed. Files are read with a size cap and never followed beyond what is listed here.
+is allowed. Files are read with a size cap and never followed beyond what is listed here; a
+file longer than the cap is UNCHECKED, since the tool reads all of it.
 """
 
 import configparser
@@ -108,12 +109,21 @@ def _npm_env_issues(env: Mapping[str, str], home: Path) -> Iterator[ParseIssue]:
             yield ParseIssue(f"environment {variable}", "package source set", IssueKind.SOURCE)
 
 
-def _read_capped(path: Path) -> str | None:
+class _TooLong:
+    """A config file longer than the cap: the tool reads what slopguard would not."""
+
+
+_TOO_LONG = _TooLong()
+
+
+def _read_capped(path: Path) -> str | _TooLong | None:
+    """Return a config file's text, ``_TOO_LONG`` past the cap, None when it cannot be read."""
     try:
         with path.open("rb") as handle:
-            return handle.read(_CAP).decode("utf-8", errors="replace")
+            data = handle.read(_CAP + 1)
     except OSError:
         return None
+    return _TOO_LONG if len(data) > _CAP else data.decode("utf-8", errors="replace")
 
 
 # None: the file sets nothing of interest; otherwise the kind of issue it raises.
@@ -216,6 +226,9 @@ _FILE_MESSAGES = {
 def _file_issues(paths: Sequence[Path], redirects: _Redirects) -> Iterator[ParseIssue]:
     for path in paths:
         text = _read_capped(path) if path.is_file() else None
+        if isinstance(text, _TooLong):
+            yield ParseIssue(str(path), f"{UNREADABLE_CONFIG} (over {_CAP // 1024} KiB)")
+            continue
         kind = redirects(path, text) if text is not None else None
         if kind is not None:
             yield ParseIssue(str(path), _FILE_MESSAGES[kind], kind)

@@ -4,9 +4,17 @@ npm installs a locked package from its ``resolved`` URL without asking the regis
 package that tarball is (arborist reify ``#extractOrLink``), so an entry named ``express`` can
 point at another package's tarball on the same registry. On a registry host the URL must be
 the canonical ``/<name>/-/<basename>-<version>.tgz`` of the entry's own name and version.
+
+Any other ``resolved`` (a ``file:`` URL, a path, a tarball, a git URL or GitHub shorthand, or
+another host) is installed from there as is (reify ``#extractOrLink`` fetches
+``<name>@<resolved>``), so it is a direct reference, not a registry package. An entry with no
+``resolved`` is fetched from the registry as ``<name>@<version>``.
 """
 
 from urllib.parse import urlsplit
+
+from slopguard.adapters.parsing.npm_spec import spec_kind
+from slopguard.domain.package import DirectKind
 
 REGISTRY_HOSTS = frozenset({"registry.npmjs.org", "registry.yarnpkg.com"})
 
@@ -55,3 +63,28 @@ def tarball_mismatch(resolved: object, name: object, version: object) -> bool:
     if host(resolved) not in REGISTRY_HOSTS:
         return False
     return not is_canonical_tarball(resolved, name, version)
+
+
+def off_registry(resolved: object) -> bool:
+    """Tell whether npm downloads an entry from somewhere other than a registry host.
+
+    A missing or empty ``resolved`` is fetched by name and version from the registry; a value
+    that is not text is not (``tarball_mismatch`` refuses it).
+    """
+    return isinstance(resolved, str) and resolved != "" and host(resolved) not in REGISTRY_HOSTS
+
+
+def is_web(resolved: str) -> bool:
+    """Tell whether ``resolved`` is an http(s) URL."""
+    try:
+        return urlsplit(resolved).scheme in {"http", "https"}
+    except ValueError:
+        return False
+
+
+def direct_kind(resolved: str) -> DirectKind | None:
+    """Return what an off-registry ``resolved`` is, as npm-package-arg reads it; None if unknown.
+
+    Another http(s) host is a URL; anything else is read like the version part of a spec.
+    """
+    return DirectKind.URL if is_web(resolved) else spec_kind(resolved)

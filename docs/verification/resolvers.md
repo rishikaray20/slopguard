@@ -296,6 +296,51 @@ R2-r1-4, R2-r1-5 and R2-r1-7. Sources are npm 11.9.0's bundled packages (paths r
   issue. The fast parse also names an alias's real package and reports other download hosts as
   SOURCE, as the resolver already did.
 
+## Bypass review round 1, re-check: npm (2026-12-17)
+
+Facts behind the fixes for the variants an independent re-check of the npm fixes found still
+open. Sources as above (npm 11.9.0's bundled packages, paths relative to
+`C:/Program Files/nodejs/node_modules/npm/`) and offline probes with fake names only, recorded
+in `fixtures/resolvers/npm-11.9.0_bypass_round1b_probes.txt` (L1-L3). Nothing was installed.
+
+| ID | Fact | Source |
+|---|---|---|
+| BN15 | arborist installs a locked node as `<name>@<resolved>` (npm-package-arg reads `resolved` like a spec: `file:`, a path, a tarball, git, GitHub shorthand); only a `resolved` whose hostname is `replace-registry-host` (default `registry.npmjs.org`, any protocol) is moved to the configured registry; with no `resolved` it fetches `<package name>@<version>` from the registry | `node_modules/@npmcli/arborist/lib/arborist/reify.js:677-735` (`#extractOrLink`), `:792-830` (`#registryResolved`), `arborist/index.js:126-128` |
+| BN16 | `npm install --package-lock-only` keeps a lockfile entry whose `resolved` is `file:vendor/x.tgz`, `./vendor/x.tgz`, `vendor/x.tgz`, `user/repo` or `git@github.com:user/repo.git` for a `^1.0.0` dependency (exit 0, offline, `--allow-git=none`): it rewrites `vendor/x.tgz` and `user/repo` as `git+ssh://git@github.com/...` (GitHub shorthand) and `./vendor/x.tgz` as `file:vendor/x.tgz` | probe L1 |
+| BN17 | `loadLocalPrefix` walks up from the local prefix and stops at the **first** folder whose package.json workspaces, expanded by map-workspaces, include the prefix; a nearer folder that declares workspaces without it is passed over. `npm prefix` prints that folder from inside a member (it ignores the implicit workspace, `base-cmd.js:6`), while `npm config ls` there fails with ENOWORKSPACES (`commands/config.js:94`, `lib/npm.js:234-247`) | `node_modules/@npmcli/config/lib/index.js:691-752`, `lib/commands/prefix.js`; probe L2 (`L2`, `L2b`) |
+| BN18 | map-workspaces (glob, `**/node_modules/**` ignored) finds a member whose manifest is named `Package.json` on Windows, and a member under a dot-folder only when a pattern names that folder (`.git/*`, `.hidden/*`; `pk/*` does not match `pk/.dot`) | `node_modules/@npmcli/map-workspaces/lib/index.js:96-131`; probe L2 (`L3`, `L4`, `L6`) |
+| BN19 | `overrides` apply to the whole tree: a key is read with npm-package-arg (`name` or `name@spec`); a string value, or `"."` in an object, replaces the spec of every edge to that name; an object without `"."` overrides with the key's own spec; `$name` copies the spec of a root dependency (else of the dependent package's own) | `node_modules/@npmcli/arborist/lib/override-set.js:1-40`, `lib/edge.js:205-228` |
+| BN20 | @npmcli/config reads each config file whole (`readFile(file, 'utf8')`), so a setting after any amount of comments applies | `node_modules/@npmcli/config/lib/index.js:636-650` |
+
+### Decisions taken in code (bypass round 1, re-check, npm)
+
+- **Lockfile sources** (BN15, BN16): an entry whose `resolved` is not on a registry host
+  (`registry.npmjs.org`, `registry.yarnpkg.com`; missing or empty means the registry) is a
+  direct reference. The resolver leaves it unresolved (reason DIRECT, so `on_unresolved` blocks
+  it by default) and no longer drops `file:` entries; the fast parse reports a
+  `DirectReference` (kind from npm-package-arg's reading; a lockfile v1 source written as the
+  `version` counts too) instead of the entry's name, and an UNCHECKED issue when the shape is
+  not recognised. Another http(s) host stays a SOURCE finding in the fast parse, as before. A
+  link to a folder inside the project stays allowed; in the fast parse a link out of it is a
+  direct reference.
+- **Workspace root** (BN17): when `npm config ls` answers ENOWORKSPACES, the resolver asks npm
+  (`npm prefix` in the same folder) and uses the answer only if it is a folder above the
+  member; `npm config ls` must then work there. Otherwise every requirement is unresolved
+  (fail closed); before, resolution was skipped and the install went ahead.
+- **The copy** (BN18, BN14): without workspaces nothing is walked: the root manifests are
+  copied, plus the package.json of each local folder dependency (or override) inside the
+  project, transitively. With workspaces the walk skips node_modules and every dot-folder no
+  pattern names (a dotted glob segment names them all), matches `package.json`
+  case-insensitively, and fails closed on two names that differ only in case, on a linked
+  folder it would enter, and on the existing caps.
+- **Overrides** (BN19): read with the npm spec reader in the fast parse (nested objects, keys'
+  own specs; `$name` is read where that dependency is declared); local, git and URL sources are
+  direct references, unreadable entries UNCHECKED. The resolver treats an override's local
+  source like a local dependency.
+- **Config size** (BN20): a config file longer than the 256 KiB cap (`.npmrc`, `.yarnrc`,
+  pip.ini/pip.conf, uv.toml, pyproject.toml read for uv) is UNCHECKED (exit 3), never read in
+  part.
+
 ## Bypass review round 1 (pip and uv, 2026-12-17)
 
 Facts behind the fixes for findings R2-r1-1 and R2-r1-6 (option facts: option-tables.md BR1-BR8).

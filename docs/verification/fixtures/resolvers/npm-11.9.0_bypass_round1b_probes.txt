@@ -1,0 +1,54 @@
+# npm 11.9.0 (node 24.14.0) offline probes for the bypass review round 1 re-check, 2026-12-17.
+# Every probe ran in a new temp directory with only zz-slopguard-probe-* (or zz-sg-probe-*) names.
+# npm ran --offline (or only read its config), --ignore-scripts, --package-lock-only, with a fresh
+# cache and HOME. Nothing was installed. The user name is replaced by <user>, temp paths by <tmp>.
+
+## L1. Lockfile entry for a dependency "^1.0.0" whose "resolved" is not a registry URL
+# package.json: {"dependencies": {"zz-sg-probe-pop": "^1.0.0"}}; package-lock.json v3 with
+# "node_modules/zz-sg-probe-pop": {"version": "1.0.0", "resolved": <case>}; then
+# npm install --package-lock-only --ignore-scripts --allow-git=none --prefer-online --cache=<fresh>
+# (npm_config_offline=true). Cases: file_tgz "file:vendor/zz-evil.tgz", bare_tgz "vendor/zz-evil.tgz",
+# dot_tgz "./vendor/zz-evil.tgz", gh_short "zzattacker/zzrepo", git_scp "git@github.com:zzattacker/zzrepo.git".
+# npm keeps every entry (exit 0), rewritten as npm-package-arg reads it: "vendor/zz-evil.tgz" is
+# GitHub shorthand.
+file_tgz   rc=0 lock entry after: {'version': '1.0.0', 'resolved': 'file:vendor/zz-evil.tgz'} | 
+bare_tgz   rc=0 lock entry after: {'version': '1.0.0', 'resolved': 'git+ssh://git@github.com/vendor/zz-evil.tgz.git'} | 
+dot_tgz    rc=0 lock entry after: {'version': '1.0.0', 'resolved': 'file:vendor/zz-evil.tgz'} | 
+gh_short   rc=0 lock entry after: {'version': '1.0.0', 'resolved': 'git+ssh://git@github.com/zzattacker/zzrepo.git'} | 
+git_scp    rc=0 lock entry after: {'version': '1.0.0', 'resolved': 'git+ssh://git@github.com/zzattacker/zzrepo.git'} | 
+
+## L2. Which workspace root npm uses (npm prefix), npm config ls from a member, map-workspaces
+# L2:  root workspaces ["packages/*"]; packages/package.json workspaces ["a"]; member packages/a
+# L2b: root workspaces ["packages/a"]; packages/package.json workspaces ["b"]; member packages/a
+# L3:  root workspaces ["packages/*"]; member manifest named packages/A1/Package.json
+# L4:  root workspaces [".git/*"]; member .git/evil/package.json
+# L6:  root workspaces [".hidden/*", "pk/*"]; members .hidden/m and pk/.dot
+# map-workspaces: node -e require('@npmcli/map-workspaces')({cwd, pkg}), printed as [name, path] pairs.
+L2 from packages/a: npm prefix -> (0, '<tmp>\\L2\\packages') | npm config ls --json rc=1
+L2 from packages: npm prefix -> (0, '<tmp>\\L2\\packages') | npm config ls --json rc=0
+L2 from root: npm prefix -> (0, '<tmp>\\L2') | npm config ls --json rc=0
+L2b from packages/a: npm prefix -> (0, '<tmp>\\L2b') | npm config ls --json rc=1
+L3 from packages/A1: npm prefix -> (0, '<tmp>\\L3') | npm config ls --json rc=1
+map-workspaces L2: [["zz-slopguard-probe-a","<tmp>\\L2\\packages\\a"]]
+map-workspaces L2/packages: [["zz-slopguard-probe-a","<tmp>\\L2\\packages\\a"]]
+map-workspaces L2b: [["zz-slopguard-probe-a","<tmp>\\L2b\\packages\\a"]]
+map-workspaces L3: [["zz-slopguard-probe-a1","<tmp>\\L3\\packages\\A1"]]
+map-workspaces L4: [["zz-slopguard-probe-g","<tmp>\\L4\\.git\\evil"]]
+map-workspaces L6: [["zz-slopguard-probe-h","<tmp>\\L6\\.hidden\\m"]]
+base <tmp>
+
+## L3. nopt and Boolean flags: "--flag=value" (npm install --offline --ignore-scripts
+## --package-lock-only --no-audit --no-fund in a project with no dependencies), and the value
+## npm config get strict-ssl reads from each form.
+npm rc=0 11.9.0 | 
+P7 --strict-ssl=zz-slopguard-probe-flagval -> rc=1  | npm error code ENOTCACHED npm error request to https://registry.npmjs.org/zz-slopguard-probe-flagval failed: cache mode is 'only-if-cached' but no cached response is available. npm error (log path cut)
+P7 --save=zz-slopguard-probe-saveval -> rc=1  | npm error code ENOTCACHED npm error request to https://registry.npmjs.org/zz-slopguard-probe-saveval failed: cache mode is 'only-if-cached' but no cached response is available. npm error (log path cut)
+P7 --strict-ssl=0 -> rc=1  | npm error code ENOTCACHED npm error request to https://registry.npmjs.org/0 failed: cache mode is 'only-if-cached' but no cached response is available. npm error (log path cut)
+P7 --strict-ssl=true -> rc=0 up to date in 1s | 
+P7 config get strict-ssl --strict-ssl -> rc=0 true | 
+P7 config get strict-ssl --strict-ssl false -> rc=0 false | 
+P7 config get strict-ssl --strict-ssl=false -> rc=0 false | 
+P7 config get strict-ssl --no-strict-ssl -> rc=0 false | 
+P7 config get strict-ssl --no-strict-ssl=false -> rc=0 true | 
+P7 config get strict-ssl --no-strict-ssl false -> rc=0 true | 
+base <tmp>

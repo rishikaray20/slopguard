@@ -226,6 +226,33 @@ below follows npm's own source (facts BN1-BN14 in docs/verification/resolvers.md
   refused (resolver: unresolved; fast parse: UNCHECKED); another download host is a SOURCE
   finding in the fast parse too.
 
+### Amendment 3, re-check (bypass review round 1): npm
+
+An independent re-check of the npm fixes found variants still open. Decisions (facts BN15-BN20
+in docs/verification/resolvers.md, BO1-BO2 in option-tables.md; regressions:
+`tests/unit/test_bypass_round1b_npm.py`):
+
+- **Lockfile sources.** A lockfile entry whose `resolved` is not on a registry host (a `file:`
+  URL, a path, a tarball, git, GitHub shorthand, another host) is a direct reference: the
+  resolver leaves it unresolved (DIRECT, blocked by default), the fast parse reports a
+  `DirectReference` (UNCHECKED when the shape is not recognised; another web host stays a
+  SOURCE finding). Links to copied workspace members stay allowed.
+- **Workspace root.** From a member, the resolver asks npm (`npm prefix`) which root it would
+  use; if that is not a folder above the member, or npm's configuration cannot be read there,
+  everything is unresolved instead of skipping resolution.
+- **The copy.** No walk without workspaces (root manifests plus local folder dependencies
+  inside the project). With workspaces, node_modules and dot-folders no pattern names are
+  skipped; `package.json` matches case-insensitively, and two names differing only in case
+  fail closed.
+- **Overrides.** `overrides` (nested too) go through the npm spec reader: local, git and URL
+  sources are direct references, unreadable entries UNCHECKED.
+- **Config size.** A config file over the 256 KiB read cap is UNCHECKED (exit 3), for every
+  file read that way (`.npmrc`, `.yarnrc`, pip and uv files), never read in part.
+- **Options.** `--strict-ssl` with value true (or none) is not a source change; only false
+  is. npm and npx arguments are split as nopt splits them, so `--flag=value` on a Boolean flag
+  makes `value` the next argument (`npm install --save=pkg` installs `pkg`, which is now
+  checked).
+
 ### Amendment 3, continued (bypass review round 1): pip and uv
 
 An adversarial review found inputs that the wrapper let through unchecked. The decisions for

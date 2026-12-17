@@ -21,7 +21,7 @@ from slopguard.adapters.commands.npm_command import NpmCommandParser
 from slopguard.adapters.manifests.javascript import PackageJsonParser, PackageLockParser
 from slopguard.adapters.parsing.npm_spec import parse_npm_spec
 from slopguard.adapters.resolvers.common import DIRECT
-from slopguard.adapters.resolvers.npm import NpmResolver
+from slopguard.adapters.resolvers.npm import NO_WORKSPACE_ROOT, NpmResolver
 from slopguard.adapters.resolvers.npm_project import copy_project
 from slopguard.domain.ecosystem import NpmEcosystem, PyPIEcosystem
 from slopguard.domain.package import DirectKind, DirectReference, PackageRef, Source
@@ -324,7 +324,7 @@ def test_r2_r1_2_too_many_manifests_fail_closed(
 
     monkeypatch.setattr(npm_project, "MAX_MEMBERS", 1)
     project, work = tmp_path / "p", tmp_path / "w"
-    _write(project / "package.json", "{}")
+    _write(project / "package.json", '{"workspaces": ["*"]}')  # no workspaces: no walk
     for member in ("a", "b"):
         _write(project / member / "package.json", "{}")
     work.mkdir()
@@ -416,12 +416,13 @@ def test_r2_r1_4_a_workspace_member_resolves_from_the_workspace_root(tmp_path: P
     enowork = '{"error": {"code": "ENOWORKSPACES", "summary": "no workspaces"}}'
     replies: list[Reply] = [
         failed("npm error code ENOWORKSPACES", enowork),
+        ok(f"{root}\n"),  # npm prefix: npm names the root itself (round 1b)
         ok(NPM_CONFIG),
         _lockfile({"node_modules/express": EXPRESS}),
     ]
     runner = FakeRunner(replies, _programs(tmp_path / "bin"))
     resolution = NpmResolver(runner, JS, member).resolve(_request(), ())
-    assert [c[1] for c in runner.calls[:2]] == [member, root]
+    assert [c[1] for c in runner.calls[:3]] == [member, member, root]
     assert _names(resolution) == ["express"]
 
 
@@ -504,7 +505,7 @@ def test_a_linked_member_manifest_or_too_many_folders_fail_closed(
     from slopguard.adapters.resolvers import npm_project  # noqa: PLC0415
 
     project, work = tmp_path / "p", tmp_path / "w"
-    _write(project / "package.json", "{}")
+    _write(project / "package.json", '{"workspaces": ["a/*"]}')  # no workspaces: no walk
     _write(project / "a" / "b" / "c.txt", "")
     work.mkdir()
     monkeypatch.setattr(npm_project, "MAX_FOLDERS", 2)
@@ -515,19 +516,14 @@ def test_a_linked_member_manifest_or_too_many_folders_fail_closed(
     assert copy_project(project, work) is None
 
 
-def test_workspace_root_needs_exactly_one_candidate(tmp_path: Path) -> None:
-    from slopguard.adapters.resolvers.npm_project import workspace_root  # noqa: PLC0415
-
+def test_a_workspace_root_npm_does_not_name_fails_closed(tmp_path: Path) -> None:
     member = tmp_path / "a" / "b" / "m"
     _write(member / "package.json", "{}")
-    assert workspace_root(member) is None
-    _write(tmp_path / "a" / "package.json", '{"workspaces": ["b/*"]}')
-    assert workspace_root(member) == tmp_path / "a"
-    _write(tmp_path / "package.json", '{"workspaces": ["a/b/*"]}')
-    assert workspace_root(member) is None  # npm would expand the globs to choose
     enowork = '{"error": {"code": "ENOWORKSPACES"}}'
-    resolution = _resolve(member, [failed("", enowork)], tmp_path / "bin")
-    assert resolution.status is ResolutionStatus.SKIPPED
+    for answer in (failed("npm error"), ok(f"{member}\n"), ok("x\ny\n"), ok(str(tmp_path / "z"))):
+        resolution = _resolve(member, [failed("", enowork), answer], tmp_path / "bin")
+        assert resolution.status is ResolutionStatus.RESOLVED
+        assert [u.reason for u in resolution.unresolved] == [NO_WORKSPACE_ROOT]
 
 
 @pytest.mark.parametrize("target", ["/abs/x", "C:/x", "a/../../x", "", None, "missing"])

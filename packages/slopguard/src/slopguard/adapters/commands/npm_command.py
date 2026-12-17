@@ -6,10 +6,15 @@ reads the lockfile. For runners only the package being run is a requirement; the
 after it belong to the program. npx stops reading options at the first positional, and an
 unknown option before it may swallow the next word as its value (bin/npx-cli.js), so the
 package to run cannot be identified: that is refused outright, even with allow-unknown.
+
+nopt splits ``--flag=value`` in two and keeps the value only when the flag's type takes it: a
+Boolean flag takes ``true`` or ``false``, so ``npm install --save=pkg`` installs ``pkg``. The
+tokens are split the same way before they are read. ``--strict-ssl`` (true, npm's default)
+changes nothing; only ``false`` is a package-source change.
 """
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from slopguard.adapters.commands.options import (
     Occurrence,
@@ -95,11 +100,57 @@ class _Command:
 
 def _is_global(parsed: ParsedArgs) -> bool:
     found = [o for o in parsed.occurrences if o.spec.role is Role.GLOBAL]
-    return any(o.value is None or o.value == "global" for o in found)
+    return any(o.value in {None, "true", "global"} for o in found)
+
+
+_BOOLEAN_WORDS = frozenset({"true", "false"})
+
+
+def _split_flag_values(tokens: Sequence[str], table: OptionTable) -> list[str]:
+    """Split ``--flag=value`` as nopt does when the flag does not take that value.
+
+    nopt-lib ``parse``: the value becomes the next argument; a Boolean keeps only ``true`` or
+    ``false`` (and a flag's listed words), so anything else is read as a package or option.
+    """
+    if not table.syntax.flag_values:
+        return list(tokens)
+    split: list[str] = []
+    for index, arg in enumerate(tokens):
+        if arg == "--":
+            return [*split, *tokens[index:]]
+        split += _split_one(arg, table)
+    return split
+
+
+def _split_one(token: str, table: OptionTable) -> list[str]:
+    name, equals, value = token.partition("=")
+    if not equals or not name.startswith("-"):
+        return [token]
+    if (spec := table.get(name)) is None and not name.startswith("--"):
+        name = "-" + name  # nopt: ``-save=x`` is ``--save=x``
+        spec = table.get(name)
+    if spec is None or spec.takes_value or value in _BOOLEAN_WORDS | spec.optional_values:
+        return [token]
+    return [name, value]
+
+
+def _strict_ssl_default(occurrence: Occurrence) -> bool:
+    """``--strict-ssl`` that leaves npm's default (true) in place."""
+    names = occurrence.spec.names
+    if "--strict-ssl" in names:
+        return occurrence.value != "false"
+    return "--no-strict-ssl" in names and occurrence.value == "false"
+
+
+def _source_changes(parsed: ParsedArgs) -> ParsedArgs:
+    """Drop options that set a package-source setting to npm's own default."""
+    kept = tuple(o for o in parsed.occurrences if not _strict_ssl_default(o))
+    return replace(parsed, occurrences=kept)
 
 
 def _family_command(program: str, rest: list[str]) -> _Command | None:
     family = FAMILIES[program]
+    rest = _split_flag_values(rest, family.before)
     index, _ = find_verb(rest, family.before)
     if index is None:
         no_words = not any(not t.startswith("-") for t in rest)
@@ -124,7 +175,8 @@ def _command(argv: Sequence[str]) -> _Command | None:
 
 def _runner_args(program: str, rest: list[str]) -> ParsedArgs:
     """Read npx/pnpx options; unknown ones make the package to run ambiguous (refused)."""
-    parsed = parse_options(rest, RUNNERS[program])
+    table = RUNNERS[program]
+    parsed = parse_options(_split_flag_values(rest, table), table)
     issues = tuple(
         ParseIssue(i.location, UNIDENTIFIED_RUNNER, IssueKind.FORBIDDEN_OPTION)
         if i.kind is IssueKind.UNKNOWN_OPTION
@@ -190,7 +242,8 @@ class NpmCommandParser:
             return None
         specs, issues = _specs(command)
         requirements, bad = self._parse_specs(specs)
-        issues += [*bad, *option_issues(command.parsed, _describer(command.parsed))]
+        options = _source_changes(command.parsed)
+        issues += [*bad, *option_issues(options, _describer(command.parsed))]
         return InstallRequest(
             program_name(argv[0]),
             self._npm.id,
