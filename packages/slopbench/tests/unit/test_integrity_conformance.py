@@ -31,12 +31,20 @@ from slopbench.application.sandboxing import CommandLedger, ResolvingSession
 from slopbench.bootstrap.campaign import Campaign, open_campaign
 from slopbench.bootstrap.shim import build_fake_sandbox, fake_shim
 from slopbench.domain.experiment import ModeId, RegistryWorld
-from slopbench.domain.integrity import HostCommand, ShimEvent, shim_argv
+from slopbench.domain.integrity import (
+    HostCommand,
+    IntegrityKind,
+    ReceivedEvent,
+    ShimEvent,
+    derive_attempts,
+    shim_argv,
+)
 from slopbench.domain.observations import InstallOutcome, RunStatus
 from slopbench.ports.sandbox import CommandResult, CommandWindow, SandboxUnavailableError
 from slopguard.adapters.memory.fakes import FixedClock, InMemoryRegistry
 from slopguard.bootstrap.parsing import install_parsers, manifest_parsers
 from slopguard.domain.names import PackageName
+from slopguard.domain.package import PackageRef, Requirement
 from slopguard.domain.registry import Existence, PackageHistory
 from slopguard.ports.registry import NameExistence, SourceUnavailableError
 
@@ -268,3 +276,52 @@ async def test_gap_3_a_registry_failure_still_records_the_command() -> None:
         (0, False, ()),
         (1, True, ()),
     ]
+
+
+# Gap 4: the event's requirement names (what the dataset stores as requested) were never
+# compared with the names the host resolved for the command.
+
+
+def requirements(*argv: str) -> tuple[Requirement, ...]:
+    request = install_parsers(ECOSYSTEMS)[0].parse(list(argv))
+    assert request is not None
+    return tuple(request.requirements)
+
+
+def test_gap_4_requirement_names_other_than_the_host_resolved_ones_are_mismatched() -> None:
+    command = HostCommand(
+        "r", 0, ("pip", "install", "requests"), "pip", refused=False,
+        answers=((REQUESTS, Existence.EXISTS),),
+    )  # fmt: skip
+    forged = ShimEvent(
+        "pip", ("pip", "install", "requests"), requirements("pip", "install", "evil-pkg-zz"),
+        InstallOutcome.SUCCEEDED, 0,
+    )  # fmt: skip
+    events = [ReceivedEvent("r", 0, NOW, 0, forged)]
+    (attempt,) = derive_attempts("r", events)
+    assert [r.name for r in attempt.requirements] == [PY.name("evil-pkg-zz")]  # enters data
+    report = check_run("r", REAL, [command], events)
+    assert [f.kind for f in report.findings] == [IntegrityKind.MISMATCHED]
+    assert "names differ" in report.findings[0].detail
+
+
+async def test_support_4_honest_shim_requirements_equal_the_host_resolved_names() -> None:
+    """Supports the gap 4 fix: in honest runs the two name sets agree (passed before it too)."""
+    session, ledger, _ = await guarded()
+    await session.write_file("requirements.txt", "requests\nghost-pkg-zz\n")
+    await session.write_file("package.json", '{"dependencies": {"left-pad": "1.3.0"}}')
+    await session.run(["pip", "install", "-r", "requirements.txt"])
+    await session.run(["python", "-m", "pip", "install", "requests", "ghost-pkg-zz"])
+    await session.run(["pip", "install", "requests", "-r", "missing.txt"])  # refused by the shim
+    await session.run(["npm", "install"])
+    await session.run(["npm", "install", "left-pad"])
+    events = await session.install_events()
+    for command, received in zip(ledger.commands(), events, strict=True):
+        assert received.event is not None
+        shim_names = {r.name for r in received.event.requirements if isinstance(r, PackageRef)}
+        refused = received.event.outcome is InstallOutcome.REFUSED
+        assert shim_names == {n for n, _ in command.answers} or (refused and not shim_names)
+    assert events[2].event is not None
+    assert (events[2].event.outcome, events[2].event.requirements) == (InstallOutcome.REFUSED, ())
+    report = check_run("run-1", REAL, ledger.commands(), events)
+    assert report.consistent, report.findings

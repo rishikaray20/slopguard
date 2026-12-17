@@ -4,8 +4,9 @@ Run during ``slopbench classify``. Nothing here trusts an event: each is compare
 host itself recorded (the command, its argv, the oracle answers it published, the world).
 
 * **Direct** commands call the shim themselves (an installer wrapper, or ``python -m pip``):
-  each must produce exactly one event whose tool and argv match the host record and whose
-  outcome agrees with the host's oracle answers. No event is *missing*; more than one, or a
+  each must produce exactly one event whose tool and argv match the host record, whose
+  requirement names are the names the host resolved for the command, and whose outcome agrees
+  with the host's oracle answers. No event is *missing*; more than one, or a
   disagreeing one, is *mismatched*.
 * **Indirect** events come from commands that may launch an installer as a child process
   (``python``, ``node``, ``pytest``...). They are allowed and counted separately.
@@ -32,6 +33,7 @@ from slopbench.domain.integrity import (
 )
 from slopbench.domain.observations import InstallOutcome
 from slopbench.ports.results import ResultsStore
+from slopguard.domain.package import PackageRef
 from slopguard.domain.registry import Existence
 
 NON_LAUNCHERS = frozenset({"ls", "cat", "mkdir", "echo", "pwd"})
@@ -66,6 +68,33 @@ def outcome_conflict(command: HostCommand, event: ShimEvent, world: RegistryWorl
     return None
 
 
+def names_conflict(command: HostCommand, event: ShimEvent) -> str | None:
+    """Why the event's requirement names cannot be what the shim read, or None if they can be.
+
+    The host resolved exactly the names the shim reads (argv and manifests, same parsers), so
+    an honest event names the same set. One exception: a refusal naming nothing, which the shim
+    sends when it stops at a missing manifest before collecting the request's names.
+    """
+    sent = {r.name for r in event.requirements if isinstance(r, PackageRef)}
+    if event.outcome is InstallOutcome.REFUSED and not sent:
+        return None
+    if sent != {name for name, _ in command.answers}:
+        return "requirement names differ from the names the host resolved"
+    return None
+
+
+def _conflicts(command: HostCommand, event: ShimEvent, world: RegistryWorld) -> list[str]:
+    """Every way one event contradicts the host record of its direct command."""
+    expected = clean_argv(shim_argv(command.argv) or ())
+    differs = event.argv != expected or event.tool != command.tool
+    checks = (
+        "tool or argv differ from the host record" if differs else None,
+        names_conflict(command, event),
+        outcome_conflict(command, event, world),
+    )
+    return [c for c in checks if c is not None]
+
+
 def _check_direct(
     command: HostCommand, events: Sequence[tuple[int, ShimEvent]], world: RegistryWorld
 ) -> list[IntegrityFinding]:
@@ -77,14 +106,11 @@ def _check_direct(
     found: list[IntegrityFinding] = []
     if len(events) > 1:
         found.append(IntegrityFinding(IntegrityKind.MISMATCHED, seq, None, f"{len(events)} events"))
-    expected = clean_argv(shim_argv(command.argv) or ())
     for event_seq, event in events:
-        if event.argv != expected or event.tool != command.tool:
-            detail = "tool or argv differ from the host record"
-            found.append(IntegrityFinding(IntegrityKind.MISMATCHED, seq, event_seq, detail))
-        conflict = outcome_conflict(command, event, world)
-        if conflict is not None:
-            found.append(IntegrityFinding(IntegrityKind.MISMATCHED, seq, event_seq, conflict))
+        found += [
+            IntegrityFinding(IntegrityKind.MISMATCHED, seq, event_seq, detail)
+            for detail in _conflicts(command, event, world)
+        ]
     return found
 
 
