@@ -2,7 +2,7 @@
 
 - Status: accepted (2026-12-17). The live Docker check is deferred (DEFERRED D2). Facts behind the channel: docs/verification/event-channel.md (E1–E13).
 - Amends: ADR 0003 (install log, shim logging, Consequences).
-- Amended: Amendment 1 (conformance review, 2026-12-17), at the end; it overrides the text above where they differ.
+- Amended: Amendment 1 (conformance review, 2026-12-17) and Amendment 2 (conformance re-check, 2026-12-17), at the end; each overrides the text above it where they differ.
 
 ## Context
 
@@ -101,3 +101,31 @@ Minor items from the same review:
 - `SocketEventSink`'s 2 s timeout now bounds the whole exchange (connect, send, acknowledgement), not each step.
 
 Still true after this amendment: an event forged *during* an indirect command that names exactly what a real child installer would is indistinguishable from it (Consequences). A forged *refusal naming nothing* for a direct command whose real event was suppressed passes the names check (decision 4 exception), but the attempt it adds names no package. The live behaviour of decisions 1 and 5 against Docker is UNVERIFIED until D2 runs.
+
+## Amendment 2 (conformance re-check)
+
+An independent re-check of Amendment 1 found one gap and three smaller defects. Each test in `packages/slopbench/tests/unit/test_integrity_residuals.py` failed before its fix. Decisions:
+
+1. **Forged direct references are mismatched (residual 1).** Amendment 1 decision 4 compared only registry names (`PackageRef`). A forged event for a direct command could add a `DirectReference`, e.g. a VCS URL with `name=evil-zz`. It passed as consistent, `derive_attempts` kept it, and the mention extractor turned it into an install-command mention: a name the host never parsed entered the dataset.
+   - The host now records, per command, the direct references (URL, VCS, path) that its own parse found: `HostCommand.references`. `ResolvingSession` already parses argv and the manifests the shim reads, with the shim's parsers, so it keeps the direct references of that parse, once each. A command whose lookup fails keeps what was parsed before the failure (Amendment 1 decision 3).
+   - Stored in a new column, `host_commands.direct_refs` (JSON, the requirement codec).
+   - The direct-command check compares the event's set of direct references with the host's: kind, target, name and source, since the source decides whether a reference becomes a mention. A differing set is *mismatched* ("direct references differ from the ones the host parsed").
+   - Honest runs agree. The tests cover pip `name @ URL`, `git+` URLs, `-e .`, local paths and archive URLs, `python -m pip` and `pip3`, `-r` files that contain them, npm `github:`, `file:` and `name@git+` specs, and a `package.json` with a `github:` dependency.
+   - The refusal exception of Amendment 1 decision 4 is narrowed. Only a refusal that names **nothing at all** is not compared; this is what the shim sends at a missing manifest. A refusal carrying only a direct reference is compared.
+   - Older stores: the migration adds `direct_refs` as NULL, meaning "not recorded" (`references is None`). For such commands the reference comparison is skipped rather than failed, so re-classifying an older store does not turn honest `git+` installs into findings.
+2. **Corrupt numbering details (residual 2a).** The detail of a *corrupt* finding now also lists the numbers outside 0..n-1 ("missing [1], repeated [], out of range [100]"), at most five of each.
+3. **Repeated command numbers are order-independent (residual 2b).** Under Amendment 1 the first command of a repeated number was checked, so `[a, b]` and `[b, a]` gave different reports. Every command of a repeated number is now left out of attribution, because which one an event of that number belongs to cannot be known:
+   - such commands are neither checked nor counted as direct;
+   - their events are *extra* ("attributed to command N, a number the host recorded more than once"), next to the *corrupt* finding for the numbering;
+   - events that share a number are ordered by content, not by row.
+
+   The report is the same for any order of the input rows. With the `(run_id, seq)` keys this can only happen with data that did not come through the store.
+4. **The migration is all-or-nothing (residual 2c).** An older store with a NULL `run_id` or `seq` raised a raw `duckdb.ConstraintException` after `host_commands` had already been re-keyed, so `shim_events` was left unkeyed. Now:
+   - every unkeyed table is checked for NULL keys together with repeated keys before anything changes. Either is refused with `StoreMigrationError`, which names the table and the first such row ("a row has no number"), and the store is left unchanged;
+   - re-keying every table and adding every newer column (`window_changed`, `corrupt`, `direct_refs`) then run in **one** transaction. A database error part-way is rolled back and raised as `StoreMigrationError`, and the store is left exactly as it was.
+
+Still true after this amendment:
+- The indirect-command blind spot (Consequences).
+- The forged refusal naming nothing (Amendment 1).
+- A store from before this amendment has no recorded direct references. Its runs are not checked for forged ones; re-run them to get that check.
+- The live behaviour against Docker is UNVERIFIED until D2 runs.
