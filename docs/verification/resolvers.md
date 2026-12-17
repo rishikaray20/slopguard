@@ -240,3 +240,58 @@ ADR 0008 amendment 2 records the design. Choices beyond the recommendations:
   it). Garbage, truncated or unexpected output is never read as "nothing to install". A contract
   test holds every resolver to this.
 
+
+## Bypass review round 1: npm (2026-12-17)
+
+Facts behind the fixes for findings R1-r1-1, R1-r1-4, R1-r1-5 (npm half), R2-r1-2, R2-r1-3,
+R2-r1-4, R2-r1-5 and R2-r1-7. Sources are npm 11.9.0's bundled packages (paths relative to
+`C:/Program Files/nodejs/node_modules/npm/node_modules/`) and offline probes with
+`zz-slopguard-probe-*` names only, recorded in
+`fixtures/resolvers/npm-11.9.0_bypass_round1_probes.txt` (P1-P6). Nothing was installed.
+
+| ID | Fact | Source |
+|---|---|---|
+| BN1 | npm-package-arg 13.0.2 tests the **whole** argument first: `isURL` (`^(?:git[+])?[a-z]+:`) and `isGit` (`^[^@]+@[^:.]+\.[^:]+:.+$`), then a name part with slashes or a tarball suffix (unscoped). A version part then goes: file spec (`file:` or `^(?:[.]\|~[/]\|[/\\]\|[a-zA-Z]:)` on Windows) → `npm:` alias (case-insensitive; the target must be a named registry spec, no nested alias) → hosted git → URL → slashes or `.tgz`/`.tar.gz`/`.tar` → registry: a semver range (loose), else a tag that `encodeURIComponent` leaves unchanged, else `EINVALIDTAGNAME`. So `react@evil.example:u/r` and `react@1.0.0:x` are git, `react@vendor.tar` a file, `react@C:/x` and `@bad scope/x` folders | `npm-package-arg/lib/npa.js:14-57,79-114,233-275`; probe P6 |
+| BN2 | hosted-git-info 9.0.2 only reads a spec as GitHub shorthand when it has a `/`, and cannot parse a URL out of text with neither `:` nor `//`; so a version part without `/`, `\`, `:` or `@` that is not a file spec is never git | `hosted-git-info/lib/from-url.js` (`isGitHubShorthand`), `lib/parse-url.js` (source reading) |
+| BN3 | ini 6.0.0 `decode` splits lines on `/[\r\n]+/` (a lone CR ends a line), skips `^\s*[;#]` lines, reads `key = value` with `^([^=]+)(=(.*))?$`; `unsafe` trims (JavaScript trim, so a BOM is removed), JSON-decodes a quoted part (single quotes are stripped first), and cuts an unquoted part at the first unescaped `;` or `#`; `key[]` appends to an array named `key`; values `true`/`false`/`null` become JSON values; a `[section]` becomes a key holding an object | `ini/lib/ini.js` `decode`, `unsafe`, `isQuoted` |
+| BN4 | @npmcli/config 10.6.0 runs `envReplace` on every **key** (`#loadObject`, `index.js:591`) and on string values (`parse-field.js`). `env-replace.js`: `${VAR}` with VAR unset stays as written, `${VAR?}` becomes `''`; an odd run of backslashes escapes the expression. (The review decision said "unset → ''" for both; slopguard follows the source, and counts a key that still holds `${` as a source.) | `@npmcli/config/lib/index.js:565-600`, `lib/env-replace.js`, `lib/parse-field.js` |
+| BN5 | `npm_config_*` variables (prefix case-insensitive, empty values skipped) become keys with `_` → `-` except the first character, lower-cased; `//host/:x` keys are left as they are | `@npmcli/config/lib/index.js:348-362` |
+| BN6 | Config files load project → user → global. The global file defaults to a getter, `<prefix>/etc/npmrc`, for whatever prefix is in effect; a project `.npmrc` setting `prefix` logs "prefix cannot be changed from project config" but still moves the global file, and npm then applies its `registry` | `index.js:246-320,638-653`; probe P3 |
+| BN7 | Defaults: `registry` `https://registry.npmjs.org/`; `proxy`, `https-proxy`, `ca`, `cafile`, `cert`, `key` null; `noproxy` `''` (`[""]` in `config ls --json`); `strict-ssl` true; `offline`, `prefer-offline` false; `userconfig` `~/.npmrc`; `cache` `%LOCALAPPDATA%/npm-cache` on Windows (else `~/.npm`). `http-proxy` has no definition and is absent from `config ls --json`. An empty Boolean value means true | `@npmcli/config/lib/definitions/definitions.js:83-85` and the definitions named; `parse-field.js`; probe P1 |
+| BN8 | npm's local prefix is the nearest folder, from the cwd upwards, holding `package.json` or a `node_modules` folder (else the cwd); from there npm keeps walking up and moves the prefix to a workspace root whose expanded workspaces include it. `.npmrc` is read from that prefix | `index.js:659-752` (`loadProjectConfig`, `loadLocalPrefix`); probe P2 (`npm prefix`) |
+| BN9 | `npm config ls --json` run inside a workspace member exits 1 with `{"error":{"code":"ENOWORKSPACES",...}}` on stdout; run at the workspace root it works | probe P2 |
+| BN10 | `--cache=<dir>` on the command line overrides a project `.npmrc` `cache` (no project cache folder is created or read); `offline=true` from project config still makes the run `only-if-cached` (`ENOTCACHED`) even with `--prefer-online` | probe P4 |
+| BN11 | npm exports its configuration to the scripts it runs, including `npm_config_cache`, `npm_config_userconfig` and `npm_config_globalconfig` with their **default** values, plus `npm_config_prefix` | `@npmcli/config/lib/set-envs.js`; probe P5 |
+| BN12 | `@npmcli/map-workspaces` expands workspace patterns with glob (braces, extglob; `dot: false`), ignoring `**/node_modules/**` | `@npmcli/map-workspaces/lib/index.js:96-131`; finding R2-r1-2 |
+| BN13 | arborist installs a locked package from its `resolved` URL as is (`reify.js` `#extractOrLink`): nothing checks that the tarball is the package the entry names; only the registry host is rewritten | finding R2-r1-3 evidence (`@npmcli/arborist/lib/arborist/reify.js` ~690-725, probe `probe_lock/`) |
+| BN14 | npm reads the `package.json` of a `file:` / link target even when a lockfile exists, and resolves that folder's registry dependencies | finding R2-r1-5 evidence (`probe_file/`) |
+
+### Decisions taken in code (bypass round 1, npm)
+
+- `adapters/parsing/npm_spec.py` follows BN1 and denies by default: a version part names a
+  registry package only if it is a semver range or a plain tag; git, URL, tarball and folder
+  specs are direct references; anything else is an UNCHECKED issue. package.json dependencies
+  go through the same reader.
+- `adapters/parsing/npm_config.py` holds the one list of package-source keys (registry and
+  `@scope:registry`, proxy, https-proxy, http-proxy, noproxy, strict-ssl=false, ca, cafile, cert,
+  key, userconfig, globalconfig, cache, offline, prefer-offline). The `.npmrc` scan reads files
+  as BN3/BN4 say; `prefix` in a project `.npmrc` (not the user's own) is a source too (BN6). The
+  environment scan compares path settings with npm's defaults (BN11). The resolver compares
+  every key of `npm config ls --json` with BN7's defaults (`globalconfig` with
+  `<prefix>/etc/npmrc`); an `error` object there is never read as the default configuration.
+- The resolver works from npm's local prefix (BN8); when `config ls` answers ENOWORKSPACES
+  (BN9) it uses the one folder above that declares workspaces, and skips resolution if there
+  are none or several. It copies every package.json below the root (not node_modules or .git;
+  a symlinked package.json, more than 500 manifests or 20000 folders fail closed; a linked
+  folder fails closed when workspaces are declared, unless it is below a dot-folder and no
+  pattern has a dot), and runs npm with `--cache=<fresh temp dir> --prefer-online` (BN10).
+  ENOTCACHED is never "network down".
+- Dependencies on local folders or tarballs (`file:`, `link:`, a path, a tarball) in any copied
+  package.json are unresolved (DIRECT); a lockfile link to a folder whose package.json is not in
+  the copy voids the lockfile (fail closed). This replaces the R2 rule above that dropped link
+  entries silently.
+- Lockfile entries on a registry host (`registry.npmjs.org`, `registry.yarnpkg.com`) must point
+  at `/<name>/-/<basename>-<version>.tgz` of the entry's real name (alias target) and version
+  (BN13): in the resolver a mismatch voids the lockfile, in the fast parse it is an UNCHECKED
+  issue. The fast parse also names an alias's real package and reports other download hosts as
+  SOURCE, as the resolver already did.
