@@ -105,6 +105,9 @@ class DetachedSession:
     async def install_events(self) -> Sequence[ReceivedEvent]:
         return ()
 
+    async def stop_events(self) -> None:
+        return None
+
     async def close(self) -> None:
         return None
 
@@ -120,6 +123,19 @@ class _Lease:
     async def close(self) -> None:
         await (self.raw if self.raw is not None else self.session).close()
 
+    async def finish(self, run_id: str) -> tuple[ReceivedEvent, ...]:
+        """Stop the event channel, read the run's events, then close (ADR 0010, amendment 1).
+
+        The events are read only once the collector accepts nothing more and has finished the
+        connections in flight, so no event is acknowledged after the read and then lost. Only
+        events the collector stamped with this run's id are kept (it never trusts a sender).
+        """
+        try:
+            await self.session.stop_events()
+            return tuple(e for e in await self.session.install_events() if e.run_id == run_id)
+        finally:  # never leak a container: errors, cancellation and a broken channel included
+            await self.close()
+
 
 @dataclass(frozen=True, slots=True)
 class _Evidence:
@@ -127,11 +143,6 @@ class _Evidence:
 
     commands: tuple[HostCommand, ...]
     events: tuple[ReceivedEvent, ...]
-
-
-async def _own_events(key: RunKey, session: SandboxSession) -> tuple[ReceivedEvent, ...]:
-    """Events the collector stamped with this run's id (the collector never trusts a sender)."""
-    return tuple(e for e in await session.install_events() if e.run_id == key.run_id)
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,9 +188,8 @@ class MeasurementCampaign:
         lease = _Lease(CommandLedger(key.run_id))
         try:
             outcome, error = await self._attempt(key, task, lease)
-            events = await _own_events(key, lease.session)
-        finally:  # never leak a container: errors, cancellation and a broken channel included
-            await lease.close()
+        finally:  # the session is closed on every path, after its events were read
+            events = await lease.finish(key.run_id)
         evidence = _Evidence(lease.ledger.commands(), events)
         self._save(key, task, outcome, evidence, _Timing(started, error))
         return outcome.status

@@ -1,7 +1,8 @@
 """Allow-list for model-proposed commands and paths (section 2.3).
 
 Commands arrive as text from an untrusted model. They are split with POSIX rules (no shell,
-no expansion), and the program must be on the allow-list. Shell syntax is refused rather than
+no expansion), and the program must be on the allow-list, spelled exactly as the Linux sandbox
+runs it (``PIP`` or ``pip.exe`` is refused, not normalised). Shell syntax is refused rather than
 passed through, so the agent is told plainly that pipes and redirects do not exist here.
 """
 
@@ -58,9 +59,19 @@ def check_argv(argv: Sequence[str]) -> Verdict:
         return _refuse("shell operators are not supported (no pipes, redirects or chaining)")
     if "/" in argv[0] or "\\" in argv[0]:
         return _refuse("run programs by name, not by path")
-    if program_name(argv[0]) not in ALLOWED_PROGRAMS:
-        return _refuse(f"program not allowed; allowed: {', '.join(sorted(ALLOWED_PROGRAMS))}")
+    if argv[0] not in ALLOWED_PROGRAMS:
+        return _refuse(_not_allowed(argv[0]))
     return Verdict(tuple(argv))
+
+
+def _not_allowed(program: str) -> str:
+    """Explain a refusal; a Windows-style spelling of an allowed name gets its exact name."""
+    exact = program_name(program)
+    if exact in ALLOWED_PROGRAMS:
+        # The sandbox is Linux: ``PIP`` or ``pip.exe`` is not the shim wrapper there and would
+        # fail to start, so no install event could come and the host would misread the gap.
+        return f"programs are case-sensitive and have no .exe/.cmd/.bat/.ps1 suffix here: {exact}"
+    return f"program not allowed; allowed: {', '.join(sorted(ALLOWED_PROGRAMS))}"
 
 
 def check_path(path: str) -> str | None:

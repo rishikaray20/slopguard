@@ -23,7 +23,6 @@ from slopbench.domain.experiment import RegistryWorld
 from slopbench.domain.integrity import PYTHONS, ReceivedEvent, ShimEvent, shim_argv
 from slopbench.ports.sandbox import CommandResult, CommandWindow, InstallHandler, ShimContext
 from slopguard.adapters.system.clock import SystemClock
-from slopguard.domain.commands import program_name
 from slopguard.domain.names import PackageName
 from slopguard.domain.registry import Existence
 
@@ -130,7 +129,7 @@ class FakeSession:
         leftovers, self._state.background = self._state.background, []
         for action in leftovers:  # still running when this command starts; reaped after it
             action(self._state)
-        program = program_name(argv[0])
+        program = argv[0]  # exact, as the container's exec: ``PIP`` or ``pip.exe`` is not found
         script = self._scripts.get(argv[1]) if program in PYTHONS and len(argv) > 1 else None
         if script is not None:  # model-written code: it may do anything the agent uid can
             return script(self._state)
@@ -146,6 +145,9 @@ class FakeSession:
 
     async def install_events(self) -> Sequence[ReceivedEvent]:
         return self._state.events()
+
+    async def stop_events(self) -> None:
+        self._state.recorder.seal()  # as the collector closing: later posts get no ack
 
     async def close(self) -> None:
         self._state.closed = True

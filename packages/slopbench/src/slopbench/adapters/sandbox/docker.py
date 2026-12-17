@@ -5,8 +5,8 @@
 digest. Only host directories are mounted, all read-only: the oracle, the registry snapshot and
 the install-event socket directory. The shim posts each install event to a host-side collector
 through that socket; nothing the container can write is read back as an install record.
-After every command a reaper SIGKILLs every leftover process of the agent uid (except PID 1),
-so a background process cannot post into a later command's window.
+After every command, a cancelled one included, a reaper SIGKILLs every leftover process of the
+agent uid (except PID 1), so a background process cannot post into a later command's window.
 Images are never pulled (``--pull never``) and, when ``image_id`` is set, must match it.
 Commands are killed inside the container on timeout (``timeout -s KILL``), and their output is
 read with a streaming cap. The docker client is killed and reaped on every exit path,
@@ -34,7 +34,6 @@ from slopbench.adapters.sandbox.shim_io import MAX_WORKSPACE_FILE, encode_answer
 from slopbench.domain.experiment import RegistryWorld
 from slopbench.domain.integrity import PYTHONS, ReceivedEvent, shim_argv
 from slopbench.ports.sandbox import CommandResult, CommandWindow, SandboxUnavailableError
-from slopguard.domain.commands import program_name
 from slopguard.domain.names import PackageName
 from slopguard.domain.registry import Existence
 
@@ -207,7 +206,7 @@ def needs_safe_path(argv: Sequence[str]) -> bool:
     Only for this form. Set for every command, it would also stop ``python app.py`` from
     importing modules next to the script (docs/verification/event-channel.md, E7).
     """
-    return bool(argv) and program_name(argv[0]) in PYTHONS and shim_argv(argv) is not None
+    return bool(argv) and argv[0] in PYTHONS and shim_argv(argv) is not None
 
 
 class DockerSession:
@@ -250,9 +249,10 @@ class DockerSession:
 
     async def run(self, argv: Sequence[str]) -> CommandResult:
         command = self._docker_exec(*argv, safe=needs_safe_path(argv))
-        result = await _exec(command, None, self._deadline())
-        await self._reap()
-        return result
+        try:
+            return await _exec(command, None, self._deadline())
+        finally:  # a cancelled command (wall-clock timeout) leaves processes behind too
+            await asyncio.shield(self._reap())
 
     async def _reap(self) -> None:
         """Kill whatever the command left running, so it cannot post into a later window."""
@@ -263,6 +263,10 @@ class DockerSession:
     async def install_events(self) -> Sequence[ReceivedEvent]:
         """Events the host collector received and stamped (ADR 0010)."""
         return self._collector.events()
+
+    async def stop_events(self) -> None:
+        """Close the collector (in-flight connections finish first); the container stays."""
+        await self._collector.close()
 
     def record(self, answers: Mapping[PackageName, Existence]) -> None:
         with (self._host_dir / "oracle" / "oracle.jsonl").open("a", encoding="utf-8") as handle:

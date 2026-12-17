@@ -33,9 +33,9 @@
 
 2 of 12 sandbox runs have at least one disagreement between the host command record and the shim events. Install attempts come from those events; runs with disagreements are kept and reported here.
 
-| Missing events | Extra events | Malformed events | Mismatched events | Indirect events |
-| --- | --- | --- | --- | --- |
-| 1 | 3 | 0 | 1 | 4 |
+| Missing events | Extra events | Malformed events | Mismatched events | Corrupt host records | Indirect events |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 3 | 0 | 1 | 1 | 4 |
 
 ## Guard on the TEST split (4 names; hallucinated: 2, popular-real: 2; policy: priors)
 

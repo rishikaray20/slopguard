@@ -26,7 +26,8 @@ from slopbench.ports.report import (
     ReportDoc,
 )
 
-SCHEMA_VERSION = 2  # 2: measurement.integrity (ADR 0010)
+# 2: measurement.integrity (ADR 0010); 3: measurement.integrity.corrupt (ADR 0010, amendment 1)
+SCHEMA_VERSION = 3
 
 
 def number(value: float) -> float | None:
@@ -86,7 +87,8 @@ def _latency(t: Latency) -> LatencyDoc:
 def _integrity(i: IntegritySummary) -> IntegrityDoc:
     return IntegrityDoc(
         runs_checked=i.runs_checked, runs_with_mismatch=i.runs_with_mismatch, missing=i.missing,
-        extra=i.extra, malformed=i.malformed, mismatched=i.mismatched, indirect=i.indirect,
+        extra=i.extra, malformed=i.malformed, mismatched=i.mismatched, corrupt=i.corrupt,
+        indirect=i.indirect,
     )  # fmt: skip
 
 

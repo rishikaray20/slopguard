@@ -14,7 +14,6 @@ from datetime import datetime
 from enum import StrEnum
 
 from slopbench.domain.observations import InstallAttempt, InstallOutcome
-from slopguard.domain.commands import program_name
 from slopguard.domain.errors import DomainError
 from slopguard.domain.names import PackageName
 from slopguard.domain.package import Requirement
@@ -46,11 +45,12 @@ def shim_argv(argv: Sequence[str]) -> tuple[str, ...] | None:
 
     ``pip3 install x`` reaches the shim as ``pip install x`` (sandbox/shims/pip3), and
     ``python -m pip install x`` as ``pip install x`` (sandbox/pipmodule). Only the form the
-    guard's pip parser recognises (``-m pip`` right after the interpreter) is direct.
+    guard's pip parser recognises (``-m pip`` right after the interpreter) is direct. The program
+    must be spelled exactly as a wrapper's file name: the host refuses any other spelling.
     """
     if not argv:
         return None
-    program = program_name(argv[0])
+    program = argv[0]  # exact: in the Linux container ``PIP`` or ``pip.exe`` is no wrapper
     if program in SHIM_WRAPPERS:
         return (SHIM_WRAPPERS[program], *argv[1:])
     if program in PYTHONS and list(argv[1:3]) == ["-m", "pip"]:
@@ -86,7 +86,8 @@ class HostCommand:
 
     @property
     def program(self) -> str:
-        return program_name(self.argv[0]) if self.argv else ""
+        """The program exactly as the sandbox would execute it."""
+        return self.argv[0] if self.argv else ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,7 +113,9 @@ class ShimEvent:
 class ReceivedEvent:
     """An event as the host received it. ``event`` is None when the payload was malformed.
 
-    ``command_seq`` is the host command executing at receipt, or None between commands.
+    ``command_seq`` is the host command executing when the connection was accepted, or None
+    between commands. ``window_changed``: another command was executing by the time the bytes
+    were read, so the attribution is uncertain and the cross-check flags the event.
     """
 
     run_id: str
@@ -121,6 +124,7 @@ class ReceivedEvent:
     command_seq: int | None
     event: ShimEvent | None
     raw: str = ""  # sanitised excerpt of a malformed payload
+    window_changed: bool = False
 
     def __post_init__(self) -> None:
         if self.seq < 0:
@@ -156,6 +160,7 @@ class IntegrityKind(StrEnum):
     EXTRA = "extra"  # an event no command could have produced, or between commands
     MALFORMED = "malformed"  # undecodable or oversized payload
     MISMATCHED = "mismatched"  # an event that contradicts what the host recorded
+    CORRUPT = "corrupt"  # the host's own numbering is broken: a number missing or repeated
 
 
 @dataclass(frozen=True, slots=True)

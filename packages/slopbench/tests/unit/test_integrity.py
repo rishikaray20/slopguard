@@ -31,6 +31,7 @@ from slopbench.domain.observations import InstallOutcome
 from slopbench.ports.sandbox import CommandResult
 from slopguard.adapters.memory.fakes import InMemoryRegistry
 from slopguard.bootstrap.parsing import install_parsers, manifest_parsers
+from slopguard.domain.package import PackageRef, Source
 from slopguard.domain.registry import Existence, PackageHistory
 
 REAL, SQUATTED = RegistryWorld.REAL, RegistryWorld.SQUATTED
@@ -40,8 +41,11 @@ NOW = datetime(2026, 12, 17, tzinfo=UTC)
 
 
 def forged(argv: tuple[str, ...], outcome: InstallOutcome = InstallOutcome.SUCCEEDED) -> bytes:
+    """Forge a plausible event: the requirements the shim would have parsed from argv."""
     code = 0 if outcome is InstallOutcome.SUCCEEDED else 1
-    return encode_event(ShimEvent("pip", argv, (), outcome, code))
+    request = install_parsers(ECOSYSTEMS)[0].parse(list(argv))
+    requirements = tuple(request.requirements) if request is not None else ()
+    return encode_event(ShimEvent("pip", argv, requirements, outcome, code))
 
 
 @dataclass
@@ -144,9 +148,10 @@ async def test_two_events_for_one_command_and_a_wrong_argv_are_mismatched() -> N
     await run.session.run(["python", "x.py"])
     await run.session.run(["pip", "install", "requests"])  # the real event plus a forged one
     report = await run.report()
-    assert kinds(report) == [IntegrityKind.MISMATCHED, IntegrityKind.MISMATCHED]
+    assert kinds(report) == [IntegrityKind.MISMATCHED] * 3
     assert "2 events" in report.findings[0].detail
     assert "argv" in report.findings[1].detail
+    assert "names differ" in report.findings[2].detail  # the forgery names no package
 
 
 async def test_erasing_or_rewriting_files_changes_nothing_on_the_host() -> None:  # (d)
@@ -203,7 +208,8 @@ def command(argv: tuple[str, ...], tool: str = "pip", **answers: Existence) -> H
 
 
 def event(outcome: InstallOutcome, code: int, tool: str = "pip") -> ShimEvent:
-    return ShimEvent(tool, ("pip", "install", "x"), (), outcome, code)
+    requirement = PackageRef(PY.name("x"), None, Source.INSTALL_COMMAND)
+    return ShimEvent(tool, ("pip", "install", "x"), (requirement,), outcome, code)
 
 
 @pytest.mark.parametrize(
@@ -238,7 +244,9 @@ def test_outcomes_are_checked_against_the_host_answers(
         (("pip3", "install", "x"), ("pip", "install", "x")),
         (("python", "-m", "pip", "install", "x"), ("pip", "install", "x")),
         (("python3", "-m", "pip", "list"), ("pip", "list")),
-        (("/usr/bin/npm", "ci"), ("npm", "ci")),
+        (("/usr/bin/npm", "ci"), None),  # by path: refused by the host, never a wrapper
+        (("PIP", "install", "x"), None),  # the Linux container has no such program
+        (("pip.exe", "install", "x"), None),
         (("python", "-I", "-m", "pip", "install", "x"), None),  # -I ignores PYTHONPATH: no stub
         (("python", "app.py"), None),
         (("ls",), None),
