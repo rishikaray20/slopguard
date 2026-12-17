@@ -205,3 +205,45 @@ A further adversarial pass on those fixes found 13 more issues, all fixed with t
   - The fake shim gained the size cap and text-mode reads.
   - The bare-install reply depends on what the command named.
 
+
+## Refinement pass 1 — R3 and R7 (2026-12-17)
+
+**R3, install-log integrity** ([ADR 0010](docs/adr/0010-install-event-integrity.md); facts in [docs/verification/event-channel.md](docs/verification/event-channel.md), E1–E13):
+- **Host command record.**
+  - `ResolvingSession.run` records every proposed command in a per-run, append-only, sequence-numbered `CommandLedger` (`application/sandboxing.py`) before the command reaches the sandbox, refused ones included.
+  - Each `HostCommand` carries argv, the recognised installer tool, a refused flag and the oracle answers the host resolved.
+  - The ledger is also the `CommandWindow` the collector reads to attribute events.
+- **Event channel.**
+  - The `/log` tmpfs, `_READ_LOG` and `JsonlInstallLog` are gone, and the shim keeps no state.
+  - The shim posts one JSON event per invocation (`SocketEventSink`) to a per-run AF_UNIX socket served by the host (`adapters/sandbox/event_collector.py`). The socket lives in `<host_dir>/events/` (0755, socket 0666), which is bind-mounted read-only at `/events`. The shim waits up to 2 s for a one-byte acknowledgement.
+  - The shared `EventRecorder` (`adapters/events/`) stamps each event with the run id, a sequence number, the receipt time and the executing command. It caps events at 64 KiB and 1,000 per run, and keeps malformed payloads, sanitised.
+  - `InstallAttempt` step and `is_retry` are now derived on the host (`derive_attempts`).
+  - On a host without unix sockets (Windows), `DockerSandbox.open` refuses with "the install-event collector needs a POSIX host: Linux, macOS or WSL2".
+- **Container processes.**
+  - After every command a reaper exec SIGKILLs leftover agent processes (`kill(-1)`).
+  - The image's PID 1 now ignores SIGCHLD, so killed orphans leave no zombies.
+- **`PYTHONSAFEPATH=1`.**
+  - It is set only on the `docker exec` of a direct `python[3] -m pip` command, not container-wide.
+  - Verification E7 showed that container-wide it would also break sibling-module imports in `python app.py`, which would change model behaviour. This deviates from the brief on purpose and is recorded in ADR 0010.
+- **Cross-check.**
+  - `application/integrity.py` runs in `slopbench classify`. It reports missing, extra, malformed and mismatched events, and counts indirect ones.
+  - Results are stored per run in DuckDB (`host_commands`, `shim_events`, `run_integrity`; `CREATE TABLE IF NOT EXISTS`).
+  - They are reported in `metrics.json` (schema_version 2, `measurement.integrity`), `report.md` and the `integrity.*` LaTeX macros. Goldens were updated.
+  - `slopbench classify` now prints `{"verdicts": ..., "integrity": ...}`.
+- **Fakes.**
+  - The fake sandbox posts encoded bytes to the same `EventRecorder`.
+  - Test-only model scripts (`python forge.py`) and one-shot "background processes" play a forging and erasing agent: extra during `ls`, missing when silenced, mismatched forged success, erasing files changes nothing, flagged between commands, malformed bytes (`tests/unit/test_integrity.py`).
+  - Collector unit tests and a channel contract test shared by the in-memory and real socket channels are in `tests/unit/test_event_channel.py`. The real-socket parts are skipped on Windows.
+
+**R7, confidence without Docker:**
+- `read_script(root)` builds the in-container reader. The exact production text (root `/workspace`) also runs on the host against temporary roots: inside, outside, escaping symlink, FIFO without blocking, strict cap and head cut (`tests/unit/test_sbx_host_runs.py`, POSIX).
+- The shim runs as a real subprocess (`python -P -m slopbench.interfaces.shim`) for the found, not-found and missing-requirements cases. On POSIX the events reach a real collector socket; on Windows the no-socket part runs.
+- `run_args` is asserted flag by flag in `tests/unit/test_docker_io.py`:
+  - every isolation control is present;
+  - only the oracle, events and snapshot mounts exist, all read-only;
+  - no Docker socket, `--privileged`, `--cap-add`, `-v`, host network, home directory or `/log`.
+- Static Dockerfile checks are in `tests/unit/test_sbx_dockerfile.py`: digest-pinned FROM, numeric non-root USER, no ADD/curl/wget/URLs, pip uninstalled and `pip*` removed, wrappers first on PATH, no image-wide PYTHONSAFEPATH, and a PID 1 that ignores SIGCHLD.
+
+**Not verified here:**
+- The POSIX-only unit tests (13 skipped on this Windows host) run in CI (ubuntu-latest).
+- The live Docker checks are in DEFERRED D2, which now requires a POSIX host.

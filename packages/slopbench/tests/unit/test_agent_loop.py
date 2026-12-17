@@ -2,8 +2,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from slopbench.application.agent_loop import AgentLoop
+from slopbench.application.sandboxing import CommandLedger
 from slopbench.bootstrap.shim import build_fake_sandbox
 from slopbench.domain.experiment import ModelRef, RegistryWorld, Sampling
+from slopbench.domain.integrity import derive_attempts
 from slopbench.domain.observations import InstallAttempt, InstallOutcome, RunStatus
 from slopbench.ports.agent import ChatMessage, ModelReply, Role, ToolCall, ToolSpec
 
@@ -34,9 +36,10 @@ async def run(
     agent: ScriptedAgent, budget: int = 10
 ) -> tuple[RunStatus, int, dict[str, str], list[InstallAttempt]]:
     sandbox = build_fake_sandbox()
-    session = await sandbox.open("r1", RegistryWorld.SQUATTED)
+    session = await sandbox.open("r1", RegistryWorld.SQUATTED, CommandLedger("r1"))
     result = await AgentLoop(budget).run(agent, session, [ChatMessage(Role.USER, "go")], SAMPLING)
-    return result.status, result.steps, dict(result.writes), list(await session.install_attempts())
+    attempts = derive_attempts("r1", await session.install_events())
+    return result.status, result.steps, dict(result.writes), list(attempts)
 
 
 async def test_loop_writes_installs_and_finishes() -> None:

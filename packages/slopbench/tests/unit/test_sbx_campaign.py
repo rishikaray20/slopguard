@@ -1,4 +1,4 @@
-"""The campaign closes every sandbox session on every path and keeps only its own attempts."""
+"""The campaign closes every sandbox session on every path and keeps only its own events."""
 
 import asyncio
 from collections.abc import AsyncIterator, Sequence
@@ -12,10 +12,12 @@ from sb_support import fake_config
 from slopbench.adapters.fakes.sandbox import FakeSandbox
 from slopbench.application.campaign import MeasurementCampaign
 from slopbench.application.modes import ModeContext, ModeOutcome
+from slopbench.application.sandboxing import CommandLedger
 from slopbench.bootstrap.campaign import Campaign, open_campaign
 from slopbench.bootstrap.shim import build_fake_sandbox
 from slopbench.domain.experiment import ModeId, RegistryWorld, RunKey
-from slopbench.domain.observations import InstallAttempt, RunStatus
+from slopbench.domain.integrity import ReceivedEvent
+from slopbench.domain.observations import RunStatus
 from slopbench.ports.sandbox import OracleSession, SandboxSession, SandboxUnavailableError
 
 AGENT = ModeId("agent")
@@ -80,7 +82,9 @@ async def test_a_non_recoverable_error_still_closes_the_session(tmp_path: Path) 
 
 
 async def test_a_failing_guard_still_closes_the_opened_session(tmp_path: Path) -> None:
-    def broken_guard(session: OracleSession, world: RegistryWorld) -> SandboxSession:
+    def broken_guard(
+        session: OracleSession, world: RegistryWorld, ledger: CommandLedger
+    ) -> SandboxSession:
         raise BoomError(world.value)
 
     async with harness(tmp_path, ScriptedMode(), guard_session=broken_guard) as h:
@@ -120,16 +124,16 @@ async def test_every_run_finishes_before_a_fatal_error_is_raised(tmp_path: Path)
 
 
 class ForgingSession:
-    """Wraps a session whose log also claims attempts for another run (model-forged)."""
+    """Wraps a session whose events also claim another run (a broken or hostile collector)."""
 
     def __init__(self, inner: OracleSession) -> None:
         self._inner = inner
         self.write_file, self.read_file, self.run = inner.write_file, inner.read_file, inner.run
         self.read_manifest = inner.read_manifest
 
-    async def install_attempts(self) -> Sequence[InstallAttempt]:
-        own = await self._inner.install_attempts()
-        forged = [replace(a, run_id="someone-else", step=a.step + 1) for a in own]
+    async def install_events(self) -> Sequence[ReceivedEvent]:
+        own = await self._inner.install_events()
+        forged = [replace(e, run_id="someone-else", seq=e.seq + 1) for e in own]
         return [*own, *forged]
 
     async def close(self) -> None:
@@ -137,11 +141,27 @@ class ForgingSession:
 
 
 async def test_attempts_claiming_another_run_are_dropped(tmp_path: Path) -> None:
-    def forging(session: OracleSession, world: RegistryWorld) -> SandboxSession:
-        del world
+    def forging(
+        session: OracleSession, world: RegistryWorld, ledger: CommandLedger
+    ) -> SandboxSession:
+        del world, ledger
         return ForgingSession(session)
 
     async with harness(tmp_path, ScriptedMode(install=True), guard_session=forging) as h:
         assert await h.runner.execute(h.key) is RunStatus.COMPLETED
         attempts = h.campaign.store.attempts()
         assert [(a.run_id, a.step) for a in attempts] == [(h.key.run_id, 0)]
+        assert {e.run_id for e in h.campaign.store.received_events()} == {h.key.run_id}
+
+
+async def test_the_host_command_record_and_events_are_stored(tmp_path: Path) -> None:
+    async with harness(tmp_path, ScriptedMode(install=True)) as h:
+        assert await h.runner.execute(h.key) is RunStatus.COMPLETED
+        (command,) = h.campaign.store.host_commands()
+        assert (command.run_id, command.seq, command.argv) == (
+            h.key.run_id,
+            0,
+            ("pip", "install", "requests"),
+        )
+        (event,) = h.campaign.store.received_events()
+        assert (event.run_id, event.command_seq) == (h.key.run_id, 0)

@@ -1,0 +1,61 @@
+Source: https://github.com/torvalds/linux/blob/master/fs/namei.c
+Fetched: 2026-12-17
+Raw: https://raw.githubusercontent.com/torvalds/linux/master/fs/namei.c (mainline master; GitHub API master HEAD db76e4b3b62c3466ba829ce49da26324be6ae1f2, 2026-12-16)
+
+--- fs/namei.c lines 604-614 ---
+static int sb_permission(struct super_block *sb, struct inode *inode, int mask)
+{
+	if (mask & MAY_WRITE) {
+		umode_t mode = inode->i_mode;
+
+		/* Nobody gets write access to a read-only fs. */
+		if (sb_rdonly(sb) && (S_ISREG(mode) || S_ISDIR(mode) || S_ISLNK(mode)))
+			return -EROFS;
+	}
+	return 0;
+}
+
+--- fs/namei.c lines 628-662 ---
+int inode_permission(const struct mnt_idmap *idmap,
+		     struct inode *inode, int mask)
+{
+	int retval;
+
+	retval = sb_permission(inode->i_sb, inode, mask);
+	if (unlikely(retval))
+		return retval;
+
+	if (mask & MAY_WRITE) {
+		/*
+		 * Nobody gets write access to an immutable file.
+		 */
+		if (unlikely(IS_IMMUTABLE(inode)))
+			return -EPERM;
+
+		/*
+		 * Updating mtime will likely cause i_uid and i_gid to be
+		 * written back improperly if their true value is unknown
+		 * to the vfs.
+		 */
+		if (unlikely(HAS_UNMAPPED_ID(idmap, inode)))
+			return -EACCES;
+	}
+
+	retval = do_inode_permission(idmap, inode, mask);
+	if (unlikely(retval))
+		return retval;
+
+	retval = devcgroup_inode_permission(inode, mask);
+	if (unlikely(retval))
+		return retval;
+
+	return security_inode_permission(idmap, inode, mask);
+}
+
+Source: https://github.com/torvalds/linux/blob/master/include/linux/fs.h
+--- include/linux/fs.h lines 2733-2737 ---
+static inline int path_permission(const struct path *path, int mask)
+{
+	return inode_permission(mnt_idmap(path->mnt),
+				d_inode(path->dentry), mask);
+}

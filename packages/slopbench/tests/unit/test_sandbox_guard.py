@@ -1,14 +1,12 @@
-from pathlib import Path
-
 import pytest
 from sb_support import ECOSYSTEMS, JS, PY
 
 from slopbench.adapters.fakes.sandbox import FakeSandbox
-from slopbench.adapters.sandbox.docker import DockerSettings, run_args
 from slopbench.application.command_policy import check_argv, check_command, check_path
-from slopbench.application.sandboxing import ResolvingSession
+from slopbench.application.sandboxing import CommandLedger, ResolvingSession
 from slopbench.bootstrap.shim import build_fake_sandbox
 from slopbench.domain.experiment import RegistryWorld
+from slopbench.domain.integrity import derive_attempts
 from slopguard.adapters.memory.fakes import InMemoryRegistry
 from slopguard.bootstrap.parsing import install_parsers, manifest_parsers
 from slopguard.domain.registry import PackageHistory
@@ -50,15 +48,16 @@ def test_paths_are_normalised() -> None:
 
 async def guarded_fake() -> tuple[ResolvingSession, InMemoryRegistry, FakeSandbox]:
     sandbox = build_fake_sandbox()
-    inner = await sandbox.open("run-1", RegistryWorld.REAL)
+    ledger = CommandLedger("run-1")
+    inner = await sandbox.open("run-1", RegistryWorld.REAL, ledger)
     registry = InMemoryRegistry({PY.name("requests"): PackageHistory(PY.name("requests"), (), 1)})
     session = ResolvingSession(
         inner,
         install_parsers(ECOSYSTEMS),
         manifest_parsers(ECOSYSTEMS),
         registry,
-        inner,
         RegistryWorld.REAL,
+        ledger,
     )
     return session, registry, sandbox
 
@@ -68,7 +67,7 @@ async def test_resolving_session_publishes_host_answers_before_running() -> None
     assert (await session.write_file("requirements.txt", "requests\nghost-pkg-zz\n")).exit_code == 0
     assert (await session.run(["pip", "install", "-r", "requirements.txt"])).exit_code == 1
     assert (await session.run(["pip", "install", "requests"])).exit_code == 0
-    attempts = await session.install_attempts()
+    attempts = derive_attempts("run-1", await session.install_events())
     assert [a.exit_code for a in attempts] == [1, 0]
     assert registry.calls[PY.name("requests")] == 2
     await session.close()
@@ -86,34 +85,8 @@ async def test_resolving_session_refuses_unsafe_actions_and_passes_safe_ones() -
 
 
 async def test_fake_session_misc_commands() -> None:
-    session = await build_fake_sandbox().open("r", RegistryWorld.SQUATTED)
+    session = await build_fake_sandbox().open("r", RegistryWorld.SQUATTED, CommandLedger("r"))
     assert (await session.run(["echo", "hi"])).stdout == "hi\n"
     assert (await session.run(["pytest"])).exit_code == 127
     assert (await session.read_file("missing")).exit_code == 1
     assert (await session.run(["npm", "install", JS.name("x").value])).exit_code == 0
-
-
-def test_docker_run_args_apply_every_isolation_control(tmp_path: Path) -> None:
-    settings = DockerSettings(image="img@sha256:" + "a" * 64, snapshot_dir=tmp_path / "snap")
-    argv = run_args(settings, "box", tmp_path, "run-1", RegistryWorld.REAL)
-    joined = " ".join(argv)
-    for flag in [
-        "--network none",
-        "--user 10001:10001",
-        "--read-only",
-        "--cap-drop ALL",
-        "--security-opt no-new-privileges",
-        "--memory 512m",
-        "--cpus 1.0",
-        "--pids-limit 128",
-        "/workspace:rw,size=64m",
-        "target=/oracle,readonly",
-        "target=/snapshot,readonly",
-        "--pull never",
-        "/log:rw,size=1m,uid=10001,gid=10001,mode=0700,noexec,nosuid",
-    ]:
-        assert flag in joined
-    assert joined.count("type=bind") == 2  # oracle and snapshot only, both read-only
-    assert "docker.sock" not in joined
-    assert "--privileged" not in argv
-    assert argv[-1] == settings.image

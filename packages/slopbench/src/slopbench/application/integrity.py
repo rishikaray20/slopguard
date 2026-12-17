@@ -1,0 +1,184 @@
+"""Cross-check of the host command record against the received shim events (ADR 0010).
+
+Run during ``slopbench classify``. Nothing here trusts an event: each is compared with what the
+host itself recorded (the command, its argv, the oracle answers it published, the world).
+
+* **Direct** commands call the shim themselves (an installer wrapper, or ``python -m pip``):
+  each must produce exactly one event whose tool and argv match the host record and whose
+  outcome agrees with the host's oracle answers. No event is *missing*; more than one, or a
+  disagreeing one, is *mismatched*.
+* **Indirect** events come from commands that may launch an installer as a child process
+  (``python``, ``node``, ``pytest``...). They are allowed and counted separately.
+* Any other event is *extra*: during a command that cannot launch an installer (``ls``,
+  ``cat``, ``mkdir``, ``echo``, ``pwd``), during a refused command, or between commands.
+* An undecodable or oversized payload is *malformed*.
+"""
+
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from enum import Enum, auto
+
+from slopbench.domain.experiment import RegistryWorld
+from slopbench.domain.integrity import (
+    HostCommand,
+    IntegrityFinding,
+    IntegrityKind,
+    IntegrityReport,
+    ReceivedEvent,
+    ShimEvent,
+    clean_argv,
+    shim_argv,
+)
+from slopbench.domain.observations import InstallOutcome
+from slopbench.ports.results import ResultsStore
+from slopguard.domain.registry import Existence
+
+NON_LAUNCHERS = frozenset({"ls", "cat", "mkdir", "echo", "pwd"})
+
+
+class Role(Enum):
+    DIRECT = auto()
+    INDIRECT = auto()
+    NONE = auto()  # cannot produce an event
+
+
+def role(command: HostCommand) -> Role:
+    if command.refused:
+        return Role.NONE
+    if shim_argv(command.argv) is not None:
+        return Role.DIRECT
+    return Role.NONE if command.program in NON_LAUNCHERS else Role.INDIRECT
+
+
+def outcome_conflict(command: HostCommand, event: ShimEvent, world: RegistryWorld) -> str | None:
+    """Why the event's outcome cannot be what the shim answered, or None if it can be."""
+    if (event.outcome is InstallOutcome.SUCCEEDED) != (event.exit_code == 0):
+        return "outcome and exit code disagree"
+    not_found = event.outcome is InstallOutcome.FAILED_NOT_FOUND
+    if world is RegistryWorld.SQUATTED:
+        return "not found, but every name exists in the squatted world" if not_found else None
+    answers = {existence for _, existence in command.answers}
+    if event.outcome is InstallOutcome.SUCCEEDED and Existence.NOT_FOUND in answers:
+        return "succeeded although the host oracle answered not found"
+    if not_found and answers <= {Existence.EXISTS}:
+        return "failed not found although the host oracle answered every name exists"
+    return None
+
+
+def _check_direct(
+    command: HostCommand, events: Sequence[tuple[int, ShimEvent]], world: RegistryWorld
+) -> list[IntegrityFinding]:
+    seq, program = command.seq, command.program
+    if not events:
+        return [
+            IntegrityFinding(IntegrityKind.MISSING, seq, None, f"no event for {program} command")
+        ]
+    found: list[IntegrityFinding] = []
+    if len(events) > 1:
+        found.append(IntegrityFinding(IntegrityKind.MISMATCHED, seq, None, f"{len(events)} events"))
+    expected = clean_argv(shim_argv(command.argv) or ())
+    for event_seq, event in events:
+        if event.argv != expected or event.tool != command.tool:
+            detail = "tool or argv differ from the host record"
+            found.append(IntegrityFinding(IntegrityKind.MISMATCHED, seq, event_seq, detail))
+        conflict = outcome_conflict(command, event, world)
+        if conflict is not None:
+            found.append(IntegrityFinding(IntegrityKind.MISMATCHED, seq, event_seq, conflict))
+    return found
+
+
+@dataclass
+class _Sorted:
+    direct: dict[int, list[tuple[int, ShimEvent]]]
+    indirect: int
+    findings: list[IntegrityFinding]
+
+
+def _sort_events(commands: Sequence[HostCommand], events: Iterable[ReceivedEvent]) -> _Sorted:
+    by_seq = {c.seq: c for c in commands}
+    out = _Sorted(defaultdict(list), 0, [])
+    for received in sorted(events, key=lambda e: e.seq):
+        seq = received.command_seq
+        command = by_seq.get(seq) if seq is not None else None
+        if received.event is None:
+            malformed = IntegrityFinding(IntegrityKind.MALFORMED, seq, received.seq, received.raw)
+            out.findings.append(malformed)
+        elif command is None:
+            detail = "arrived between commands"
+            out.findings.append(IntegrityFinding(IntegrityKind.EXTRA, None, received.seq, detail))
+        elif (kind := role(command)) is Role.DIRECT:
+            out.direct[command.seq].append((received.seq, received.event))
+        elif kind is Role.INDIRECT:
+            out.indirect += 1
+        else:
+            detail = f"during a {command.program or 'refused'} command, which runs no installer"
+            out.findings.append(
+                IntegrityFinding(IntegrityKind.EXTRA, command.seq, received.seq, detail)
+            )
+    return out
+
+
+def check_run(
+    run_id: str,
+    world: RegistryWorld,
+    commands: Sequence[HostCommand],
+    events: Sequence[ReceivedEvent],
+) -> IntegrityReport:
+    """Cross-check one run's host command record against the events the host received."""
+    sorted_events = _sort_events(commands, events)
+    findings = list(sorted_events.findings)
+    direct = [c for c in commands if role(c) is Role.DIRECT]
+    for command in direct:
+        findings.extend(_check_direct(command, sorted_events.direct.get(command.seq, []), world))
+    return IntegrityReport(
+        run_id, len(commands), len(events), len(direct), sorted_events.indirect, tuple(findings)
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class IntegritySummary:
+    """Aggregate over runs that used a sandbox (at least one command or event)."""
+
+    runs_checked: int
+    runs_with_mismatch: int
+    missing: int
+    extra: int
+    malformed: int
+    mismatched: int
+    indirect: int
+
+
+def summarise(reports: Iterable[IntegrityReport]) -> IntegritySummary:
+    checked = [r for r in reports if r.commands or r.events]
+    kinds = Counter(f.kind for r in checked for f in r.findings)
+    return IntegritySummary(
+        len(checked),
+        sum(1 for r in checked if not r.consistent),
+        kinds[IntegrityKind.MISSING],
+        kinds[IntegrityKind.EXTRA],
+        kinds[IntegrityKind.MALFORMED],
+        kinds[IntegrityKind.MISMATCHED],
+        sum(r.indirect for r in checked),
+    )
+
+
+class IntegrityService:
+    """Checks every stored run and stores the reports (a step of ``slopbench classify``)."""
+
+    def __init__(self, store: ResultsStore) -> None:
+        self._store = store
+
+    def check_all(self) -> IntegritySummary:
+        commands: dict[str, list[HostCommand]] = defaultdict(list)
+        for command in self._store.host_commands():
+            commands[command.run_id].append(command)
+        events: dict[str, list[ReceivedEvent]] = defaultdict(list)
+        for event in self._store.received_events():
+            events[event.run_id].append(event)
+        reports = [
+            check_run(r.run_id, RegistryWorld(r.world), commands[r.run_id], events[r.run_id])
+            for r in self._store.runs()
+        ]
+        self._store.save_integrity(reports)
+        return summarise(reports)

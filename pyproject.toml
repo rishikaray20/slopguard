@@ -200,7 +200,7 @@ modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "slopbench adapters are independent"
+name = "slopbench adapters are independent (the shared install-event toolkit, adapters.events, excepted)"
 type = "independence"
 modules = [
     "slopbench.adapters.ollama",

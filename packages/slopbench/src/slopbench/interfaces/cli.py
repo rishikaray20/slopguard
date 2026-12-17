@@ -75,7 +75,10 @@ async def _classify(config_path: Path) -> int:
     from slopbench.bootstrap.analysis import run_classification  # noqa: PLC0415
 
     summary = await run_classification(load_campaign_config(config_path))
-    report = {tag: {v.value: n for v, n in sorted(c.items())} for tag, c in summary.items()}
+    verdicts = {
+        tag: {v.value: n for v, n in sorted(c.items())} for tag, c in summary.verdicts.items()
+    }
+    report = {"verdicts": verdicts, "integrity": dataclasses.asdict(summary.integrity)}
     sys.stdout.write(json.dumps(report, sort_keys=True) + "\n")
     return 0
 

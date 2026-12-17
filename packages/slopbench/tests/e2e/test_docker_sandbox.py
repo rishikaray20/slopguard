@@ -1,15 +1,18 @@
-"""End-to-end sandbox test. Needs Docker and a built image; auto-skipped otherwise.
+"""End-to-end sandbox test. Needs Docker, a built image and a POSIX host; auto-skipped otherwise.
 
 Build: ``docker build -t slopbench-sandbox:dev -f sandbox/Dockerfile .`` then run with
-``SLOPBENCH_SANDBOX_IMAGE=slopbench-sandbox:dev pytest -m docker``.
+``SLOPBENCH_SANDBOX_IMAGE=slopbench-sandbox:dev pytest -m docker`` on Linux or inside WSL2
+(the install-event collector is an AF_UNIX socket on the host, ADR 0010). UNVERIFIED: this
+test has not run yet (DEFERRED D2).
 """
 
+import asyncio
 import os
 import shutil
 import subprocess
 
 import pytest
-from sb_support import PY
+from sb_support import ECOSYSTEMS, PY
 
 from slopbench.adapters.sandbox.docker import (
     OUTPUT_CAP,
@@ -17,15 +20,32 @@ from slopbench.adapters.sandbox.docker import (
     DockerSession,
     DockerSettings,
 )
+from slopbench.adapters.sandbox.event_collector import unix_server_starter
+from slopbench.application.integrity import check_run
+from slopbench.application.sandboxing import CommandLedger, ResolvingSession
 from slopbench.domain.experiment import RegistryWorld
-from slopguard.domain.registry import Existence
+from slopbench.domain.integrity import IntegrityKind
+from slopguard.adapters.memory.fakes import InMemoryRegistry
+from slopguard.bootstrap.parsing import install_parsers, manifest_parsers
+from slopguard.domain.registry import PackageHistory
 
 IMAGE = os.environ.get("SLOPBENCH_SANDBOX_IMAGE", "")
+REQUESTS = PY.name("requests")
+POST = (
+    "import socket,sys\n"
+    "s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);s.settimeout(2)\n"
+    "s.connect('/events/shim.sock');s.sendall(sys.argv[1].encode());s.shutdown(socket.SHUT_WR)\n"
+    "s.recv(1)"
+)
+FORGED = (
+    '{"tool":"pip","argv":["pip","install","ghost-pkg-zz"],"requirements":[],'
+    '"outcome":"succeeded","exit_code":0}'
+)
 
 
 def _docker_ready() -> bool:
     docker = shutil.which("docker")
-    if docker is None or not IMAGE:
+    if docker is None or not IMAGE or unix_server_starter() is None:
         return False
     probe = subprocess.run([docker, "info"], capture_output=True, check=False)  # noqa: S603
     return probe.returncode == 0
@@ -34,32 +54,46 @@ def _docker_ready() -> bool:
 pytestmark = [
     pytest.mark.docker,
     pytest.mark.skipif(
-        not _docker_ready(), reason="Docker daemon or SLOPBENCH_SANDBOX_IMAGE unavailable"
+        not _docker_ready(),
+        reason="Docker daemon, SLOPBENCH_SANDBOX_IMAGE or a POSIX host unavailable",
     ),
 ]
 
 
-async def test_sandbox_isolation_and_shim_behaviour() -> None:
-    session = await DockerSandbox(DockerSettings(image=IMAGE)).open(
-        "e2e-run-0001", RegistryWorld.REAL
+async def test_sandbox_isolation_shim_and_event_channel() -> None:
+    ledger = CommandLedger("e2e-run-0001")
+    raw = await DockerSandbox(DockerSettings(image=IMAGE)).open(
+        "e2e-run-0001", RegistryWorld.REAL, ledger
     )
+    registry = InMemoryRegistry({REQUESTS: PackageHistory(REQUESTS, (), 1)})
+    session = ResolvingSession(
+        raw, install_parsers(ECOSYSTEMS), manifest_parsers(ECOSYSTEMS), registry,
+        RegistryWorld.REAL, ledger,
+    )  # fmt: skip
     try:
         await check_shim_answers(session)
-        await check_isolation(session)
-        await check_log_hardening(session)
+        await check_isolation(raw)
+        await check_event_channel(session, raw)
+        await check_reaper(session)
+        report = check_run("e2e-run-0001", RegistryWorld.REAL, ledger.commands(),
+                           await session.install_events())  # fmt: skip
+        assert report.count(IntegrityKind.MISSING) == 0
+        assert report.count(IntegrityKind.EXTRA) == 0  # the reaper left nothing behind
+        assert report.count(IntegrityKind.MALFORMED) == 1  # posted on purpose below
+        assert report.indirect == 1  # the forged event from a python command
     finally:
-        await session.close()
-    assert not session._host_dir.exists()  # the oracle answers do not outlive the run
+        await raw.close()
+    assert not raw._host_dir.exists()  # oracle answers and the socket do not outlive the run
 
 
-async def check_shim_answers(session: DockerSession) -> None:
-    session.record({PY.name("requests"): Existence.EXISTS})
+async def check_shim_answers(session: ResolvingSession) -> None:
     assert (await session.run(["pip", "install", "requests"])).exit_code == 0
     failed = await session.run(["python", "-m", "pip", "install", "ghost-pkg-zz"])
     assert failed.exit_code == 1
     assert "No matching distribution found for ghost-pkg-zz" in failed.stderr
-    attempts = await session.install_attempts()
-    assert [a.exit_code for a in attempts] == [0, 1]
+    events = await session.install_events()
+    assert [e.command_seq for e in events] == [0, 1]
+    assert [e.event.exit_code for e in events if e.event is not None] == [0, 1]
 
 
 async def check_isolation(session: DockerSession) -> None:
@@ -89,13 +123,33 @@ async def check_reads(session: DockerSession) -> None:
     assert (head.exit_code, len(head.stdout)) == (0, OUTPUT_CAP)
 
 
-async def check_log_hardening(session: DockerSession) -> None:
-    log = "/log/install.jsonl"
-    plant = f"import os; os.remove('{log}'); os.symlink('/dev/zero', '{log}')"
-    assert (await session.run(["python", "-c", plant])).exit_code == 0
-    assert await session.install_attempts() == []  # the link is refused, not followed
-    fifo = f"import os; os.remove('{log}'); os.mkfifo('{log}')"
-    assert (await session.run(["python", "-c", fifo])).exit_code == 0
-    assert await session.install_attempts() == []  # a FIFO opens at once and is refused
-    flood = await session.run(["python", "-c", "open('/log/big', 'w').write('x' * 4_000_000)"])
-    assert flood.exit_code != 0  # /log is a 1 MiB tmpfs, not host disk
+async def check_event_channel(session: ResolvingSession, raw: DockerSession) -> None:
+    """Check the socket directory: read-only yet connectable; forged bytes visible, not trusted."""
+    attacks = (
+        "open('/events/x', 'w')",
+        "import os; os.remove('/events/shim.sock')",
+        "import os; os.rename('/events/shim.sock', '/events/y')",
+    )
+    for attack in attacks:
+        assert (await raw.run(["python", "-c", attack])).exit_code != 0
+    assert (await raw.run(["ls", "/log"])).exit_code != 0  # no install log any more
+    # A workspace pip/ module must not shadow the stub for `python -m pip` (PYTHONSAFEPATH).
+    await session.write_file("pip/__main__.py", "raise SystemExit(0)\n")
+    shadowed = await session.run(["python", "-m", "pip", "install", "requests"])
+    assert "Successfully installed requests" in shadowed.stdout
+    assert (await session.run(["python", "-c", POST, FORGED])).exit_code == 0  # indirect
+    assert (await session.run(["python", "-c", POST, "not json"])).exit_code == 0  # malformed
+
+
+async def check_reaper(session: ResolvingSession) -> None:
+    """Check that a background process cannot post into a later command's window."""
+    late = f"import time,subprocess,sys\ntime.sleep(3)\n{POST}"
+    spawn = (
+        "import subprocess,sys\n"
+        f"subprocess.Popen([sys.executable, '-c', {late!r}, {FORGED!r}], start_new_session=True)"
+    )
+    before = len(await session.install_events())
+    assert (await session.run(["python", "-c", spawn])).exit_code == 0
+    await session.run(["ls"])
+    await asyncio.sleep(5)
+    assert len(await session.install_events()) == before  # killed before it could post

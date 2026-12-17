@@ -5,7 +5,7 @@ A live Docker sandbox only starts from a pinned image: ``docker.image_id`` or an
 """
 
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 
@@ -27,7 +27,7 @@ from slopbench.application.campaign import (
 )
 from slopbench.application.mentions import MentionExtractor
 from slopbench.application.modes import ChatMode, RunMode, ToolLoopMode
-from slopbench.application.sandboxing import ResolvingSession
+from slopbench.application.sandboxing import CommandLedger, ResolvingSession
 from slopbench.bootstrap.shim import build_fake_sandbox
 from slopbench.bootstrap.sources import open_fact_sources
 from slopbench.domain.experiment import Language, ModeId, ModelRef, RegistryWorld, Task
@@ -37,6 +37,8 @@ from slopguard.adapters.system.clock import SystemClock
 from slopguard.bootstrap.parsing import install_parsers, manifest_parsers
 from slopguard.domain.ecosystem import EcosystemRegistry, builtin_ecosystems
 from slopguard.domain.names import NPM, PYPI
+from slopguard.ports.parsing import InstallCommandParser, ManifestParser
+from slopguard.ports.registry import NameExistence
 
 _DIGEST_REFERENCE = re.compile(r"@sha256:[0-9a-f]{64}$")
 LANGUAGE_ECOSYSTEM = {Language.PYTHON: PYPI, Language.JAVASCRIPT: NPM}
@@ -118,6 +120,24 @@ def plan_for(config: CampaignConfig, models: list[ModelRef], tasks: list[Task]) 
     )
 
 
+type GuardFactory = Callable[[OracleSession, RegistryWorld, CommandLedger], SandboxSession]
+
+
+def _guard_factory(
+    parsers: Sequence[InstallCommandParser],
+    manifests: Sequence[ManifestParser],
+    existence: NameExistence,
+) -> GuardFactory:
+    """Wrap each raw session in the host guard, recording into the run's command ledger."""
+
+    def guard(
+        session: OracleSession, world: RegistryWorld, ledger: CommandLedger
+    ) -> SandboxSession:
+        return ResolvingSession(session, parsers, manifests, existence, world, ledger)
+
+    return guard
+
+
 @asynccontextmanager
 async def open_campaign(config: CampaignConfig) -> AsyncIterator[Campaign]:
     ecosystems = EcosystemRegistry(builtin_ecosystems())
@@ -125,11 +145,7 @@ async def open_campaign(config: CampaignConfig) -> AsyncIterator[Campaign]:
     tasks = sample_tasks(YamlTaskRepository(config.tasks_path).tasks(), config.task_limit)
     async with AsyncExitStack() as stack:
         sources = await stack.enter_async_context(open_fact_sources(config.registry, ecosystems))
-        existence = sources.existence
-
-        def guard(session: OracleSession, world: RegistryWorld) -> SandboxSession:
-            return ResolvingSession(session, parsers, manifests, existence, session, world)
-
+        guard = _guard_factory(parsers, manifests, sources.existence)
         store = DuckDbResultsStore(config.store_path)
         stack.callback(store.close)
         deps = CampaignDeps(

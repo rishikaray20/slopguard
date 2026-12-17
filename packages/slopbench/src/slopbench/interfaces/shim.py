@@ -1,7 +1,8 @@
 """Entry point installed in the sandbox in place of pip, npm and friends.
 
 Usage inside the container: ``python -P -m slopbench.interfaces.shim <tool> <args...>``.
-This module performs no network I/O and never executes or installs package code.
+This module performs no network I/O and never executes or installs package code. Its only
+socket is the AF_UNIX connection to the host's event collector (``SLOPBENCH_EVENTS``).
 """
 
 import os
@@ -22,12 +23,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     env = os.environ
     service = build_container_shim(
         Path.cwd(),
-        Path(env.get("SLOPBENCH_LOG", "/log/install.jsonl")),
+        env.get("SLOPBENCH_EVENTS"),
         Path(env.get("SLOPBENCH_ORACLE", "/oracle/oracle.jsonl")),
         Path(env.get("SLOPBENCH_SNAPSHOT", "/snapshot")),
     )
     world = RegistryWorld(env.get("SLOPBENCH_WORLD", RegistryWorld.REAL.value))
-    reply = service.handle(args, ShimContext(env.get("SLOPBENCH_RUN_ID", "unknown"), world))
+    reply = service.handle(args, ShimContext(world))
     sys.stdout.write(reply.stdout)
     sys.stderr.write(reply.stderr)
     return reply.exit_code

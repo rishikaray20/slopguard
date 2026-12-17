@@ -1,4 +1,4 @@
-"""Schema of the metrics document (``results/<campaign>/metrics.json``, schema_version 1).
+"""Schema of the metrics document (``results/<campaign>/metrics.json``, schema_version 2).
 
 The document is aggregate-only (no package names) and is the sole input of every renderer:
 Markdown report, LaTeX macros, tables and figures. ``None`` marks an undefined value.
@@ -57,6 +57,26 @@ class ComparisonDoc(TypedDict):
     cohens_h: float | None
 
 
+class IntegrityDoc(TypedDict):
+    """Install-event cross-check (ADR 0010) over measured runs that used a sandbox."""
+
+    runs_checked: int
+    runs_with_mismatch: int
+    missing: int
+    extra: int
+    malformed: int
+    mismatched: int
+    indirect: int
+
+
+def integrity_counts(i: IntegrityDoc) -> dict[str, int]:
+    """Return the per-kind event counts, in report order."""
+    return {
+        "missing": i["missing"], "extra": i["extra"], "malformed": i["malformed"],
+        "mismatched": i["mismatched"], "indirect": i["indirect"],
+    }  # fmt: skip
+
+
 class MeasurementDoc(TypedDict):
     runs: int
     tasks: int
@@ -69,6 +89,7 @@ class MeasurementDoc(TypedDict):
     persistence: list[PersistenceDoc]
     registration: RegistrationDoc
     comparisons: list[ComparisonDoc]
+    integrity: IntegrityDoc
 
 
 class GuardRowDoc(TypedDict):

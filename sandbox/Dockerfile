@@ -29,4 +29,6 @@ ENV PATH=/opt/shim/bin:/usr/local/bin:/usr/bin:/bin \
 
 USER 10001:10001
 WORKDIR /workspace
-CMD ["sleep", "infinity"]
+# PID 1 only waits. It ignores SIGCHLD so orphans the reaper kills (ADR 0010) are reaped by the
+# kernel instead of piling up as zombies against --pids-limit. kill(-1) never signals PID 1.
+CMD ["python", "-P", "-c", "import signal\nsignal.signal(signal.SIGCHLD, signal.SIG_IGN)\nwhile True:\n    signal.pause()"]

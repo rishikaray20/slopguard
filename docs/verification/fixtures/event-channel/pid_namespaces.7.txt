@@ -1,0 +1,21 @@
+Source: https://man7.org/linux/man-pages/man7/pid_namespaces.7.html
+Fetched: 2026-12-17
+(section: The namespace "init" process)
+
+       Only signals for which the "init" process has established a signal
+       handler can be sent to the "init" process by other members of the
+       PID namespace.  This restriction applies even to privileged
+       processes, and prevents other members of the PID namespace from
+       accidentally killing the "init" process.
+
+       Likewise, a process in an ancestor namespace can—subject to the
+       usual permission checks described in kill(2)—send signals to the
+       "init" process of a child PID namespace only if the "init" process
+       has established a handler for that signal.  (Within the handler,
+       the siginfo_t si_pid field described in sigaction(2) will be
+       zero.)  SIGKILL or SIGSTOP are treated exceptionally: these
+       signals are forcibly delivered when sent from an ancestor PID
+       namespace.  Neither of these signals can be caught by the "init"
+       process, and so will result in the usual actions associated with
+       those signals (respectively, terminating and stopping the
+       process).

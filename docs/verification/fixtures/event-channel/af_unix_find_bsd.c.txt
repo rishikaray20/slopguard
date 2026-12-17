@@ -1,0 +1,73 @@
+Source: https://github.com/torvalds/linux/blob/master/net/unix/af_unix.c
+Fetched: 2026-12-17
+Raw: https://raw.githubusercontent.com/torvalds/linux/master/net/unix/af_unix.c (mainline master; HEAD db76e4b3b62c3466ba829ce49da26324be6ae1f2, 2026-12-16)
+
+--- lines 116-117 (single global table for pathname sockets; no struct net) ---
+static struct hlist_head bsd_socket_buckets[UNIX_HASH_SIZE / 2];
+static spinlock_t bsd_socket_locks[UNIX_HASH_SIZE / 2];
+
+--- lines 1232-1281 (unix_find_bsd, abridged at end) ---
+static struct sock *unix_find_bsd(struct sockaddr_un *sunaddr, int addr_len,
+				  int type, int flags)
+{
+	struct inode *inode;
+	struct path path;
+	struct sock *sk;
+	int err;
+
+	unix_mkname_bsd(sunaddr, addr_len);
+
+	if (flags & SOCK_COREDUMP) {
+		scoped_with_init_fs() {
+			scoped_with_kernel_creds()
+				err = kern_path(sunaddr->sun_path,
+						LOOKUP_NO_SYMLINKS |
+						LOOKUP_NO_MAGICLINKS, &path);
+		}
+		if (err)
+			goto fail;
+	} else {
+		err = kern_path(sunaddr->sun_path, LOOKUP_FOLLOW, &path);
+		if (err)
+			goto fail;
+
+		err = path_permission(&path, MAY_WRITE);
+		if (err)
+			goto path_put;
+	}
+
+	err = -ECONNREFUSED;
+	inode = d_backing_inode(path.dentry);
+	if (!S_ISSOCK(inode->i_mode))
+		goto path_put;
+
+	sk = unix_find_socket_byinode(inode);
+	if (!sk)
+		goto path_put;
+
+	err = -EPROTOTYPE;
+	if (sk->sk_type != type)
+		goto sock_put;
+
+	err = security_unix_find(&path, sk, flags);
+	if (err)
+		goto sock_put;
+
+	touch_atime(&path);
+
+	path_put(&path);
+
+	...
+
+--- lines 1315-1320 (unix_find_other: only the abstract lookup takes net) ---
+	struct sock *sk;
+
+	if (sunaddr->sun_path[0])
+		sk = unix_find_bsd(sunaddr, addr_len, type, flags);
+	else
+		sk = unix_find_abstract(net, sunaddr, addr_len, type);
+
+--- all capable()/ns_capable() calls in af_unix.c ---
+1971:		return !capable(CAP_SYS_RESOURCE) && !capable(CAP_SYS_ADMIN);
+3303:	if (!ns_capable(sock_net(sk)->user_ns, CAP_NET_ADMIN))
+(1971: too_many_unix_fds(), SCM_RIGHTS fd passing; 3303: unix_open_file(), SIOCUNIXFILE ioctl. No mnt_want_write in af_unix.c.)

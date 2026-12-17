@@ -1,0 +1,93 @@
+Source: https://docs.python.org/3.12/using/cmdline.html
+Fetched: 2026-12-17
+(current 3.12 branch docs as served on fetch date)
+
+[-c <command>]
+If this option is given, the first element of sys.argv will be
+"-c" and the current directory will be added to the start of
+sys.path (allowing modules in that directory to be imported as top
+level modules).
+
+[<script>]
+If the script name refers directly to a Python file, the directory
+containing that file is added to the start of sys.path, and the
+file is executed as the __main__ module.
+If the script name refers to a directory or zipfile, the script name is
+added to the start of sys.path and the __main__.py file in
+that location is executed as the __main__ module.
+
+[-I]
+-I¶
+Run Python in isolated mode. This also implies -E, -P
+and -s options.
+In isolated mode, Python does not prepend the potentially unsafe path
+sys._path0 to sys.path, and ignores all PYTHON*
+environment variables, e.g.  PYTHONPATH and PYTHONHOME,
+
+[-P]
+-P¶
+Don’t prepend the potentially unsafe path sys._path0 to
+sys.path.
+See also the PYTHONSAFEPATH environment variable, and -E
+and -I (isolated) options.
+
+Added in version 3.11.
+
+[PYTHONSAFEPATH]
+PYTHONSAFEPATH¶
+If this is set to a non-empty string, don’t prepend a potentially unsafe
+path sys._path0 to sys.path.
+See also the -P option.
+
+Added in version 3.11.
+
+Source: https://docs.python.org/3.12/library/sys.html#sys.path
+
+By default, as initialized upon program startup, a potentially unsafe path
+is prepended to sys.path (before the entries inserted as a result
+of PYTHONPATH):
+
+python -m module command line: prepend the current working
+directory.
+python script.py command line: prepend the script’s directory.
+If it’s a symbolic link, resolve symbolic links.
+python -c code and python (REPL) command lines: prepend an empty
+string, which means the current working directory.
+
+To not prepend this potentially unsafe path, use the -P command
+line option or the PYTHONSAFEPATH environment variable.
+
+Source: https://docs.python.org/3.12/library/sys.html#sys._path0
+
+sys._path0¶
+Path prepended to sys.path at Python startup:
+
+Current directory if running a module
+with python -m module command line.
+Script’s directory if running a script
+with python script.py.
+Otherwise an empty string, which means the current working directory,
+for python -c code or python (REPL) command line.
+
+If -P or -I command line options are used or if
+PYTHONSAFEPATH environment variable is used, sys._path0 is
+None and sys.path is left unchanged.
+
+
+Source: https://raw.githubusercontent.com/python/cpython/v3.12.0/Doc/using/cmdline.rst (as released in 3.12.0)
+
+.. cmdoption:: -P
+
+   Don't prepend a potentially unsafe path to :data:`sys.path`:
+
+   * ``python -m module`` command line: Don't prepend the current working
+     directory.
+   * ``python script.py`` command line: Don't prepend the script's directory.
+     If it's a symbolic link, resolve symbolic links.
+   * ``python -c code`` and ``python`` (REPL) command lines: Don't prepend an
+     empty string, which means the current working directory.
+
+   See also the :envvar:`PYTHONSAFEPATH` environment variable, and :option:`-E`
+   and :option:`-I` (isolated) options.
+
+   .. versionadded:: 3.11

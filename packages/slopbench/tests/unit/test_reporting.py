@@ -43,9 +43,14 @@ META = {
 }  # fmt: skip
 
 
+INTEGRITY_KEYS = (
+    "runs_checked", "runs_with_mismatch", "missing", "extra", "malformed", "mismatched", "indirect",
+)  # fmt: skip
+
+
 def document() -> ReportDoc:
     raw: object = {
-        "schema_version": 1,
+        "schema_version": 2,
         "meta": META,
         "measurement": {
             "runs": 20, "tasks": 5, "models": ["m_1%:7b"], "excluded_runs": 1,
@@ -60,6 +65,7 @@ def document() -> ReportDoc:
                              "difference": est(0.1, -0.1, 0.3), "mcnemar_b": 3, "mcnemar_c": 1,
                              "p_value": 0.625, "holm_p": 0.625, "odds_ratio": 2.33,
                              "cohens_h": 0.2}],
+            "integrity": dict(zip(INTEGRITY_KEYS, (12, 2, 1, 3, 0, 1, 4), strict=True)),
         },
         "guard": {
             "names": 4, "strata": {"hallucinated": 2, "popular-real": 2},

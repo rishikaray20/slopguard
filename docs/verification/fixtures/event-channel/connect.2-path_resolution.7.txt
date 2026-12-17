@@ -1,0 +1,15 @@
+Source: https://man7.org/linux/man-pages/man2/connect.2.html
+Fetched: 2026-12-17
+(ERRORS section)
+
+       EACCES For UNIX domain sockets, which are identified by pathname:
+              Write permission is denied on the socket file, or search
+              permission is denied for one of the directories in the path
+              prefix.  (See also path_resolution(7).)
+
+Source: https://man7.org/linux/man-pages/man7/path_resolution.7.html
+(Step 2: walk along the path)
+
+       If the process does not have search permission on the current
+       lookup directory, an EACCES error is returned ("Permission
+       denied").

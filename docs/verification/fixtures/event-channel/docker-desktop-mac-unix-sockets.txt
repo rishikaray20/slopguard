@@ -1,0 +1,40 @@
+Source: https://github.com/docker/for-mac/issues/483
+Fetched: 2026-12-17
+Title: "Support for sharing unix sockets" -- opened 2016-08-31, closed 2021-01-12 (state_reason: completed; locked). Fetched via api.github.com.
+
+[Issue body, 2016-08-31]
+When mounting a directory containing unix sockets the sockets should function the same as they do on a Linux host.
+### Actual behavior
+The socket is 'there', but non-functional.
+The documentation has this to say:  'Socket files and named pipes only transmit between containers and between OS X processes -- no transmission across the hypervisor is supported, yet'
+
+[stephen-turner (CONTRIBUTOR), 2021-01-12T18:03:04Z]
+Sorry to disappoint everyone, but I'm closing this ticket as "Won't Fix". The main use case has been solved in #410. As described in recent comments, the general case is too hard / impossible, and is realistically never going to be done.
+
+[djs55 (CONTRIBUTOR), 2026-08-17T17:58:11Z -- last comment on the issue]
+For anyone still waiting on this, try the latest Docker 4.87, ensure you're using Docker VMM:
+Ensure you have the system process `com.docker.sailor` running (otherwise the feature flag might not be enabled -- try restarting to see if it syncs):
+and then AF_UNIX sockets should work over `docker run -v`. Let me know if you hit issues: open a new issue with a repro case and ping me.
+
+Source: https://docs.docker.com/desktop/release-notes/
+[4.40.0, 2025-03-31, Bug fixes and enhancements > For Mac]
+Docker Desktop now allows Unix domain sockets to be shared with containers via docker run -v /path/to/unix.sock:/unix.sock. The full socket path must be specified in the bind-mount. See for-mac/#483.
+
+[4.70.0, 2026-04-20]
+Fixed a bug where stopping one container could disrupt active Unix socket forwards belonging to other running containers.
+
+[4.80.0, 2026-06-29, For Mac]
+Removed the legacy osxfs file sharing. Users still on osxfs are migrated to VirtioFS.
+
+[4.86.0, 2026-08-10, Bug fixes and enhancements > For all platforms]
+AF_UNIX sockets shared over VirtioFS now work in both directions (host to guest and guest to host).
+
+[4.93.0, 2026-09-28]
+Fixed a security vulnerability that allowed VM-side code to request Unix socket port forwards, which could expose arbitrary host paths to manipulation.
+
+Source: https://docs.docker.com/desktop/features/vmm/  (Known issues > Windows only)
+Creating a Unix domain socket in a bind-mounted directory fails with an EINVAL error if the socket's full Windows path is longer than 107 bytes.
+
+Source: https://github.com/docker/for-win/issues/5519  ("unix socket bind fails on windows volume mount (grpcfuse)", opened 2020-01-21, closed 2020-01-22; via WebFetch summary, quotes as returned)
+stephen-turner: "Note that this does not work in the previous Samba file sharing implementation either."
+stephen-turner: "You can still create a socket in a part of the file system that is not shared from a folder on your host."

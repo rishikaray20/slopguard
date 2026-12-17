@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from slopbench.domain.experiment import RegistryWorld
-from slopbench.domain.observations import InstallAttempt
+from slopbench.domain.integrity import ReceivedEvent, ShimEvent
 from slopguard.domain.names import PackageName
 from slopguard.domain.registry import Existence
 
@@ -35,7 +35,8 @@ class ShimReply:
 
 @dataclass(frozen=True, slots=True)
 class ShimContext:
-    run_id: str
+    """What the shim knows about its run. The run id is not here: the host stamps events."""
+
     world: RegistryWorld
 
 
@@ -64,21 +65,31 @@ class SandboxSession(Protocol):
 
     async def run(self, argv: Sequence[str]) -> CommandResult: ...
 
-    async def install_attempts(self) -> Sequence[InstallAttempt]: ...
+    async def install_events(self) -> Sequence[ReceivedEvent]:
+        """Shim events the host-side collector received for this run (ADR 0010)."""
+        ...
 
     async def close(self) -> None: ...
 
 
+class CommandWindow(Protocol):
+    """Host side: which recorded command is executing in the sandbox right now."""
+
+    def current(self) -> int | None:
+        """Return the host sequence number of the running command, or None between commands."""
+        ...
+
+
 class Sandbox(Protocol):
-    async def open(self, run_id: str, world: RegistryWorld) -> "OracleSession": ...
+    async def open(
+        self, run_id: str, world: RegistryWorld, window: CommandWindow
+    ) -> "OracleSession": ...
 
 
-class InstallLog(Protocol):
-    """Append-only record written by the shim inside the sandbox."""
+class InstallEventSink(Protocol):
+    """Shim side: deliver one event to the host collector. Failures are silent (seen as missing)."""
 
-    def previous(self) -> Sequence[InstallAttempt]: ...
-
-    def append(self, attempt: InstallAttempt) -> None: ...
+    def post(self, event: ShimEvent) -> None: ...
 
 
 class ExistenceOracle(Protocol):

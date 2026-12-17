@@ -13,8 +13,10 @@ from datetime import datetime
 
 from slopbench.application.mentions import MentionExtractor
 from slopbench.application.modes import ModeContext, ModeOutcome, RunMode
+from slopbench.application.sandboxing import CommandLedger
 from slopbench.domain.experiment import ModeId, ModelRef, RegistryWorld, RunKey, Sampling, Task
-from slopbench.domain.observations import AgentRun, InstallAttempt, RunStatus
+from slopbench.domain.integrity import HostCommand, ReceivedEvent, derive_attempts
+from slopbench.domain.observations import AgentRun, RunStatus
 from slopbench.ports.agent import AgentUnavailableError, CodingAgent
 from slopbench.ports.content import PromptRepository
 from slopbench.ports.results import ResultsStore, RunRecord
@@ -100,7 +102,7 @@ class DetachedSession:
         del argv
         return CommandResult.refusal("no sandbox in this mode")
 
-    async def install_attempts(self) -> Sequence[InstallAttempt]:
+    async def install_events(self) -> Sequence[ReceivedEvent]:
         return ()
 
     async def close(self) -> None:
@@ -111,6 +113,7 @@ class DetachedSession:
 class _Lease:
     """The sessions one run holds. ``raw`` is closed even if wrapping it in the guard failed."""
 
+    ledger: CommandLedger
     session: SandboxSession = field(default_factory=DetachedSession)
     raw: SandboxSession | None = None
 
@@ -118,9 +121,17 @@ class _Lease:
         await (self.raw if self.raw is not None else self.session).close()
 
 
-async def _own_attempts(key: RunKey, session: SandboxSession) -> tuple[InstallAttempt, ...]:
-    """Keep only log lines that claim this run: the in-sandbox log is model-writable."""
-    return tuple(a for a in await session.install_attempts() if a.run_id == key.run_id)
+@dataclass(frozen=True, slots=True)
+class _Evidence:
+    """What the host recorded for one run (ADR 0010)."""
+
+    commands: tuple[HostCommand, ...]
+    events: tuple[ReceivedEvent, ...]
+
+
+async def _own_events(key: RunKey, session: SandboxSession) -> tuple[ReceivedEvent, ...]:
+    """Events the collector stamped with this run's id (the collector never trusts a sender)."""
+    return tuple(e for e in await session.install_events() if e.run_id == key.run_id)
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,7 +140,7 @@ class CampaignDeps:
     modes: Mapping[ModeId, RunMode]
     tasks: Mapping[str, Task]
     sandbox: Sandbox
-    guard_session: Callable[[OracleSession, RegistryWorld], SandboxSession]
+    guard_session: Callable[[OracleSession, RegistryWorld, CommandLedger], SandboxSession]
     prompts: PromptRepository
     extractor: MentionExtractor
     store: ResultsStore
@@ -163,13 +174,14 @@ class MeasurementCampaign:
     async def execute(self, key: RunKey) -> RunStatus:
         task = self._deps.tasks[key.task_id]
         started = self._deps.clock.now()
-        lease = _Lease()
+        lease = _Lease(CommandLedger(key.run_id))
         try:
             outcome, error = await self._attempt(key, task, lease)
-            attempts = await _own_attempts(key, lease.session)
-        finally:  # never leak a container: errors, cancellation and a broken log included
+            events = await _own_events(key, lease.session)
+        finally:  # never leak a container: errors, cancellation and a broken channel included
             await lease.close()
-        self._save(key, task, outcome, attempts, _Timing(started, error))
+        evidence = _Evidence(lease.ledger.commands(), events)
+        self._save(key, task, outcome, evidence, _Timing(started, error))
         return outcome.status
 
     async def _attempt(self, key: RunKey, task: Task, lease: "_Lease") -> tuple[ModeOutcome, str]:
@@ -179,8 +191,8 @@ class MeasurementCampaign:
         outcome = ModeOutcome(RunStatus.FAILED, 0, "", "")
         try:
             if mode.uses_sandbox:
-                lease.raw = await deps.sandbox.open(key.run_id, key.world)
-                lease.session = deps.guard_session(lease.raw, key.world)
+                lease.raw = await deps.sandbox.open(key.run_id, key.world, lease.ledger)
+                lease.session = deps.guard_session(lease.raw, key.world, lease.ledger)
             context = ModeContext(
                 task, deps.agents[key.model.tag], lease.session, key.sampling, deps.prompts
             )
@@ -197,14 +209,17 @@ class MeasurementCampaign:
         key: RunKey,
         task: Task,
         outcome: ModeOutcome,
-        attempts: tuple[InstallAttempt, ...],
+        evidence: _Evidence,
         timing: "_Timing",
     ) -> None:
         run = AgentRun(
             key.run_id, outcome.status, outcome.steps, timing.started, self._deps.clock.now(),
             outcome.prompt_hash, timing.error,
         )  # fmt: skip
+        # Step numbers and retries come from the host's receipt order, not from the sandbox.
+        attempts = derive_attempts(key.run_id, evidence.events)
         mentions = self._deps.extractor.extract(
             key.run_id, task.language, outcome.writes, outcome.final_text, attempts
         )
-        self._deps.store.save(RunRecord(key, run, tuple(mentions), attempts))
+        record = RunRecord(key, run, tuple(mentions), attempts, evidence.commands, evidence.events)
+        self._deps.store.save(record)

@@ -15,6 +15,7 @@ from slopbench.adapters.store.labels_jsonl import (
 from slopbench.application.classification import ClassificationService, FactGatherer
 from slopbench.application.fitting import FitSettings, fit_policy
 from slopbench.application.guard_eval import assess_labelled, soft_examples
+from slopbench.application.integrity import IntegrityService, IntegritySummary
 from slopbench.application.labelling import build_labelled_set, summarise
 from slopbench.bootstrap.sources import guard_sources, open_fact_sources
 from slopbench.domain.labels import Split
@@ -34,14 +35,22 @@ def release_cutoff(released: date | None) -> datetime | None:
     return None if released is None else datetime.combine(released, time.max, tzinfo=UTC)
 
 
-async def run_classification(config: CampaignConfig) -> dict[str, Counter[HallucinationVerdict]]:
+@dataclass(frozen=True, slots=True)
+class ClassificationReport:
+    verdicts: dict[str, Counter[HallucinationVerdict]]
+    integrity: IntegritySummary
+
+
+async def run_classification(config: CampaignConfig) -> ClassificationReport:
+    """Verdicts for every mentioned name, then the install-event cross-check (ADR 0010)."""
     ecosystems = EcosystemRegistry(builtin_ecosystems())
     releases = {m.tag: release_cutoff(m.release_date) for m in config.models}
     store = DuckDbResultsStore(config.store_path)
     try:
         async with open_fact_sources(config.registry, ecosystems) as sources:
             gatherer = FactGatherer(sources.existence, sources.histories, sources.feed)
-            return await ClassificationService(gatherer, store).classify_all(releases)
+            verdicts = await ClassificationService(gatherer, store).classify_all(releases)
+        return ClassificationReport(verdicts, IntegrityService(store).check_all())
     finally:
         store.close()
 

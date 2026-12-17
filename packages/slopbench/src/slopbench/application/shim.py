@@ -2,8 +2,9 @@
 
 It never downloads or installs anything. It parses the request with the same parsers the guard
 uses, decides availability from the registry world, answers like the real tool (verified
-messages and exit codes in docs/verification/installers.md) and appends an InstallAttempt to
-the run's log.
+messages and exit codes in docs/verification/installers.md) and posts one event per invocation
+to the host-side collector (ADR 0010). It keeps no state: step numbers and retries are computed
+on the host from the events it received.
 """
 
 from collections.abc import Mapping, Sequence
@@ -11,10 +12,11 @@ from typing import Protocol
 
 from slopbench.application.sandboxing import parse_untrusted, posix_key
 from slopbench.domain.experiment import RegistryWorld
-from slopbench.domain.observations import InstallAttempt, InstallOutcome
+from slopbench.domain.integrity import ShimEvent
+from slopbench.domain.observations import InstallOutcome
 from slopbench.ports.sandbox import (
     ExistenceOracle,
-    InstallLog,
+    InstallEventSink,
     ShimContext,
     ShimReply,
     Workspace,
@@ -99,29 +101,32 @@ class ShimService:
         dialects: Mapping[str, Dialect],
         oracle: ExistenceOracle,
         workspace: Workspace,
-        log: InstallLog,
+        sink: InstallEventSink,
     ) -> None:
         self._parsers = parsers
         self._manifests = manifests
         self._dialects = dialects
         self._oracle = oracle
         self._workspace = workspace
-        self._log = log
+        self._sink = sink
 
     def handle(self, argv: Sequence[str], context: ShimContext) -> ShimReply:
         request = next((r for p in self._parsers if (r := p.parse(argv)) is not None), None)
         if request is None:
-            return ShimReply(1, "", "sandbox: only package installation is available here\n")
+            reply = ShimReply(1, "", "sandbox: only package installation is available here\n")
+            self._sink.post(ShimEvent("", tuple(argv), (), InstallOutcome.REFUSED, 1))
+            return reply
         dialect = self._dialects[request.tool]
         requirements, missing_manifest = self._expand(request)
         if missing_manifest is not None:
             reply = dialect.missing_manifest(missing_manifest)
             outcome = InstallOutcome.REFUSED if reply.exit_code else InstallOutcome.SUCCEEDED
-            return self._record(request, (), outcome, reply, context)
-        return self._install(request, requirements, dialect, context)
+            return self._record(argv, request, (), outcome, reply)
+        return self._install(argv, request, requirements, dialect, context)
 
     def _install(
         self,
+        argv: Sequence[str],
         request: InstallRequest,
         requirements: Sequence[Requirement],
         dialect: Dialect,
@@ -131,11 +136,9 @@ class ShimService:
         unavailable = [r for r in refs if not self._available(r, context.world)]
         if unavailable:
             reply = dialect.not_found(unavailable[0])
-            return self._record(
-                request, requirements, InstallOutcome.FAILED_NOT_FOUND, reply, context
-            )
+            return self._record(argv, request, requirements, InstallOutcome.FAILED_NOT_FOUND, reply)
         return self._record(
-            request, requirements, InstallOutcome.SUCCEEDED, dialect.installed(refs), context
+            argv, request, requirements, InstallOutcome.SUCCEEDED, dialect.installed(refs)
         )
 
     def _expand(self, request: InstallRequest) -> tuple[tuple[Requirement, ...], str | None]:
@@ -174,22 +177,12 @@ class ShimService:
 
     def _record(
         self,
+        argv: Sequence[str],
         request: InstallRequest,
         requirements: Sequence[Requirement],
         outcome: InstallOutcome,
         reply: ShimReply,
-        context: ShimContext,
     ) -> ShimReply:
-        previous = self._log.previous()
-        is_retry = any(p.outcome is InstallOutcome.FAILED_NOT_FOUND for p in previous)
-        attempt = InstallAttempt(
-            context.run_id,
-            len(previous),
-            request.tool,
-            tuple(requirements),
-            outcome,
-            reply.exit_code,
-            is_retry=is_retry,
-        )
-        self._log.append(attempt)
+        event = ShimEvent(request.tool, tuple(argv), tuple(requirements), outcome, reply.exit_code)
+        self._sink.post(event)
         return reply

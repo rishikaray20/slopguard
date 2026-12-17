@@ -1,0 +1,51 @@
+Source: https://docs.docker.com/engine/storage/bind-mounts/
+Fetched: 2026-12-17
+(page text flattened from HTML; whitespace between headings collapsed)
+
+[Considerations and constraints]
+Bind mounts have write access to files on the host by default.One side effect of using bind mounts is that you can change the host
+filesystem via processes running in a container, including creating,
+modifying, or deleting important system files or directories. This capability
+can have security implications. For example, it may affect non-Docker
+processes on the host system.You can use the readonly or ro option to prevent the container from
+writing to the mount.Bind
+
+[Options for --mount]
+Valid options for --mount type=bind include:OptionDescriptionsource, srcThe location of the file or directory on the host. This can be an absolute or relative path.destination, dst, targetThe path where the file or directory is mounted in the container. Must be an absolute path.readonly, roIf present, causes the bind mount to be mounted into the container as read-only.bind-propagationIf present, changes the bind prop
+
+[Use a read-only bind mount]
+This example modifies the previous one, but mounts the directory as a read-only
+bind mount, by adding ro to the (empty by default) list of options, after the
+mount point within the container. Where multiple options are present, separate
+them by commas.The --mount and -v examples have the same result.
+
+
+$ docker run -d \
+  -it \
+  --name devtest \
+  --mount type=bind,source="$(pwd)"/target,target=/app,readonly \
+  nginx:latest
+
+[Docker Desktop note]
+For Docker Desktop, the daemon runs inside a Linux VM, not directly on the
+native host. Docker Desktop has built-in mechanisms that transparently handle
+bind mounts, allowing you to share native host filesystem paths with
+containers running in the virtual machine.Contai
+
+[SELinux note]
+It is not possible to modify the SELinux label using the --mount flag.
+
+
+
+Source: https://docs.docker.com/reference/cli/docker/container/run/  (section: Mount volume (-v, --read-only))
+
+$ docker run -t -i -v /var/run/docker.sock:/var/run/docker.sock -v /path/to/static-docker-binary:/usr/bin/docker busybox sh
+By bind-mounting the Docker Unix socket and statically linked Docker
+binary (refer to get the Linux binary),
+you give the container the full access to create and manipulate the host's
+Docker daemon.On Windows, you must specify the paths
+
+Source: https://github.com/moby/moby/issues/40313  ("Can not use docker socket as read-only volume in rootless mode", closed; via api.github.com)
+AkihiroSuda (MEMBER), 2019-12-17T03:14:20Z: The doc seems wrong. Read-only socket doesn't make sense.
+AkihiroSuda (MEMBER), 2019-12-17T10:11:01Z: Maybe we should modify runc to ignore `ro` flag for bind-mounting socket files.
+AkihiroSuda (MEMBER), 2021-04-06T05:29:42Z: Fixed in https://github.com/moby/moby/pull/42233  Will be included in v20.10.6.

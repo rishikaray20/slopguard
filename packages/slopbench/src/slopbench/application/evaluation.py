@@ -12,6 +12,7 @@ from slopbench.application.guard_metrics import (
     held_out,
     latency,
 )
+from slopbench.application.integrity import IntegritySummary, summarise
 from slopbench.application.measurement import (
     CellMetrics,
     Comparison,
@@ -42,6 +43,7 @@ class MeasurementResult:
     persistence: tuple[Persistence, ...]
     registration: Registration
     comparisons: tuple[Comparison, ...]
+    integrity: IntegritySummary
 
 
 def load_views(store: ResultsStore) -> Views:
@@ -49,6 +51,7 @@ def load_views(store: ResultsStore) -> Views:
 
 
 def measure(views: Views, store: ResultsStore) -> MeasurementResult:
+    kept = {v.run.run_id for v in views.runs}  # failed runs are excluded here too
     return MeasurementResult(
         len(views.runs),
         len({v.run.task_id for v in views.runs}),
@@ -61,6 +64,7 @@ def measure(views: Views, store: ResultsStore) -> MeasurementResult:
         tuple(persistence(views)),
         registration(views, store.verdicts()),
         tuple(mode_comparisons(views)),
+        summarise(r for r in store.integrity() if r.run_id in kept),
     )
 
 

@@ -188,7 +188,7 @@ and checks every file against the manifest. Policy: ADR 0007.
 | `config/` | campaign configs (`fake.yaml`, `smoke.yaml`, `full.yaml`) |
 | `tasks/`, `prompts/` | the task suite and prompt templates |
 | `sandbox/` | sandbox image (pinned by digest) |
-| `docs/adr/` | ADRs 0001–0009 |
+| `docs/adr/` | ADRs 0001–0010 |
 | `docs/verification/` | every external fact, with source, date and fixture |
 | `docs/metrics.md`, `docs/performance.md` | metric definitions; latency budgets and measurements |
 | `paper/` | acmart paper; `paper/generated/` comes from `make report` |
