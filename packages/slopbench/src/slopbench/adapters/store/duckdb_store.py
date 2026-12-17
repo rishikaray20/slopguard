@@ -123,7 +123,7 @@ class DuckDbResultsStore:
     def received_events(self) -> Sequence[ReceivedEvent]:
         rows = self._db.execute(
             "SELECT run_id, seq, received_at, command_seq, malformed, tool, argv, requirements, "
-            "outcome, exit_code, raw FROM shim_events ORDER BY run_id, seq"
+            "outcome, exit_code, raw, window_changed FROM shim_events ORDER BY run_id, seq"
         ).fetchall()
         return [read_event(row) for row in rows]
 

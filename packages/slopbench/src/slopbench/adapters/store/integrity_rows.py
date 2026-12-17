@@ -21,11 +21,6 @@ from slopguard.adapters.parsing.requirement_codec import decode_requirement, enc
 from slopguard.domain.names import EcosystemId, PackageName
 from slopguard.domain.registry import Existence
 
-HOST_COMMAND_COLUMNS = ("run_id", "seq", "argv", "tool", "refused", "answers")
-SHIM_EVENT_COLUMNS = (
-    "run_id", "seq", "received_at", "command_seq", "malformed", "tool", "argv", "requirements",
-    "outcome", "exit_code", "raw",
-)  # fmt: skip
 # One count column per finding kind; inserts name their columns, so the order never matters.
 INTEGRITY_COLUMNS = (
     "run_id", "commands", "events", "direct", "indirect", *(k.value for k in IntegrityKind),
@@ -39,7 +34,7 @@ KEYED_TABLES = {
     "shim_events": """CREATE TABLE IF NOT EXISTS shim_events (
         run_id TEXT, seq INTEGER, received_at TEXT, command_seq INTEGER, malformed BOOLEAN,
         tool TEXT, argv TEXT, requirements TEXT, outcome TEXT, exit_code INTEGER, raw TEXT,
-        PRIMARY KEY (run_id, seq))""",
+        window_changed BOOLEAN DEFAULT false, PRIMARY KEY (run_id, seq))""",
 }
 INTEGRITY_SCHEMA = (
     *KEYED_TABLES.values(),
@@ -79,16 +74,19 @@ def event_row(received: ReceivedEvent) -> tuple[object, ...]:
     )  # fmt: skip
     event = received.event
     if event is None:
-        return (*head, "", "[]", "[]", "", None, received.raw)
+        return (*head, "", "[]", "[]", "", None, received.raw, received.window_changed)
     requirements = json.dumps([encode_requirement(r) for r in event.requirements])
     return (
         *head, event.tool, json.dumps(list(event.argv)), requirements, event.outcome.value,
-        event.exit_code, received.raw,
+        event.exit_code, received.raw, received.window_changed,
     )  # fmt: skip
 
 
 def read_event(row: Sequence[object]) -> ReceivedEvent:
-    run_id, seq, received_at, command_seq, malformed, tool, argv, reqs, outcome, code, raw = row
+    run_id, seq, received_at, command_seq, malformed, tool, argv, reqs, outcome, code, raw = row[
+        :11
+    ]
+    late = row[11]
     event = None
     if not malformed:
         event = ShimEvent(
@@ -100,7 +98,9 @@ def read_event(row: Sequence[object]) -> ReceivedEvent:
         )
     command = None if command_seq is None else int(str(command_seq))
     when = datetime.fromisoformat(str(received_at))
-    return ReceivedEvent(str(run_id), int(str(seq)), when, command, event, str(raw))
+    return ReceivedEvent(
+        str(run_id), int(str(seq)), when, command, event, str(raw), window_changed=bool(late)
+    )
 
 
 def integrity_row(report: IntegrityReport) -> tuple[object, ...]:

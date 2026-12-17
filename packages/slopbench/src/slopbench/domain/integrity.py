@@ -113,7 +113,9 @@ class ShimEvent:
 class ReceivedEvent:
     """An event as the host received it. ``event`` is None when the payload was malformed.
 
-    ``command_seq`` is the host command executing at receipt, or None between commands.
+    ``command_seq`` is the host command executing when the connection was accepted, or None
+    between commands. ``window_changed``: another command was executing by the time the bytes
+    were read, so the attribution is uncertain and the cross-check flags the event.
     """
 
     run_id: str
@@ -122,6 +124,7 @@ class ReceivedEvent:
     command_seq: int | None
     event: ShimEvent | None
     raw: str = ""  # sanitised excerpt of a malformed payload
+    window_changed: bool = False
 
     def __post_init__(self) -> None:
         if self.seq < 0:

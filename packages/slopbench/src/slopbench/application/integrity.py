@@ -11,7 +11,8 @@ host itself recorded (the command, its argv, the oracle answers it published, th
 * **Indirect** events come from commands that may launch an installer as a child process
   (``python``, ``node``, ``pytest``...). They are allowed and counted separately.
 * Any other event is *extra*: during a command that cannot launch an installer (``ls``,
-  ``cat``, ``mkdir``, ``echo``, ``pwd``), during a refused command, or between commands.
+  ``cat``, ``mkdir``, ``echo``, ``pwd``), during a refused command, between commands, or
+  read only after its command had ended (its attribution is uncertain).
 * An undecodable or oversized payload is *malformed*.
 * The host numbers its commands and events 0..n-1. A missing or repeated number means the
   stored record itself is damaged (a lost or duplicated row): *corrupt* (ADR 0010, amendment 1).
@@ -160,18 +161,27 @@ def _unattributed(received: ReceivedEvent) -> IntegrityFinding:
     return IntegrityFinding(IntegrityKind.EXTRA, seq, received.seq, detail)
 
 
+def _unusable(received: ReceivedEvent) -> IntegrityFinding:
+    """Flag a malformed event, or one read after its command ended (never re-attributed)."""
+    seq = received.command_seq
+    if received.event is None:
+        return IntegrityFinding(IntegrityKind.MALFORMED, seq, received.seq, received.raw)
+    detail = "the command ended while the event was being read"
+    return IntegrityFinding(IntegrityKind.EXTRA, seq, received.seq, detail)
+
+
 def _sort_events(by_seq: dict[int, HostCommand], events: Iterable[ReceivedEvent]) -> _Sorted:
     out = _Sorted(defaultdict(list), 0, [])
     for received in sorted(events, key=lambda e: e.seq):
         seq = received.command_seq
         command = by_seq.get(seq) if seq is not None else None
-        if received.event is None:
-            malformed = IntegrityFinding(IntegrityKind.MALFORMED, seq, received.seq, received.raw)
-            out.findings.append(malformed)
+        event = received.event
+        if event is None or received.window_changed:
+            out.findings.append(_unusable(received))
         elif command is None:
             out.findings.append(_unattributed(received))
         elif (kind := role(command)) is Role.DIRECT:
-            out.direct[command.seq].append((received.seq, received.event))
+            out.direct[command.seq].append((received.seq, event))
         elif kind is Role.INDIRECT:
             out.indirect += 1
         else:

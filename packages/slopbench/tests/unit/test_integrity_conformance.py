@@ -21,9 +21,9 @@ from sb_support import ECOSYSTEMS, PY, StubCollector, Window, fake_config
 from slopbench.adapters.events.codec import encode_event
 from slopbench.adapters.events.recorder import EventRecorder
 from slopbench.adapters.fakes.sandbox import FakeSandbox, FakeSession
-from slopbench.adapters.sandbox import docker
+from slopbench.adapters.sandbox import docker, event_collector
 from slopbench.adapters.sandbox.docker import DockerSession, DockerSettings
-from slopbench.adapters.sandbox.event_collector import ACK, UnixEventCollector
+from slopbench.adapters.sandbox.event_collector import ACK, MAX_CONNECTIONS, UnixEventCollector
 from slopbench.adapters.store.duckdb_store import DuckDbResultsStore
 from slopbench.adapters.store.integrity_migration import StoreMigrationError
 from slopbench.application.campaign import MeasurementCampaign
@@ -474,3 +474,78 @@ def test_gap_6_an_older_store_with_repeated_numbers_is_refused_unchanged(tmp_pat
     db = duckdb.connect(str(path))
     assert db.execute("SELECT count(*) FROM host_commands").fetchall() == [(3,)]
     db.close()
+
+
+# Gap 5: the command window was read when the payload had been read, after the wait for one of
+# the 16 connection slots, so an event sent during command 1 was stamped with command 2.
+
+
+async def test_gap_5_an_event_is_attributed_to_the_command_it_was_sent_during(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(event_collector, "READ_TIMEOUT", 0.2)
+    window = Window(1)
+    recorder = EventRecorder("run-1", window, FixedClock(NOW))
+    collector = UnixEventCollector(recorder, tmp_path / "shim.sock")
+    stalled = [_serve(collector, _reader(b"{", eof=False)) for _ in range(MAX_CONNECTIONS)]
+    await asyncio.sleep(0.01)
+    honest = _serve(collector, _reader(encode_event(EVENT), eof=True))  # sent during command 1
+    await asyncio.sleep(0.01)
+    window.seq = 2  # command 1 ended, command 2 began
+    await asyncio.gather(*stalled, honest)
+    (received,) = [e for e in collector.events() if e.event is not None]
+    assert received.command_seq == 1, f"stamped with command {received.command_seq}"
+    assert received.window_changed
+    _check_flagged(collector.events(), received.seq)
+
+
+def _check_flagged(events: Sequence[ReceivedEvent], event_seq: int) -> None:
+    commands = [
+        HostCommand("run-1", 0, ("ls",), "", refused=False),
+        HostCommand("run-1", 1, ("python", "app.py"), "", refused=False),
+        HostCommand("run-1", 2, ("python", "app.py"), "", refused=False),
+    ]
+    report = check_run("run-1", REAL, commands, events)
+    flagged = [f for f in report.findings if f.event_seq == event_seq]
+    assert [(f.kind, f.command_seq, f.detail) for f in flagged] == [
+        (IntegrityKind.EXTRA, 1, "the command ended while the event was being read")
+    ]
+    assert report.indirect == 0  # not counted for command 1, nor for command 2
+
+
+async def test_support_5_an_event_read_within_its_command_is_not_flagged(tmp_path: Path) -> None:
+    window = Window(3)
+    collector = UnixEventCollector(
+        EventRecorder("run-1", window, FixedClock(NOW)), tmp_path / "shim.sock"
+    )
+    await _serve(collector, _reader(encode_event(EVENT), eof=True))
+    (received,) = collector.events()
+    assert (received.command_seq, received.window_changed) == (3, False)
+
+
+def test_support_5_the_flag_survives_the_store(tmp_path: Path) -> None:
+    store = DuckDbResultsStore(tmp_path / "s.duckdb")
+    event = ReceivedEvent("r", 0, NOW, 0, EVENT, window_changed=True)
+    record = _record([HostCommand("r", 0, ("python", "app.py"), "", refused=False)], [event])
+    store.save(record)
+    assert store.received_events() == list(record.events)
+    store.close()
+
+
+def test_support_5_a_keyed_store_without_the_flag_column_gets_it(tmp_path: Path) -> None:
+    path = tmp_path / "keyed.duckdb"
+    db = duckdb.connect(str(path))
+    db.execute(
+        """CREATE TABLE shim_events (
+        run_id TEXT, seq INTEGER, received_at TEXT, command_seq INTEGER, malformed BOOLEAN,
+        tool TEXT, argv TEXT, requirements TEXT, outcome TEXT, exit_code INTEGER, raw TEXT,
+        PRIMARY KEY (run_id, seq))"""
+    )
+    db.execute(
+        "INSERT INTO shim_events VALUES "
+        "('r', 0, '2026-12-17T12:00:00+00:00', 0, true, '', '[]', '[]', '', NULL, 'junk')"
+    )
+    db.close()
+    store = DuckDbResultsStore(path)
+    assert [(e.raw, e.window_changed) for e in store.received_events()] == [("junk", False)]
+    store.close()

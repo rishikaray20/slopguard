@@ -1,7 +1,8 @@
 """Bring an older store's install-event tables up to date (ADR 0010, amendment 1).
 
 Stores written before the amendment have ``host_commands`` and ``shim_events`` without the
-``(run_id, seq)`` primary key and ``run_integrity`` without the ``corrupt`` count. Opening such
+``(run_id, seq)`` primary key, ``shim_events`` without ``window_changed`` and ``run_integrity``
+without the ``corrupt`` count. Opening such
 a store migrates it explicitly, once: each unkeyed table is copied into a new keyed table in
 one transaction. If the old rows repeat a ``(run_id, seq)``, nothing is changed and the store
 refuses to open with an error naming the first duplicate: the host record is already damaged,
@@ -10,13 +11,16 @@ and choosing which row to keep is a decision for a person, not for a migration.
 
 import duckdb
 
-from slopbench.adapters.store.integrity_rows import (
-    HOST_COMMAND_COLUMNS,
-    KEYED_TABLES,
-    SHIM_EVENT_COLUMNS,
-)
+from slopbench.adapters.store.integrity_rows import KEYED_TABLES
 
-_COLUMNS = {"host_commands": HOST_COMMAND_COLUMNS, "shim_events": SHIM_EVENT_COLUMNS}
+# The columns as ADR 0010 first created the tables; newer columns take their defaults.
+_V1_COLUMNS = {
+    "host_commands": ("run_id", "seq", "argv", "tool", "refused", "answers"),
+    "shim_events": (
+        "run_id", "seq", "received_at", "command_seq", "malformed", "tool", "argv",
+        "requirements", "outcome", "exit_code", "raw",
+    ),
+}  # fmt: skip
 
 
 class StoreMigrationError(ValueError):
@@ -36,6 +40,10 @@ def migrate_integrity_tables(db: duckdb.DuckDBPyConnection) -> None:
         _refuse_duplicates(db, table)
     for table in unkeyed:
         _rekey(db, table)
+    if "shim_events" in existing:  # keyed already, but older than the column
+        db.execute(
+            "ALTER TABLE shim_events ADD COLUMN IF NOT EXISTS window_changed BOOLEAN DEFAULT false"
+        )
     if "run_integrity" in existing:
         db.execute("ALTER TABLE run_integrity ADD COLUMN IF NOT EXISTS corrupt INTEGER DEFAULT 0")
 
@@ -66,7 +74,7 @@ def _refuse_duplicates(db: duckdb.DuckDBPyConnection, table: str) -> None:
 
 def _rekey(db: duckdb.DuckDBPyConnection, table: str) -> None:
     """Copy ``table`` into a new table with the (run_id, seq) primary key, atomically."""
-    columns = ", ".join(_COLUMNS[table])
+    columns = ", ".join(_V1_COLUMNS[table])
     old = f"{table}_unkeyed"
     db.execute("BEGIN TRANSACTION")
     try:

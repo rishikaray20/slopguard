@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Protocol, cast
 
 from slopbench.adapters.events.codec import MAX_EVENT_BYTES
-from slopbench.adapters.events.recorder import EventRecorder
+from slopbench.adapters.events.recorder import Accepted, EventRecorder
 from slopbench.domain.integrity import ReceivedEvent
 from slopbench.ports.sandbox import CommandWindow, SandboxUnavailableError
 from slopguard.adapters.system.clock import SystemClock
@@ -92,23 +92,30 @@ class UnixEventCollector:
         self._path.chmod(0o666)  # connect() needs write permission on the socket (unix(7))
 
     async def serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-        """Handle one connection: one event in, one acknowledgement byte out."""
+        """Handle one connection: one event in, one acknowledgement byte out.
+
+        The executing command is read first, before waiting for one of the ``MAX_CONNECTIONS``
+        slots or for the bytes: the event belongs to the command it was sent during.
+        """
+        accepted = self._recorder.accept()
         handler = asyncio.current_task()
         tracked: set[asyncio.Task[object]] = {handler} if handler is not None else set()
         self._handlers |= tracked  # close() waits for it
         try:
-            await self._handle(reader, writer)
+            await self._handle(reader, writer, accepted)
         finally:
             self._handlers -= tracked
 
-    async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    async def _handle(
+        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, accepted: Accepted
+    ) -> None:
         async with self._gate:
             try:
                 try:
                     payload = await asyncio.wait_for(read_payload(reader), READ_TIMEOUT)
                 except TimeoutError:
                     payload = b""  # recorded as malformed: nothing complete arrived in time
-                if self._recorder.receive(payload):
+                if self._recorder.receive(payload, accepted):
                     writer.write(ACK)
                     await writer.drain()
             except OSError:
