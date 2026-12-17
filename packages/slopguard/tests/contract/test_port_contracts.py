@@ -1,7 +1,7 @@
 """Contract tests: every adapter of a port, fakes included, must behave the same (LSP)."""
 
 import sqlite3
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -20,15 +20,24 @@ from slopguard.adapters.memory.fakes import (
 )
 from slopguard.adapters.pypi.registry import pypi_registry
 from slopguard.adapters.snapshot.store import SqliteNameSnapshot
-from slopguard.domain.ecosystem import PyPIEcosystem
-from slopguard.domain.names import PYPI, PackageName
-from slopguard.domain.registry import Existence, PackageHistory, RegistrySnapshot, Release
+from slopguard.domain.ecosystem import NpmEcosystem, PyPIEcosystem
+from slopguard.domain.names import NPM, PYPI, EcosystemId, PackageName
+from slopguard.domain.registry import (
+    Existence,
+    PackageHistory,
+    RegistrySnapshot,
+    Release,
+    SnapshotCompleteness,
+)
 from slopguard.ports.registry import KnownNames, NameExistence, ReleaseHistory
 from slopguard.ports.storage import CachedEntry, MetadataCache
 
 PY = PyPIEcosystem()
 REAL = PY.name("idna")
 GHOST = PY.name("slopguard-verify-nonexistent-zq9x")
+NPM_REAL = NpmEcosystem().name("left-pad")
+NPM_GHOST = NpmEcosystem().name("zz-slopguard-probe-404")
+INCOMPLETE = [c for c in SnapshotCompleteness if c is not SnapshotCompleteness.COMPLETE]
 
 
 class RegistryUnderTest(NameExistence, ReleaseHistory):
@@ -84,25 +93,48 @@ async def test_registry_contract_history(registry: RegistryUnderTest) -> None:
     assert await registry.history(GHOST) is None
 
 
-def _sqlite_known() -> KnownNames:
+def _sqlite_known(levels: Mapping[EcosystemId, SnapshotCompleteness]) -> KnownNames:
     store = SqliteNameSnapshot(sqlite3.connect(":memory:"))
-    store.replace(RegistrySnapshot(PYPI, NOW, "test", 1), [REAL], complete=True)
+    for ecosystem, level in levels.items():
+        listed = [n for n in (REAL, NPM_REAL) if n.ecosystem == ecosystem]
+        store.replace(RegistrySnapshot(ecosystem, NOW, "test", 1, completeness=level), listed)
     return store
 
 
-KNOWN: dict[str, Callable[[], KnownNames]] = {
-    "in-memory": lambda: InMemoryKnownNames(frozenset({REAL}), frozenset({PYPI})),
+def _memory_known(levels: Mapping[EcosystemId, SnapshotCompleteness]) -> KnownNames:
+    return InMemoryKnownNames(frozenset({REAL, NPM_REAL}), dict(levels))
+
+
+KNOWN: dict[str, Callable[[Mapping[EcosystemId, SnapshotCompleteness]], KnownNames]] = {
+    "in-memory": _memory_known,
     "sqlite": _sqlite_known,
 }
 
 
 @pytest.mark.parametrize("build", list(KNOWN.values()), ids=list(KNOWN))
-def test_known_names_contract(build: Callable[[], KnownNames]) -> None:
-    known = build()
+def test_known_names_contract(build: Callable[..., KnownNames]) -> None:
+    known = build({PYPI: SnapshotCompleteness.COMPLETE})
     assert known.contains(REAL)
     assert not known.contains(GHOST)
-    assert known.covers(PYPI)
+    assert known.completeness(PYPI) is SnapshotCompleteness.COMPLETE
+    assert known.completeness(NPM) is SnapshotCompleteness.PARTIAL  # no npm snapshot at all
     assert not known.contains(PackageName(REAL.ecosystem, "other"))
+    assert known.existence(REAL) is Existence.EXISTS
+    assert known.existence(GHOST) is Existence.NOT_FOUND  # a complete snapshot may deny
+
+
+@pytest.mark.parametrize("level", INCOMPLETE)
+@pytest.mark.parametrize("build", list(KNOWN.values()), ids=list(KNOWN))
+def test_known_names_contract_incomplete_snapshot_never_denies(
+    build: Callable[..., KnownNames], level: SnapshotCompleteness
+) -> None:
+    """ADR 0004 invariant: a partial or near-complete snapshot only ever confirms a name."""
+    known = build({PYPI: level, NPM: level})
+    assert known.completeness(NPM) is level
+    assert known.existence(REAL) is Existence.EXISTS
+    assert known.existence(NPM_REAL) is Existence.EXISTS
+    for absent in (GHOST, NPM_GHOST, NpmEcosystem().name("@scope/absent")):
+        assert known.existence(absent) is Existence.UNKNOWN
 
 
 CACHES: dict[str, Callable[[], MetadataCache]] = {

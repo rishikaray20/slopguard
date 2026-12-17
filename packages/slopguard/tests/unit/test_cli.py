@@ -12,7 +12,10 @@ from check_world import REQUIREMENTS, fake_open_check_service
 from sg_support import load_fixture
 
 import slopguard
+from slopguard.adapters.cache.sqlite_cache import connect
 from slopguard.adapters.popularity.sources import NPM_SEARCH_URL, TOP_PYPI_URL
+from slopguard.adapters.snapshot.npm_total import REPLICATE_DB_URL
+from slopguard.adapters.snapshot.store import SqliteNameSnapshot
 from slopguard.adapters.vcs.git import (
     GitLockfileHistory,
     git_show,
@@ -23,7 +26,8 @@ from slopguard.adapters.vcs.git import (
 from slopguard.application.check import collect
 from slopguard.bootstrap import cli as composition
 from slopguard.bootstrap.cli import CliOptions, contact, data_dir, open_check_service, parsers
-from slopguard.domain.names import PackageName
+from slopguard.domain.names import NPM, PYPI, PackageName
+from slopguard.domain.registry import SnapshotCompleteness
 from slopguard.interfaces import cli
 
 
@@ -248,9 +252,10 @@ def test_diff_mode_end_to_end(project: Path, capsys: pytest.CaptureFixture[str])
     assert "evil-pkg" not in {f["name"] for f in report["findings"]}
 
 
+@pytest.mark.parametrize(("status", "total"), [(200, 4_738_442), (404, None)])
 @respx.mock
 async def test_refresh_stores_popularity_and_snapshot(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: int, total: int | None
 ) -> None:
     monkeypatch.setenv("SLOPGUARD_HOME", str(tmp_path))
     monkeypatch.setenv("SLOPGUARD_CONTACT", "tests@example.invalid")
@@ -261,11 +266,26 @@ async def test_refresh_stores_popularity_and_snapshot(
     respx.get("https://pypi.org/simple/").respond(
         200, json=load_fixture("pypi/simple_index_head.json")
     )
+    respx.get(REPLICATE_DB_URL).respond(
+        status, json={"db_name": "registry", "doc_count": 4_738_442, "update_seq": 153279239}
+    )
     counts = await composition.refresh_popularity()
     assert counts["pypi"] > 0
     assert counts["npm"] > 0
-    assert (await composition.refresh_snapshot())["pypi"] > 0
+    refreshed = await composition.refresh_snapshot()
+    assert refreshed["pypi"] > 0
+    assert refreshed["npm"] == counts["npm"]  # the partial npm snapshot is the popularity seeds
     assert composition.data_dir() == tmp_path
+    _assert_snapshots(tmp_path / "snapshot.sqlite", total)
+
+
+def _assert_snapshots(path: Path, total: int | None) -> None:
+    store = SqliteNameSnapshot(connect(path))
+    npm = store.metadata(NPM)
+    assert npm is not None
+    assert npm.completeness is SnapshotCompleteness.PARTIAL
+    assert (npm.total.count if npm.total else None) == total  # replicate down: coverage unknown
+    assert store.completeness(PYPI) is SnapshotCompleteness.COMPLETE
 
 
 def test_refresh_wrote_the_local_stores(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -22,12 +22,13 @@ from slopguard.adapters.popularity.sources import (
 from slopguard.adapters.snapshot.store import SqliteNameSnapshot, fetch_pypi_names
 from slopguard.domain.ecosystem import NpmEcosystem, PyPIEcosystem
 from slopguard.domain.names import NPM, PYPI
-from slopguard.domain.registry import RegistrySnapshot
+from slopguard.domain.registry import RegistrySnapshot, SnapshotCompleteness
 from slopguard.ports.registry import SourceUnavailableError
 from slopguard.ports.storage import CachedEntry
 
 PY, JS = PyPIEcosystem(), NpmEcosystem()
 OSV_NAMES = {PYPI: "PyPI", NPM: "npm"}
+COMPLETE = SnapshotCompleteness.COMPLETE
 
 
 @respx.mock
@@ -104,10 +105,11 @@ async def test_snapshot_refresh_and_export(
     names = await fetch_pypi_names(fetcher, PY)
     snapshot = SqliteNameSnapshot(sqlite3.connect(":memory:"))
     snapshot.replace(
-        RegistrySnapshot(PYPI, clock.now(), "pypi-simple", len(names)), names, complete=True
+        RegistrySnapshot(PYPI, clock.now(), "pypi-simple", len(names), completeness=COMPLETE),
+        names,
     )
-    assert snapshot.covers(PYPI)
-    assert not snapshot.covers(NPM)
+    assert snapshot.completeness(PYPI) is COMPLETE
+    assert snapshot.completeness(NPM) is SnapshotCompleteness.PARTIAL
     assert snapshot.contains(names[0])
     assert snapshot.contains(names[-1])
     assert not snapshot.contains(PY.name("definitely-not-in-head"))

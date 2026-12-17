@@ -10,7 +10,7 @@ from pathlib import Path
 
 from slopguard.adapters.cache.sqlite_cache import connect
 from slopguard.adapters.config.policy_yaml import load_policy
-from slopguard.adapters.http.fetcher import HttpSettings
+from slopguard.adapters.http.fetcher import HttpFetcher, HttpSettings
 from slopguard.adapters.manifests.python import RequirementsParser
 from slopguard.adapters.npm.downloads import NpmDownloadStats
 from slopguard.adapters.osv.feed import OsvMaliciousFeed
@@ -21,6 +21,7 @@ from slopguard.adapters.popularity.sources import (
     fetch_npm_popular,
     fetch_top_pypi,
 )
+from slopguard.adapters.snapshot.npm_total import fetch_npm_total
 from slopguard.adapters.snapshot.store import SqliteNameSnapshot, fetch_pypi_names
 from slopguard.adapters.system.clock import SystemClock
 from slopguard.adapters.vcs.git import GitLockfileHistory, names_at, revision_exists
@@ -32,8 +33,9 @@ from slopguard.bootstrap.registries import LiveRegistries, live_registries, user
 from slopguard.domain.contact import checked_contact
 from slopguard.domain.ecosystem import EcosystemRegistry, builtin_ecosystems
 from slopguard.domain.names import NPM, PYPI, EcosystemId
-from slopguard.domain.registry import RegistrySnapshot
+from slopguard.domain.registry import RegistrySnapshot, RegistryTotal, SnapshotCompleteness
 from slopguard.ports.parsing import InstallCommandParser, ManifestParser
+from slopguard.ports.registry import SourceUnavailableError
 
 NPM_SEED_QUERIES = (
     "keywords:framework", "keywords:cli", "keywords:react", "keywords:utility", "keywords:http",
@@ -45,6 +47,8 @@ MISSING_CONTACT = (
     "User-Agent, section 2 rule 5), or run with --offline"
 )
 NPM_WEEKLY_PERIOD_DAYS = 7  # npm search reports weekly downloads
+PYPI_SOURCE = "pypi simple index"
+NPM_SOURCE = "npm popularity seeds (registry search)"  # partial: ADR 0004
 
 
 def data_dir() -> Path:
@@ -169,15 +173,33 @@ def export_snapshot(ecosystem: str, directory: Path) -> Path:
     return store.export(EcosystemId(ecosystem), directory)
 
 
+async def _npm_total(fetcher: HttpFetcher) -> RegistryTotal | None:
+    """Read npm's own count (estimated coverage denominator); on failure coverage is unknown."""
+    try:
+        return await fetch_npm_total(fetcher)
+    except SourceUnavailableError:
+        return None
+
+
 async def refresh_snapshot() -> dict[str, int]:
-    """Download the full PyPI name list (one request, about 1M names) for offline existence."""
+    """Store the PyPI name list (one request, complete) and the partial npm snapshot.
+
+    The npm snapshot is the stored popularity seeds (run refresh-popularity first); npm's own
+    document count is read in one more request as the estimated denominator of its coverage.
+    """
     p, live = parsers(), _registries(offline=False)
+    popular = SqlitePopularityStore(connect(data_dir() / "popularity.sqlite")).load()
+    seeds = [entry.name for entry in popular.entries(NPM)]
     try:
         names = await fetch_pypi_names(live.fetcher, p.ecosystems.get(PYPI))
+        total = await _npm_total(live.fetcher) if seeds else None
     finally:
         await live.aclose()
-    snapshot = RegistrySnapshot(PYPI, SystemClock().now(), "pypi simple index", len(names))
-    SqliteNameSnapshot(connect(data_dir() / "snapshot.sqlite")).replace(
-        snapshot, names, complete=True
+    now, store = SystemClock().now(), SqliteNameSnapshot(connect(data_dir() / "snapshot.sqlite"))
+    complete = SnapshotCompleteness.COMPLETE
+    store.replace(
+        RegistrySnapshot(PYPI, now, PYPI_SOURCE, len(names), completeness=complete), names
     )
-    return {"pypi": len(names)}
+    if seeds:
+        store.replace(RegistrySnapshot(NPM, now, NPM_SOURCE, len(seeds), total=total), seeds)
+    return {"pypi": len(names), "npm": len(seeds)}
