@@ -1159,6 +1159,24 @@ Decisions taken in code (ADR 0008 amendment 3, re-check):
 | uv settings, allowed | `no-build-isolation`, `no-build-isolation-package` (fetch nothing more, as amendment 3 decided for `--no-build-isolation`), `no-build`, `no-build-package`, `only-binary`, `no-sources`, `no-index`, `no-deps`, `extra`, `all-extras` (the pyproject parser already reads every extra and group), `config-settings`, `extra-build-variables` (only affect builds, and resolver mode leaves every package that needs a build unresolved), `upgrade`, `reinstall`, `python`, `prefix`, `target`, `system`, `tls-ca-store`, `native-tls`, `system-certs` (the machine's own trust store), cache, link, output, Python-download and publish settings, `environments`, `required-environments`, `conflicts`, `workspace`, `package`, `managed`, and `[tool.uv.sources]` entries with `index` or `workspace`. | BR11 |
 | uv environment | `UV_NO_BINARY`, `UV_NO_BINARY_PACKAGE`: unchecked (exit 3) when set to anything, like `PIP_NO_BINARY`. `UV_PRERELEASE`, `UV_RESOLUTION`, `UV_FORK_STRATEGY`, `UV_INDEX_STRATEGY`, `UV_EXCLUDE_NEWER` and `UV_EXCLUDE` stay allowed: the resolver sees them. `UV_CONSTRAINT`, `UV_BUILD_CONSTRAINT` stay unchecked and `UV_OVERRIDE`, `UV_TORCH_BACKEND` sources, as before. | BR12, BR13 |
 
+## Bypass review round 1, second re-check (2026-12-17)
+
+An independent re-check of the re-check fixes found these still open; facts and decisions:
+
+| ID | Claim | Status | Source |
+|---|---|---|---|
+| BR15 | `UV_WORKING_DIR` and `UV_PROJECT` are the environment forms of `--directory` and `--project`: uv changes directory, or discovers the project, before reading requirements files and configuration | **VERIFIED** | `uv-0.13.16_uv--help.txt:59-61`, `uv-0.13.16_uv-add--help.txt:198-200`, `uv-0.13.16_uv-pip-install--help.txt:227-229`; re-check probe (`UV_WORKING_DIR=other uv pip install -r requirements.txt` resolved `other/requirements.txt`) |
+| BR16 | `--config-file` and `UV_CONFIG_FILE` name a `uv.toml` to use instead of the discovered ones; such a file can carry `dependency-metadata`, overrides or `no-binary` (BR10) | **VERIFIED** | `uv-0.13.16_uv--help.txt:62`, `fixtures/resolvers/uv_help_and_docs_excerpts.txt:138`; re-check probe (`--config-file evil.toml` with `[[dependency-metadata]]` added `zz-slopguard-probe-injected`) |
+| BR17 | On POSIX uv also reads system configuration from `$XDG_CONFIG_DIRS/uv/uv.toml` (as well as `/etc/uv/uv.toml`); on Windows it does not read `XDG_CONFIG_DIRS` | **VERIFIED** (documentation; Windows by probe) | `fixtures/resolvers/uv_help_and_docs_excerpts.txt:126`; re-check probe on Windows |
+
+Decisions taken in code (ADR 0008 amendment 3, second re-check):
+
+| Topic | Decision | Why |
+|---|---|---|
+| `UV_WORKING_DIR`, `UV_PROJECT`, `UV_CONFIG_FILE` | Unchecked (exit 3) when set, like `--directory` / `--project` (another project) and `UV_CONSTRAINT`. `UV_CONFIG_FILE` was a source warning; it is now unchecked because the named file is never read here. | BR15, BR16 |
+| `--config-file` | `value input`: unchecked (exit 3), for the same reason. | BR16 |
+| System uv config | The scan reads `uv/uv.toml` under every `XDG_CONFIG_DIRS` entry (default `/etc/xdg`) on every platform; on Windows that can only add a fail-closed finding. | BR17 |
+
 ## How an owner can close the UNVERIFIED items
 
 Run each step in a **new empty temp dir**, never inside the repository.

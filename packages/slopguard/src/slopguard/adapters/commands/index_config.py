@@ -50,10 +50,12 @@ _PIP_EXTRA_ENV = ("pip_requirement", "pip_editable", "pip_constraint", "pip_grou
 _PIP_BUILD_ENV = ("pip_build_constraint", "pip_no_binary", "pip_python")
 _UV_ENV = (
     "uv_index_url", "uv_extra_index_url", "uv_default_index", "uv_index", "uv_find_links",
-    "uv_config_file", "uv_override", "uv_torch_backend", "uv_insecure_host",
+    "uv_override", "uv_torch_backend", "uv_insecure_host",
 )  # fmt: skip
 # Files the fast check does not read, and forced source builds (uv add --help; re-check item 3).
 _UV_EXTRA_ENV = ("uv_constraint", "uv_build_constraint", "uv_no_binary", "uv_no_binary_package")
+# Another config file or project than the scan reads, like --config-file and --directory.
+_UV_MOVED_ENV = ("uv_config_file", "uv_working_dir", "uv_project")
 EXTRA_REQUIREMENTS = "adds requirements the command line does not show"
 NOT_FOLLOWED = "makes the tool read, build or run something the fast check does not follow"
 UNREADABLE_CONFIG = "config file the tool would read could not be read the same way"
@@ -263,7 +265,9 @@ def _pip_files(cwd: Path, home: Path, env: Mapping[str, str]) -> list[Path]:
 
 def _uv_files(cwd: Path, home: Path, env: Mapping[str, str]) -> list[Path]:
     project = _ancestors(cwd, ("uv.toml", "pyproject.toml"))
-    return [*project, *_user_files(home, env, ("uv/uv.toml",)), Path("/etc/uv/uv.toml")]
+    xdg = env.get("XDG_CONFIG_DIRS") or "/etc/xdg"
+    system = [Path(d) / "uv" / "uv.toml" for d in xdg.split(os.pathsep) if d]
+    return [*project, *_user_files(home, env, ("uv/uv.toml",)), *system, Path("/etc/uv/uv.toml")]
 
 
 def _npm_files(cwd: Path, home: Path) -> tuple[list[Path], list[Path]]:
@@ -293,7 +297,7 @@ def index_overrides(
     elif kind == "uv":
         found = [
             *_env_issues(env, _UV_ENV),
-            *_env_issues(env, _UV_EXTRA_ENV, IssueKind.UNCHECKED, NOT_FOLLOWED),
+            *_env_issues(env, (*_UV_EXTRA_ENV, *_UV_MOVED_ENV), IssueKind.UNCHECKED, NOT_FOLLOWED),
             *_file_issues(_uv_files(cwd, home, env), _uv_redirects),
         ]
     else:

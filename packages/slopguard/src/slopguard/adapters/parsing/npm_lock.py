@@ -74,6 +74,19 @@ def off_registry(resolved: object) -> bool:
     return isinstance(resolved, str) and resolved != "" and host(resolved) not in REGISTRY_HOSTS
 
 
+def install_source(entry: dict[str, object]) -> object:
+    """Return where npm installs an entry from: ``resolved``, or else a git or path ``version``.
+
+    Without ``resolved``, reify fetches ``name@version``, so a version that is a git or path
+    spec installs from there (arborist reify.js; bypass review round 1, re-check).
+    """
+    resolved = entry.get("resolved")
+    version = entry.get("version")
+    if not resolved and isinstance(version, str) and direct_kind(version) is not None:
+        return version
+    return resolved
+
+
 def is_web(resolved: str) -> bool:
     """Tell whether ``resolved`` is an http(s) URL."""
     try:

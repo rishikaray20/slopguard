@@ -94,15 +94,23 @@ def _copy_files(project: Path, work: Path, names: tuple[str, ...]) -> bool:
 def _dot_folders(patterns: Sequence[str]) -> Callable[[str], bool]:
     """Tell which dot-folders a workspace pattern may name, so the walk must enter them.
 
-    npm's glob matches a dot-folder only where a pattern segment starts with a dot; a dotted
-    segment that is itself a glob (``.*``, ``{.a,b}``) may name any of them.
+    npm's glob matches a dot-folder only where a pattern segment starts with a dot; a segment
+    that is a glob and holds a dot anywhere (``.*``, ``{.a,b}``, ``[.]a``) may name any of them.
     """
-    segments = (s for p in patterns for s in re.split(r"[/\\]", p) if s not in {".", ".."})
-    dotted = [s for s in segments if _DOT_START.search(s)]
-    if any(_GLOB_MAGIC.search(s) for s in dotted):
+    segments = _segments(patterns)
+    if any(_dotted_glob(s) for s in segments):
         return lambda _: True
-    named = {s.lower() for s in dotted}
+    named = {s.lower() for s in segments if _DOT_START.search(s)}
     return lambda name: name.lower() in named
+
+
+def _segments(patterns: Sequence[str]) -> list[str]:
+    return [s for p in patterns for s in re.split(r"[/\\]", p) if s not in {".", ".."}]
+
+
+def _dotted_glob(segment: str) -> bool:
+    """Tell whether a glob holds a dot anywhere (``.*``, ``[.]x``, ``{.a,b}``): it may match one."""
+    return "." in segment and _GLOB_MAGIC.search(segment) is not None
 
 
 class _Walk:

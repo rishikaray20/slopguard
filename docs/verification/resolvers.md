@@ -391,3 +391,13 @@ Decisions taken in code (ADR 0008 amendment 3, re-check):
   does not run: a package source, `--offline`, no network or a timeout, the tool not on PATH,
   no resolver for the tool (pnpm, yarn). `--parse-only` keeps the direct reference a warning
   (blocked with `--strict`). Named registry packages still install with a notice, as before.
+
+## Bypass review round 1, second re-check (npm, 2026-12-17)
+
+| ID | Claim | Status | Source |
+|---|---|---|---|
+| BN21 | A package-lock entry with no `resolved` is fetched as `${name}@${version}`; when `version` is a path or git spec (`file:vendor/x.tgz`, `github:u/r#sha`) npm installs from there, and `npm install --package-lock-only` writes such an entry back unchanged | **VERIFIED** | npm 11.9.0 `@npmcli/arborist/lib/arborist/reify.js` (fetch of `${node.package.name}@${node.version}` when `resolved` is null, lines 690-696); offline re-check probe (arborist `loadVirtual` keeps the node, `*` edge valid) |
+| BN22 | npm's workspace glob matches a dot-folder for a single-character class holding a dot (`[.]hidden/*`, `packages/[.]x`) | **VERIFIED** | offline re-check probe with npm 11.9.0 `@npmcli/map-workspaces` (`[["h","ws\\.hidden\\x"]]`) |
+
+Decisions (ADR 0008 amendment 3, second re-check): the resolver reads an entry's install source as `resolved`, or else a `version` that is a path or git spec (`npm_lock.install_source`), so such entries are unresolved (DIRECT) like an off-registry `resolved`. The workspace walk enters every dot-folder when any pattern segment is a glob holding a dot anywhere, not only at its start.
+

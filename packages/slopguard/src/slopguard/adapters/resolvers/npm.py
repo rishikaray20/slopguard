@@ -28,6 +28,7 @@ from urllib.parse import unquote
 from slopguard.adapters.parsing.npm_config import default_paths, is_source_setting
 from slopguard.adapters.parsing.npm_lock import (
     direct_kind,
+    install_source,
     locked_identity,
     off_registry,
     tarball_mismatch,
@@ -274,12 +275,12 @@ class _NpmStep:
 
 def _is_direct(entry: object) -> bool:
     """Whether npm installs an entry from a path, tarball, git or another host (npm_lock)."""
-    return isinstance(entry, dict) and off_registry(entry.get("resolved"))
+    return isinstance(entry, dict) and off_registry(install_source(entry))
 
 
 def _direct(npm: Ecosystem, key: str, entry: object) -> Unresolved | None:
     """Leave an entry installed from outside the registry unresolved, like a direct reference."""
-    resolved = entry.get("resolved") if isinstance(entry, dict) else None
+    resolved = install_source(entry) if isinstance(entry, dict) else None
     if not isinstance(entry, dict) or not isinstance(resolved, str) or not off_registry(resolved):
         return None
     name, _ = locked_identity(key, entry)

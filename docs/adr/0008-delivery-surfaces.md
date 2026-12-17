@@ -328,6 +328,24 @@ option-tables.md BR9-BR14, resolvers.md RS44-RS46; regressions:
   (fail-closed). `HTTP_PROXY`, `HTTPS_PROXY`, `SSL_CERT_FILE` and `UV_OFFLINE` / `offline`
   are not treated as sources for pip or uv.
 
+### Amendment 3, second re-check (bypass review round 1)
+
+A further independent re-check of the re-check fixes found five variants still open. The
+decisions (facts BN21-BN22 in resolvers.md, BR15-BR17 in option-tables.md; regressions in
+`tests/unit/test_bypass_round1c.py`):
+
+- **npm lockfile `version` as the source.** Without `resolved`, npm installs `name@version`, so a
+  `version` that is a path or git spec is where the entry comes from. The resolver now treats it
+  like an off-registry `resolved`: unresolved, reason DIRECT. The fast parse already did.
+- **Dot inside a workspace glob.** Any pattern segment that is a glob and holds a dot anywhere
+  (`[.]hidden/*`) makes the walk enter every dot-folder. This fixes a regression of the re-check,
+  which only looked for a dot at the start of a segment.
+- **uv's other project or config file.** `UV_WORKING_DIR`, `UV_PROJECT`, `UV_CONFIG_FILE` and
+  `--config-file` are unchecked (exit 3): the file or project uv would read is not the one the
+  scan reads. `UV_CONFIG_FILE` and `--config-file` were source warnings, so a user who sets them
+  globally now has to unset them for wrapped installs.
+- **System uv config.** `$XDG_CONFIG_DIRS/uv/uv.toml` (default `/etc/xdg`) is scanned too.
+
 ## Consequences
 
 - A blocked install leaves nothing installed and explains why on stderr.

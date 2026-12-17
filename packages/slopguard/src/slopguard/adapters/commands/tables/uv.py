@@ -27,7 +27,7 @@ GLOBAL = specs(
     --no-progress             : flag
     --directory               : target project
     --project                 : target project
-    --config-file             : source    # a uv.toml may set indexes
+    --config-file             : value input  # a uv.toml (dependencies, builds), not read here
     --no-config               : flag
     -h --help                 : flag
     """
