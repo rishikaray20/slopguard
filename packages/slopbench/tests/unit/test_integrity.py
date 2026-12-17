@@ -238,7 +238,9 @@ def test_outcomes_are_checked_against_the_host_answers(
         (("pip3", "install", "x"), ("pip", "install", "x")),
         (("python", "-m", "pip", "install", "x"), ("pip", "install", "x")),
         (("python3", "-m", "pip", "list"), ("pip", "list")),
-        (("/usr/bin/npm", "ci"), ("npm", "ci")),
+        (("/usr/bin/npm", "ci"), None),  # by path: refused by the host, never a wrapper
+        (("PIP", "install", "x"), None),  # the Linux container has no such program
+        (("pip.exe", "install", "x"), None),
         (("python", "-I", "-m", "pip", "install", "x"), None),  # -I ignores PYTHONPATH: no stub
         (("python", "app.py"), None),
         (("ls",), None),

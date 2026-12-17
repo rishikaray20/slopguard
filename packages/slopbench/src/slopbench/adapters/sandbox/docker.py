@@ -34,7 +34,6 @@ from slopbench.adapters.sandbox.shim_io import MAX_WORKSPACE_FILE, encode_answer
 from slopbench.domain.experiment import RegistryWorld
 from slopbench.domain.integrity import PYTHONS, ReceivedEvent, shim_argv
 from slopbench.ports.sandbox import CommandResult, CommandWindow, SandboxUnavailableError
-from slopguard.domain.commands import program_name
 from slopguard.domain.names import PackageName
 from slopguard.domain.registry import Existence
 
@@ -207,7 +206,7 @@ def needs_safe_path(argv: Sequence[str]) -> bool:
     Only for this form. Set for every command, it would also stop ``python app.py`` from
     importing modules next to the script (docs/verification/event-channel.md, E7).
     """
-    return bool(argv) and program_name(argv[0]) in PYTHONS and shim_argv(argv) is not None
+    return bool(argv) and argv[0] in PYTHONS and shim_argv(argv) is not None
 
 
 class DockerSession:

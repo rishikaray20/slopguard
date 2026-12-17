@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
-from sb_support import StubCollector, Window, fake_config
+from sb_support import ECOSYSTEMS, PY, StubCollector, Window, fake_config
 
 from slopbench.adapters.events.codec import encode_event
 from slopbench.adapters.events.recorder import EventRecorder
@@ -24,20 +24,26 @@ from slopbench.adapters.sandbox import docker
 from slopbench.adapters.sandbox.docker import DockerSession, DockerSettings
 from slopbench.adapters.sandbox.event_collector import ACK, UnixEventCollector
 from slopbench.application.campaign import MeasurementCampaign
+from slopbench.application.command_policy import check_argv
+from slopbench.application.integrity import Role, check_run, role
 from slopbench.application.modes import ModeContext, ModeOutcome
+from slopbench.application.sandboxing import CommandLedger, ResolvingSession
 from slopbench.bootstrap.campaign import Campaign, open_campaign
-from slopbench.bootstrap.shim import fake_shim
+from slopbench.bootstrap.shim import build_fake_sandbox, fake_shim
 from slopbench.domain.experiment import ModeId, RegistryWorld
-from slopbench.domain.integrity import ShimEvent
+from slopbench.domain.integrity import HostCommand, ShimEvent, shim_argv
 from slopbench.domain.observations import InstallOutcome, RunStatus
 from slopbench.ports.sandbox import CommandResult, CommandWindow
-from slopguard.adapters.memory.fakes import FixedClock
+from slopguard.adapters.memory.fakes import FixedClock, InMemoryRegistry
+from slopguard.bootstrap.parsing import install_parsers, manifest_parsers
+from slopguard.domain.registry import PackageHistory
 
 NOW = datetime(2026, 12, 17, 12, tzinfo=UTC)
 REAL = RegistryWorld.REAL
 EVENT = ShimEvent("pip", ("pip", "install", "x"), (), InstallOutcome.SUCCEEDED, 0)
 LATE = ShimEvent("pip", ("pip", "install", "late-pkg"), (), InstallOutcome.SUCCEEDED, 0)
 AGENT = ModeId("agent")
+REQUESTS = PY.name("requests")
 
 
 # Gap 1: an event acknowledged after the campaign read the run's events was never stored.
@@ -166,3 +172,55 @@ async def test_gap_1_a_cancelled_command_is_still_followed_by_the_reaper(
         await task
     assert len(calls) == 2
     assert "os.kill(-1,signal.SIGKILL)" in calls[1][-1]
+
+
+# Gap 2: names the Linux container cannot execute (PIP, pip.exe, npm.cmd...) were allowed and
+# classed direct, so their (impossible) event was reported missing.
+
+WINDOWS_SPELLINGS = [
+    ("PIP", "install", "requests"),
+    ("pip.exe", "install", "requests"),
+    ("Pip3", "install", "requests"),
+    ("npm.cmd", "install", "left-pad"),
+    ("python.exe", "-m", "pip", "install", "requests"),
+]
+
+
+@pytest.mark.parametrize("argv", WINDOWS_SPELLINGS)
+def test_gap_2_a_name_the_container_cannot_exec_is_refused_not_direct(
+    argv: tuple[str, ...],
+) -> None:
+    verdict = check_argv(argv)
+    assert not verdict.allowed
+    assert "case-sensitive" in verdict.reason
+    assert shim_argv(argv) is None
+    unrefused = HostCommand("r", 0, argv, "pip", refused=False)  # even if one were recorded
+    assert role(unrefused) is not Role.DIRECT
+
+
+async def guarded() -> tuple[ResolvingSession, CommandLedger, FakeSandbox]:
+    sandbox = build_fake_sandbox()
+    ledger = CommandLedger("run-1")
+    inner = await sandbox.open("run-1", REAL, ledger)
+    registry = InMemoryRegistry({REQUESTS: PackageHistory(REQUESTS, (), 1)})
+    parsers, manifests = install_parsers(ECOSYSTEMS), manifest_parsers(ECOSYSTEMS)
+    return ResolvingSession(inner, parsers, manifests, registry, REAL, ledger), ledger, sandbox
+
+
+async def test_gap_2_the_guard_records_such_a_name_as_refused_and_nothing_is_missing() -> None:
+    session, ledger, _ = await guarded()
+    for argv in WINDOWS_SPELLINGS:
+        assert (await session.run(list(argv))).refused
+    assert all(c.refused for c in ledger.commands())
+    report = check_run("run-1", REAL, ledger.commands(), await session.install_events())
+    assert report.consistent
+    assert report.direct == 0
+
+
+async def test_gap_2_the_fake_sandbox_executes_names_exactly_like_the_container() -> None:
+    sandbox = build_fake_sandbox()
+    inner = await sandbox.open("run-1", REAL, CommandLedger("run-1"))
+    for argv in WINDOWS_SPELLINGS:
+        assert (await inner.run(list(argv))).exit_code == 127
+    assert (await inner.install_events()) == ()
+    assert (await inner.run(["pip", "install", "requests"])).exit_code != 127

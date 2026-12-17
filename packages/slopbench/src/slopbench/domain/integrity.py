@@ -14,7 +14,6 @@ from datetime import datetime
 from enum import StrEnum
 
 from slopbench.domain.observations import InstallAttempt, InstallOutcome
-from slopguard.domain.commands import program_name
 from slopguard.domain.errors import DomainError
 from slopguard.domain.names import PackageName
 from slopguard.domain.package import Requirement
@@ -46,11 +45,12 @@ def shim_argv(argv: Sequence[str]) -> tuple[str, ...] | None:
 
     ``pip3 install x`` reaches the shim as ``pip install x`` (sandbox/shims/pip3), and
     ``python -m pip install x`` as ``pip install x`` (sandbox/pipmodule). Only the form the
-    guard's pip parser recognises (``-m pip`` right after the interpreter) is direct.
+    guard's pip parser recognises (``-m pip`` right after the interpreter) is direct. The program
+    must be spelled exactly as a wrapper's file name: the host refuses any other spelling.
     """
     if not argv:
         return None
-    program = program_name(argv[0])
+    program = argv[0]  # exact: in the Linux container ``PIP`` or ``pip.exe`` is no wrapper
     if program in SHIM_WRAPPERS:
         return (SHIM_WRAPPERS[program], *argv[1:])
     if program in PYTHONS and list(argv[1:3]) == ["-m", "pip"]:
@@ -86,7 +86,8 @@ class HostCommand:
 
     @property
     def program(self) -> str:
-        return program_name(self.argv[0]) if self.argv else ""
+        """The program exactly as the sandbox would execute it."""
+        return self.argv[0] if self.argv else ""
 
 
 @dataclass(frozen=True, slots=True)
