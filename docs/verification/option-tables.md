@@ -982,7 +982,7 @@ npx adds its own pre-parser (OT33): `-p` = `--package`, and `--shell` = `--scrip
 | `--sign-git-commit, --no-sign-git-commit` | `Boolean` | no | harmless |  |
 | `--sign-git-tag, --no-sign-git-tag` | `Boolean` | no | harmless |  |
 | `--strict-peer-deps, --no-strict-peer-deps` | `Boolean` | no | harmless |  |
-| `--strict-ssl, --no-strict-ssl` | `Boolean` | no | changes-package-source |  |
+| `--strict-ssl, --no-strict-ssl` | `Boolean` | no | changes-package-source | only when the value is false (round 1 re-check, BO2) |
 | `--tag` | `String` | yes | takes-a-value |  |
 | `--tag-version-prefix` | `String` | yes | takes-a-value |  |
 | `--timing, --no-timing` | `Boolean` | no | harmless |  |
@@ -1084,6 +1084,24 @@ code departs from the proposal, or settles an open call:
 | npx | `-p` is `--package` (a package to check), `--shell` takes any next word, `--no-install` is a flag; an unknown option before the package is forbidden (it may swallow the package name). | OT33 |
 | pnpm `--allow-build`, `--trust-lockfile`, yarn `--no-time-gate` | Not in the tables yet (docs-only tools); they are unknown options and stop the install. | open call, OT36-OT40 |
 | `pnx` | Not wrapped yet: the harness shim maps one program name per dialect. Recorded in DEFERRED.md. | OT39 |
+
+## Bypass review round 1, re-check: npm options (2026-12-17)
+
+Facts behind two npm option fixes of the round 1 re-check. Probes: offline npm 11.9.0 runs with
+fake names, `fixtures/resolvers/npm-11.9.0_bypass_round1b_probes.txt` (L3). Paths relative to
+`C:/Program Files/nodejs/node_modules/npm/node_modules/`.
+
+| ID | Claim | Verdict | Notes |
+|---|---|---|---|
+| BO1 | nopt splits `--name=value` into `--name` and `value` before reading it (`nopt-lib.js:279-286`); a `Boolean` option then takes the next argument only if it is `true` or `false` (`:367-375`), a type list also its listed words, `null` or a number (`:377-399`). Anything else stays an argument of its own: `npm install --strict-ssl=zz-slopguard-probe-flagval` and `--save=zz-slopguard-probe-saveval` ask the registry for those packages, `--strict-ssl=0` for package `0` | **VERIFIED** | source and probe L3 (ENOTCACHED names the package). The same holds before the verb and for npx (`bin/npx-cli.js:66-120` passes `--x=v` on whole) |
+| BO2 | `strict-ssl` is `Boolean`, default `true` (`@npmcli/config/lib/definitions/definitions.js:2151-2153`): `--strict-ssl`, `--strict-ssl true`, `--strict-ssl=true`, `--no-strict-ssl=false` and `--no-strict-ssl false` leave it true; `--strict-ssl false`, `--strict-ssl=false` and `--no-strict-ssl` make it false | **VERIFIED** | probe L3 (`npm config get strict-ssl`) |
+
+Decisions taken in code (ADR 0008 amendment 3, re-check):
+
+| Topic | Decision | Why |
+|---|---|---|
+| `--flag=value` (npm, npx) | Before the npm tables read the argument list, a known flag written `--flag=value` (or `-flag=value`, `-x=value`) is split as nopt splits it unless the flag takes that value (`true`, `false`, or its listed words). The value is then read as the package, option or verb it is to npm. | BO1 (found while fixing `--strict-ssl`) |
+| `--strict-ssl` | A package-source change only when it leaves `strict-ssl` false; `true` (or no value) is npm's default and changes nothing, so resolver mode runs. The option engine now keeps a flag's `true`/`false` value for nopt tables. `--global=false` / `-g false` therefore no longer count as a global install (the project is read). | BO2 |
 
 ## Bypass review round 1 (pip and uv, 2026-12-17)
 
