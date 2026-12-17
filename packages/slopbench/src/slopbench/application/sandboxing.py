@@ -13,8 +13,9 @@ registry could not answer (``UNKNOWN``) is an infrastructure failure of the run,
 "not found" for the model to react to.
 
 Every proposed command is also recorded on the host, before it is sent into the sandbox, in an
-append-only, sequence-numbered ``CommandLedger`` (ADR 0010). A command whose host lookup fails
-is recorded too, as refused (never sent), with the answers resolved so far. The ledger is the
+append-only, sequence-numbered ``CommandLedger`` (ADR 0010), with the existence answers and
+the direct references (URL, VCS, path) its parse found. A command whose host lookup fails is
+recorded too, as refused (never sent), with what was resolved so far. The ledger is the
 window the event collector reads to attribute shim events to the command that was executing.
 """
 
@@ -32,7 +33,7 @@ from slopbench.ports.sandbox import (
     SandboxUnavailableError,
 )
 from slopguard.domain.names import PackageName
-from slopguard.domain.package import PackageRef, Requirement
+from slopguard.domain.package import DirectReference, PackageRef, Requirement
 from slopguard.domain.registry import Existence
 from slopguard.ports.parsing import InstallCommandParser, InstallRequest, ManifestParser
 from slopguard.ports.registry import NameExistence
@@ -73,10 +74,13 @@ class CommandLedger:
         *,
         refused: bool,
         answers: Mapping[PackageName, Existence] | None = None,
+        requirements: Sequence[Requirement] = (),
     ) -> HostCommand:
+        """Append a command; of ``requirements`` its direct references are kept, once each."""
+        references = (r for r in requirements if isinstance(r, DirectReference))
         command = HostCommand(
             self._run_id, len(self._commands), tuple(argv), tool, refused,
-            tuple((answers or {}).items()),
+            tuple((answers or {}).items()), tuple(dict.fromkeys(references)),
         )  # fmt: skip
         self._commands.append(command)
         return command
@@ -138,15 +142,21 @@ class ResolvingSession:
             return CommandResult.refusal(verdict.reason)
         request = next((r for p in self._parsers if (r := p.parse(verdict.argv)) is not None), None)
         tool = request.tool if request is not None else ""
+        wanted: Sequence[Requirement] = ()
         answers: dict[PackageName, Existence] = {}
         try:
             if request is not None:
-                answers = await self._lookup(request)
+                wanted = await self._requirements(request)
+                answers = await self._lookup(wanted)
                 self._publish(answers)
         except BaseException:  # never sent; still recorded, with what was resolved (ADR 0010 A1)
-            self._ledger.record(verdict.argv, tool, refused=True, answers=answers)
+            self._ledger.record(
+                verdict.argv, tool, refused=True, answers=answers, requirements=wanted
+            )
             raise
-        command = self._ledger.record(verdict.argv, tool, refused=False, answers=answers)
+        command = self._ledger.record(
+            verdict.argv, tool, refused=False, answers=answers, requirements=wanted
+        )
         with self._ledger.executing(command.seq):  # recorded before it reaches the sandbox
             return await self._inner.run(verdict.argv)
 
@@ -159,9 +169,12 @@ class ResolvingSession:
     async def close(self) -> None:
         await self._inner.close()
 
-    async def _lookup(self, request: InstallRequest) -> dict[PackageName, Existence]:
-        """Resolve every name the shim will see, from argv and from the manifests it reads."""
-        requirements = [*request.requirements, *await self._manifest_requirements(request)]
+    async def _requirements(self, request: InstallRequest) -> list[Requirement]:
+        """Everything the shim will see, from argv and from the manifests it reads."""
+        return [*request.requirements, *await self._manifest_requirements(request)]
+
+    async def _lookup(self, requirements: Sequence[Requirement]) -> dict[PackageName, Existence]:
+        """Resolve every registry name among the requirements."""
         names = list(dict.fromkeys(r.name for r in requirements if isinstance(r, PackageRef)))
         answers = await asyncio.gather(*(self._existence.exists(n) for n in names))
         return dict(zip(names, answers, strict=True))

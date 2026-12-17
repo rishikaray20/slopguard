@@ -2,7 +2,9 @@
 
 Stores written before the amendment have ``host_commands`` and ``shim_events`` without the
 ``(run_id, seq)`` primary key, ``shim_events`` without ``window_changed`` and ``run_integrity``
-without the ``corrupt`` count. Opening such a store migrates it explicitly, once.
+without the ``corrupt`` count; stores written before amendment 2 have ``host_commands`` without
+``direct_refs`` (left NULL: the host did not record them, and the cross-check skips that
+comparison). Opening such a store migrates it explicitly, once.
 
 Every unkeyed table is checked first. If a row has no run id or number, or two rows share a
 ``(run_id, seq)``, nothing is changed and the store refuses to open with an error naming the
@@ -27,6 +29,7 @@ _V1_COLUMNS = {
 _ADDED_COLUMNS = (
     ("shim_events", "window_changed BOOLEAN DEFAULT false"),
     ("run_integrity", "corrupt INTEGER DEFAULT 0"),
+    ("host_commands", "direct_refs TEXT"),  # NULL: not recorded (amendment 2)
 )
 
 

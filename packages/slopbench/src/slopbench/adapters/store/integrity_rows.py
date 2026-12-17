@@ -19,6 +19,7 @@ from slopbench.domain.integrity import (
 from slopbench.domain.observations import InstallOutcome
 from slopguard.adapters.parsing.requirement_codec import decode_requirement, encode_requirement
 from slopguard.domain.names import EcosystemId, PackageName
+from slopguard.domain.package import DirectReference
 from slopguard.domain.registry import Existence
 
 # One count column per finding kind; inserts name their columns, so the order never matters.
@@ -30,7 +31,7 @@ INTEGRITY_COLUMNS = (
 KEYED_TABLES = {
     "host_commands": """CREATE TABLE IF NOT EXISTS host_commands (
         run_id TEXT, seq INTEGER, argv TEXT, tool TEXT, refused BOOLEAN, answers TEXT,
-        PRIMARY KEY (run_id, seq))""",
+        direct_refs TEXT, PRIMARY KEY (run_id, seq))""",
     "shim_events": """CREATE TABLE IF NOT EXISTS shim_events (
         run_id TEXT, seq INTEGER, received_at TEXT, command_seq INTEGER, malformed BOOLEAN,
         tool TEXT, argv TEXT, requirements TEXT, outcome TEXT, exit_code INTEGER, raw TEXT,
@@ -50,21 +51,32 @@ def command_row(command: HostCommand) -> tuple[object, ...]:
         {"ecosystem": str(name.ecosystem), "name": name.value, "existence": existence.value}
         for name, existence in command.answers
     ]
+    references = command.references
+    refs = None if references is None else json.dumps([encode_requirement(r) for r in references])
     return (
         command.run_id, command.seq, json.dumps(list(command.argv)), command.tool,
-        command.refused, json.dumps(answers),
+        command.refused, json.dumps(answers), refs,
     )  # fmt: skip
 
 
+def _references(refs: object) -> tuple[DirectReference, ...] | None:
+    """NULL: a row from before the host recorded direct references (ADR 0010, amendment 2)."""
+    if refs is None:
+        return None
+    decoded = (decode_requirement(r) for r in json.loads(str(refs)))
+    return tuple(r for r in decoded if isinstance(r, DirectReference))
+
+
 def read_command(row: Sequence[object]) -> HostCommand:
-    run_id, seq, argv, tool, refused, answers = row
+    run_id, seq, argv, tool, refused, answers, refs = row
     pairs = tuple(
         (PackageName(EcosystemId(a["ecosystem"]), a["name"]), Existence(a["existence"]))
         for a in json.loads(str(answers))
     )
     return HostCommand(
-        str(run_id), int(str(seq)), tuple(json.loads(str(argv))), str(tool), bool(refused), pairs
-    )
+        str(run_id), int(str(seq)), tuple(json.loads(str(argv))), str(tool), bool(refused), pairs,
+        _references(refs),
+    )  # fmt: skip
 
 
 def event_row(received: ReceivedEvent) -> tuple[object, ...]:

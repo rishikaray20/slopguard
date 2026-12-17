@@ -16,7 +16,7 @@ from enum import StrEnum
 from slopbench.domain.observations import InstallAttempt, InstallOutcome
 from slopguard.domain.errors import DomainError
 from slopguard.domain.names import PackageName
-from slopguard.domain.package import Requirement
+from slopguard.domain.package import DirectReference, Requirement
 from slopguard.domain.registry import Existence
 from slopguard.domain.text import sanitize_line
 
@@ -63,7 +63,10 @@ class HostCommand:
     """One command the agent proposed, recorded on the host before it was sent anywhere.
 
     ``tool`` is the installer an install parser recognised ("" for any other command) and
-    ``answers`` the existence answers the host resolved and published for it.
+    ``answers`` the existence answers the host resolved and published for it. ``references``
+    are the direct references (URL, VCS, path) the host's own parse of its argv and manifests
+    found, with the shim's parsers; None for a command stored before ADR 0010 amendment 2,
+    which did not record them.
     """
 
     run_id: str
@@ -72,6 +75,7 @@ class HostCommand:
     tool: str
     refused: bool
     answers: tuple[tuple[PackageName, Existence], ...] = ()
+    references: tuple[DirectReference, ...] | None = ()
 
     def __post_init__(self) -> None:
         if self.seq < 0:
