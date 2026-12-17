@@ -295,3 +295,30 @@ R2-r1-4, R2-r1-5 and R2-r1-7. Sources are npm 11.9.0's bundled packages (paths r
   (BN13): in the resolver a mismatch voids the lockfile, in the fast parse it is an UNCHECKED
   issue. The fast parse also names an alias's real package and reports other download hosts as
   SOURCE, as the resolver already did.
+
+## Bypass review round 1 (pip and uv, 2026-12-17)
+
+Facts behind the fixes for findings R2-r1-1 and R2-r1-6 (option facts: option-tables.md BR1-BR8).
+The real-tool probes were run by the review's verifier, offline, with metadata-only fake wheels
+named `zz-slopguard-probe-*` (`python -m pip install --dry-run --no-index --find-links <dir>
+--only-binary :all: --report -`).
+
+| ID | Claim | Verdict | Notes |
+|---|---|---|---|
+| RS41 | pip's dry run honours a pin: `zz-slopguard-probe-pin==1.0` resolves to 1.0 plus its old dependency `zz-slopguard-probe-olddep`, while the bare name resolves to 2.0 with no dependency. So resolving names without their specs can check a different dependency set from the one installed | **VERIFIED** | review verification of R2-r1-1 (`R2-verify/v1.py`); `idna==1.0` is sdist-only on PyPI (RS15), so a pin can also select a build |
+| RS42 | A `-c` constraints file pins the same way (`-c cons.txt` with `pin==1.0` gives 1.0 + olddep), and `--pre` selects a pre-release (`3.0rc1` with its own dependency `zz-slopguard-probe-predep`) | **VERIFIED** | review verification of R2-r1-6 (`R2-verify/v6.py`) |
+| RS43 | pip and uv take a whole PEP 508 requirement on the command line or stdin (`name[extra]<3,>=2; python_version >= "3.8"`); pip skips a requirement whose marker is false for its environment | **VERIFIED** for pip (source: `resolution/resolvelib/factory.py:480`, "Ignoring %s: markers '%s' don't match your environment"); uv: PEP 508 input on stdin, not probed with markers | `packaging` normalises the text slopguard passes on (`tests/unit/test_bypass_round1_pip.py` round-trips it, property test) |
+
+Decisions taken in code (ADR 0008 amendment 3):
+
+- The resolver is asked for every requirement as written (pins, ranges, extras, markers), from
+  the command line, `-r` files and project files, duplicates dropped. Assessment still merges
+  them by name. Two specs for one name that cannot both hold make the tool fail, and every
+  requirement is then unresolved (blocked by default). Lockfile entries carry no version, as
+  before, so a lockfile never pins the resolve.
+- Resolution options (role `resolution` in the option tables) and `-c` files (absolute paths,
+  after the fast parse found no option line or direct reference in them) are passed on. Build
+  constraint files are not: they constrain build dependencies only.
+- `pip config list` keys that make pip read, build or run more than the command shows
+  (`requirement`, `editable`, `constraint`, `group`, `build-constraint`, `no-binary`,
+  `python`) stop the install; `proxy`, `cert` and `client-cert` skip resolution like an index.

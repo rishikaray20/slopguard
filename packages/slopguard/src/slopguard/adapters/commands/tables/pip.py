@@ -10,6 +10,10 @@ unknown one is an error (docs/verification/option-tables.md). Expanding prefixes
 union is safe for every listed version: a prefix unique in the union names the same option in
 that version or none at all (pip then errors), and a prefix ambiguous in the union is refused.
 The general options are accepted before and after the verb.
+
+Role ``resolution`` marks options that change which versions pip picks: resolver mode passes
+them on to its own dry run. ``source-build`` marks ``--no-binary``, which makes pip build
+sdists (and fetch their build backends) where resolver mode only resolves wheels.
 """
 
 from slopguard.adapters.commands.options import (
@@ -28,20 +32,21 @@ GENERAL = specs(
     --debug                   : flag
     --isolated                : flag      # ignores env and config: only narrows sources
     --require-virtualenv --require-venv : flag
-    --python                  : value     # re-runs pip under that interpreter
+    --python                  : forbidden # re-runs pip under that interpreter, which reads its
+                                          # own <prefix>/pip.ini (bypass review R1-r1-3)
     -v --verbose              : flag
     -V --version              : flag      # listed by 25.3 only
     -q --quiet                : flag
     --log --log-file --local-log : value
     --no-input                : flag
     --keyring-provider        : value
-    --proxy                   : value
+    --proxy                   : source    # a proxy can serve any package (R1-r1-5)
     --retries                 : value
     --timeout --default-timeout : value
     --exists-action           : value
     --trusted-host            : source    # trusts a (custom) host over plain http
-    --cert                    : value
-    --client-cert             : value
+    --cert                    : source    # replaces the trusted CA bundle (R1-r1-5)
+    --client-cert             : source    # only a private index asks for one
     --cache-dir               : value
     --no-cache-dir            : flag
     --disable-pip-version-check : flag
@@ -57,16 +62,16 @@ INSTALL_ONLY = specs(
     """
     -r --requirement          : value requirements
     -c --constraint           : value constraints
-    --build-constraint        : value
+    --build-constraint        : value build-constraints  # read like -c (R1-r1-6)
     --no-deps --no-dependencies : flag
-    --pre                     : flag
+    --pre                     : flag resolution
     -e --editable             : value editable
     --dry-run                 : flag
     -t --target               : target
-    --platform                : value
-    --python-version          : value
-    --implementation          : value
-    --abi                     : value
+    --platform                : value resolution
+    --python-version          : value resolution
+    --implementation          : value resolution
+    --abi                     : value resolution
     --user                    : target-flag
     --root                    : target
     --prefix                  : target
@@ -75,7 +80,7 @@ INSTALL_ONLY = specs(
     --upgrade-strategy        : value
     --force-reinstall         : flag
     -I --ignore-installed     : flag
-    --ignore-requires-python  : flag
+    --ignore-requires-python  : flag resolution
     --no-build-isolation      : flag
     --check-build-dependencies : flag
     --break-system-packages   : flag
@@ -84,7 +89,7 @@ INSTALL_ONLY = specs(
     --no-compile              : flag
     --no-warn-script-location : flag
     --no-warn-conflicts       : flag
-    --no-binary               : value
+    --no-binary               : value source-build  # builds sdists (R2-r1-6)
     --only-binary             : value
     --prefer-binary           : flag
     --require-hashes          : flag
@@ -101,10 +106,10 @@ INSTALL_ONLY = specs(
     --requirements-from-script : value input  # PEP 723 inline metadata, not read here
     --only-deps               : flag
     --no-require-hashes       : flag
-    --all-releases            : value
-    --only-final              : value
+    --all-releases            : value resolution
+    --only-final              : value resolution
     --refresh-package         : value
-    --uploaded-prior-to       : value
+    --uploaded-prior-to       : value resolution
     """
 )
 

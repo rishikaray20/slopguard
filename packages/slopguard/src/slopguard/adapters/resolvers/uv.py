@@ -1,10 +1,12 @@
 """uv resolver: ``uv pip compile --no-build`` on the names alone (resolvers.md RS27-RS40).
 
-The requirement names (never the user's files or project) go to ``uv pip compile`` on stdin, in
-an empty temporary directory, with ``--no-build`` so no build backend runs and ``--no-config`` so
-no project or user configuration applies (a configured index is reported by the fast parse
-and skips this step). ``uv add`` and ``uv lock`` are never run: they build the project itself
-(RS36). uv prints no download URLs here, so origins are unknown.
+The requirements as written (pins, extras, markers; never the user's files or project) go to
+``uv pip compile`` on stdin, in an empty temporary directory, with ``--no-build`` so no build
+backend runs and ``--no-config`` so no project or user configuration applies (a configured
+index is reported by the fast parse and skips this step). Resolution options (``--prerelease``,
+``--resolution``...) and ``-c`` constraint files are passed on (bypass review R2-r1-6).
+``uv add`` and ``uv lock`` are never run: they build the project itself (RS36). uv prints no
+download URLs here, so origins are unknown.
 """
 
 import re
@@ -16,9 +18,10 @@ from pathlib import Path
 from slopguard.adapters.resolvers.common import (
     attempts,
     every,
+    forwarded,
     network_down,
     package,
-    python_spec,
+    python_specs,
     skipped,
     split,
     unresolved_all,
@@ -36,7 +39,8 @@ from slopguard.ports.resolving import (
     Unresolved,
 )
 
-FLAGS = ("pip", "compile", "--no-build", "--no-header", "--no-annotate", "--no-config", "-")
+FLAGS = ("pip", "compile", "--no-build", "--no-header", "--no-annotate", "--no-config")
+STDIN = "-"  # the requirements come on stdin
 _PINNED = re.compile(r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)==(?P<version>[^\s;]+)\s*(?:;.*)?$")
 _MISSING = re.compile(r"Because ([A-Za-z0-9][A-Za-z0-9._-]*) was not found in the package registry")
 
@@ -57,8 +61,10 @@ class UvResolver:
         if program is None:
             return skipped(request.tool, "uv is not on PATH")
         refs, direct = split(requirements, self._pypi.id)
+        options = forwarded(request, "--constraints")
         with tempfile.TemporaryDirectory(prefix="slopguard-uv-") as work:
-            return attempts(_UvStep(self._runner, self._pypi, program, Path(work)), refs, direct)
+            step = _UvStep(self._runner, self._pypi, program, Path(work), options)
+            return attempts(step, refs, direct)
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +75,7 @@ class _UvStep:
     pypi: Ecosystem
     program: str
     work: Path
+    options: tuple[str, ...] = ()
     tool: str = "uv"
     without_names: bool = False
 
@@ -77,8 +84,9 @@ class _UvStep:
         return self.pypi.id
 
     def run(self, refs: Sequence[PackageRef]) -> ProcessResult:
-        stdin = "".join(f"{python_spec(r)}\n" for r in refs)
-        return self.runner.run([self.program, *FLAGS], self.work, stdin=stdin)
+        stdin = "".join(f"{spec}\n" for spec in python_specs(refs))
+        argv = [self.program, *FLAGS, *self.options, STDIN]
+        return self.runner.run(argv, self.work, stdin=stdin)
 
     def offline(self, result: ProcessResult) -> bool:
         return network_down(result.stderr)

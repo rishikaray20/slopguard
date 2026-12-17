@@ -226,6 +226,48 @@ below follows npm's own source (facts BN1-BN14 in docs/verification/resolvers.md
   refused (resolver: unresolved; fast parse: UNCHECKED); another download host is a SOURCE
   finding in the fast parse too.
 
+### Amendment 3, continued (bypass review round 1): pip and uv
+
+An adversarial review found inputs that the wrapper let through unchecked. The decisions for
+the pip and uv half (facts: docs/verification/option-tables.md BR1-BR8, resolvers.md
+RS41-RS43; regressions: `tests/unit/test_bypass_round1_pip.py`):
+
+- **R1-r1-2, `-r` files by name.** Every file given with a requirements role (`pip -r`, `uv pip
+  install -r`, `uv add -r`) is read as a pip requirements file whatever its name, so
+  `-r yarn.lock` is no longer read as a yarn lockfile that yields nothing. uv reads some names
+  in their own format (BR2): `pyproject.toml` keeps the pyproject parser, and other `.toml`,
+  `.py`, `setup.cfg` and `environment.yml` files are unchecked. Choosing a parser by name stays
+  for implicit project files only.
+- **R1-r1-3, `pip --python`.** Forbidden (exit 3): pip would re-run under that interpreter and
+  read its environment's own `pip.ini`. `PIP_PYTHON` and a `python` config key are unchecked.
+  `uv pip install --python` is unchanged; nothing was found to show that uv reads per
+  environment configuration, and this is recorded as an open point.
+- **R1-r1-5 (pip half), proxy and TLS trust.** pip `--proxy`, `--cert`, `--client-cert` (and
+  `--trusted-host`, already) and uv `--cert` change the package source: a warning, a block with
+  `--strict`, and no resolution. `PIP_PROXY`, `PIP_CERT`, `PIP_CLIENT_CERT`, `PIP_TRUSTED_HOST`
+  and the same keys in pip config files (or in `pip config list`) count too.
+- **R1-r1-6, build constraints.** `--build-constraint` (uv `-b`) files are read like `-c`:
+  they must exist, and option lines or direct references in them stop the install. A direct
+  reference in a `-c` file now stops it too (pip downloads constraint links, BR6).
+  `PIP_BUILD_CONSTRAINT`, a `build-constraint` config key, `UV_BUILD_CONSTRAINT` and
+  `UV_CONSTRAINT` are unchecked.
+- **R2-r1-1, specs dropped.** The resolver gets the requirements as written (pins, ranges,
+  extras, markers), not the name-only keys used for assessment. Conflicting specs make the
+  resolve fail, which leaves them unresolved (blocked by default). This lifts the amendment 2
+  limit on extras and markers. `PackageRef` now carries `extras` and `marker`.
+- **R2-r1-6, options dropped.** `InstallRequest` carries `resolver_options` (pip `--pre`,
+  `--platform`, `--python-version`...; uv `--pre`, `--prerelease`, `--resolution`,
+  `--exclude-newer`...) and the `-c` files, which the pip and uv resolvers pass on. This lifts
+  the amendment 2 limit on constraint files. `--no-binary` with any value but `:none:` (and uv
+  add's `--no-binary`, `--no-binary-package`, `PIP_NO_BINARY`, a `no-binary` config key) is
+  unchecked, exit 3. This is the fail-closed choice: marking only the named packages unresolved
+  would miss dependencies built under `:all:`. `--no-build-isolation` is left alone, because
+  it fetches nothing more.
+- **Known limits.** `uv add pkg>=2` against a project that pins `pkg<2` now fails to resolve
+  and blocks, where uv would replace the pin (a false positive, fail-closed). The uv resolver
+  still runs with `--no-config`, so `[tool.uv]` settings such as `override-dependencies`,
+  `constraint-dependencies` or `no-binary` in a project are not seen by it.
+
 ## Consequences
 
 - A blocked install leaves nothing installed and explains why on stderr.

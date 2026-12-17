@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Iterable, Sequence
+from pathlib import Path
 from typing import Protocol
 from urllib.parse import urlsplit
 
@@ -17,7 +18,7 @@ from slopguard.domain.package import (
     VersionSpec,
 )
 from slopguard.domain.text import sanitize_line
-from slopguard.ports.parsing import IssueKind, ParseIssue
+from slopguard.ports.parsing import InstallRequest, IssueKind, ParseIssue
 from slopguard.ports.resolving import (
     ProcessResult,
     Resolution,
@@ -174,5 +175,21 @@ def foreign(
 
 
 def python_spec(ref: PackageRef) -> str:
-    """``name`` plus its version specifier, as pip and uv read a requirement."""
-    return ref.name.value + (ref.spec.text if ref.spec else "")
+    """Return the requirement as written, ``name[extras]spec; marker``, as pip and uv read it."""
+    extras = f"[{','.join(ref.extras)}]" if ref.extras else ""
+    marker = f"; {ref.marker}" if ref.marker else ""
+    return ref.name.value + extras + (ref.spec.text if ref.spec else "") + marker
+
+
+def python_specs(refs: Iterable[PackageRef]) -> list[str]:
+    """Each distinct requirement once; specs that conflict are all kept (the tool then fails)."""
+    return list(dict.fromkeys(map(python_spec, refs)))
+
+
+def forwarded(request: InstallRequest, constraint_option: str) -> tuple[str, ...]:
+    """Return the request's resolution options and absolute constraint files, for a resolve.
+
+    Constraint files are passed only after the fast parse found no option line in them.
+    """
+    files = (f"{constraint_option}={Path(f).absolute()}" for f in request.constraint_files)
+    return (*request.resolver_options, *files)

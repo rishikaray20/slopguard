@@ -16,13 +16,18 @@ from slopguard.domain.package import (
 
 def encode_requirement(requirement: Requirement) -> dict[str, str | None]:
     if isinstance(requirement, PackageRef):
-        return {
+        encoded: dict[str, str | None] = {
             "kind": "registry",
             "ecosystem": str(requirement.name.ecosystem),
             "name": requirement.name.value,
             "spec": str(requirement.spec) if requirement.spec else None,
             "source": requirement.source.value,
         }
+        if requirement.extras:  # only when present: older records stay byte-identical
+            encoded["extras"] = ",".join(requirement.extras)
+        if requirement.marker:
+            encoded["marker"] = requirement.marker
+        return encoded
     return {
         "kind": requirement.kind.value,
         "ecosystem": str(requirement.ecosystem),
@@ -49,7 +54,13 @@ def decode_requirement(data: Mapping[str, object]) -> Requirement:
         if name is None:
             msg = "registry requirement without a name"
             raise DomainError(msg)
-        spec = data.get("spec")
-        return PackageRef(name, VersionSpec(spec) if isinstance(spec, str) else None, source)
+        spec, extras, marker = data.get("spec"), data.get("extras"), data.get("marker")
+        return PackageRef(
+            name,
+            VersionSpec(spec) if isinstance(spec, str) else None,
+            source,
+            tuple(extras.split(",")) if isinstance(extras, str) and extras else (),
+            marker if isinstance(marker, str) else None,
+        )
     kind = DirectKind(_text(data, "kind"))
     return DirectReference(ecosystem, kind, _text(data, "target"), source, name)

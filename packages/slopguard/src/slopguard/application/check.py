@@ -48,34 +48,56 @@ def line_of(text: str, needle: str) -> int:
 
 
 @dataclass
-class _Collected:
+class Collected:
+    """Requirements merged by package for assessment, and every one as written for a resolver."""
+
     by_requirement: dict[Requirement, list[Location]] = field(default_factory=dict)
     issues: list[ParseIssue] = field(default_factory=list)
+    originals: list[Requirement] = field(default_factory=list)
 
     def add(self, requirement: Requirement, location: Location) -> None:
-        self.by_requirement.setdefault(_key(requirement), []).append(location)
+        self.by_requirement.setdefault(key_of(requirement), []).append(location)
+        self.originals.append(requirement)
+
+    def read(self, path: str, text: str, parser: ManifestParser) -> None:
+        parsed = parser.parse(path, text)
+        self.issues.extend(parsed.issues)
+        for requirement in parsed.requirements:
+            needle = requirement.name.value if requirement.name else path
+            self.add(requirement, Location(path, line_of(text, needle)))
+
+    @property
+    def wanted(self) -> tuple[Requirement, ...]:
+        """Every requirement with its spec, extras and marker, duplicates dropped (in order)."""
+        return tuple(dict.fromkeys(self.originals))
 
 
-def _key(requirement: Requirement) -> Requirement:
+def key_of(requirement: Requirement) -> Requirement:
     """Merge the same package requested in several files (specs and sources may differ)."""
     if isinstance(requirement, PackageRef):
         return PackageRef(requirement.name, None, requirement.source)
     return requirement
 
 
-def collect(files: Mapping[str, str], parsers: Sequence[ManifestParser]) -> _Collected:
-    collected = _Collected()
+def collect(
+    files: Mapping[str, str], parsers: Sequence[ManifestParser], into: Collected | None = None
+) -> Collected:
+    """Read each file with the parser its name calls for."""
+    collected = Collected() if into is None else into
     for path, text in files.items():
         parser = next((p for p in parsers if p.handles(path)), None)
         if parser is None:
             collected.issues.append(ParseIssue(path, "not a recognised manifest or lockfile"))
-            continue
-        parsed = parser.parse(path, text)
-        collected.issues.extend(parsed.issues)
-        for requirement in parsed.requirements:
-            needle = requirement.name.value if requirement.name else path
-            collected.add(requirement, Location(path, line_of(text, needle)))
+        else:
+            collected.read(path, text, parser)
     return collected
+
+
+def collect_as(files: Mapping[str, str], parser: ManifestParser, into: Collected) -> Collected:
+    """Read every file with ``parser`` whatever its name (pip reads any ``-r`` file that way)."""
+    for path, text in files.items():
+        into.read(path, text, parser)
+    return into
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,7 +158,7 @@ class CheckService:
                 u.requirement,
                 decision,
                 (u.reason,),
-                tuple(requirements.get(u.requirement, (Location("resolver"),))),
+                tuple(requirements.get(key_of(u.requirement), (Location("resolver"),))),
                 FindingKind.UNRESOLVED,
             )
             for u in resolved.unresolved

@@ -57,9 +57,13 @@ class InstallRequest:
     """An install command understood as data: which tool, what it would install.
 
     ``manifest_files`` lists the files a ``pip install -r`` style request names explicitly:
-    each must be readable, or the request cannot be checked. ``optional_manifests`` are read
+    each must be readable, or the request cannot be checked. Those also in
+    ``requirement_files`` are read as pip requirements files whatever their name (pip reads
+    every ``-r`` file that way); the others by their name. ``optional_manifests`` are read
     only if present (``package.json`` and the lockfile for a bare ``npm install``).
-    ``constraint_files`` (``-c``) add no names but are read for options they may carry.
+    ``constraint_files`` (``-c``) and ``build_constraint_files`` add no names but are read for
+    options they may carry; constraint files and ``resolver_options`` (``--pre``,
+    ``--python-version``...) also change what the tool resolves, so resolver mode passes them on.
     """
 
     tool: str
@@ -69,6 +73,9 @@ class InstallRequest:
     issues: tuple[ParseIssue, ...] = field(default=())
     optional_manifests: tuple[str, ...] = field(default=())
     constraint_files: tuple[str, ...] = field(default=())
+    requirement_files: tuple[str, ...] = field(default=())
+    build_constraint_files: tuple[str, ...] = field(default=())
+    resolver_options: tuple[str, ...] = field(default=())
 
 
 class InstallCommandParser(Protocol):
