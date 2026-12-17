@@ -3,6 +3,7 @@
 import json
 import os
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -42,6 +43,13 @@ NPM_404 = (
     "https://registry.npmjs.org/zz-slopguard-probe-404 - Not found\n"
 )  # npm_notfound_lock_only.txt
 NPM_CONFIG = '{"registry": "https://registry.npmjs.org/", "replace-registry-host": "npmjs"}'
+PROBES = (FIXTURES / "bypass_round2_probes.txt").read_text(encoding="utf-8")
+
+
+def probe(section: str, stream: str = "stderr") -> str:
+    """Return the output recorded under ``## <section>.`` in bypass_round2_probes.txt."""
+    block = PROBES.split(f"\n## {section}. ", 1)[1].split("\n## ", 1)[0]
+    return block.split(f"{stream}:\n", 1)[1].split("\n\nstderr:\n", 1)[0]
 
 
 def ref(ecosystem: PyPIEcosystem | NpmEcosystem, name: str, spec: str | None = None) -> PackageRef:
@@ -140,7 +148,7 @@ def test_pip_rejects_direct_urls_in_the_report_and_flags_other_hosts() -> None:
 @pytest.mark.parametrize(
     "reply",
     [
-        failed("WARNING: Retrying ... NewConnectionError ... ERROR: No matching distribution"),
+        failed(probe("N1")),  # urllib3's retry warnings, then "No matching distribution"
         ProcessResult(-1, "", "timed out", timed_out=True),
     ],
 )
@@ -148,6 +156,22 @@ def test_pip_without_network_falls_back_to_parse_only(reply: ProcessResult) -> N
     resolution = pip_resolve(FakeRunner([ok(), reply], PIP), ref(PY, "idna"))
     assert resolution.status is ResolutionStatus.SKIPPED
     assert "could not reach" in resolution.notice
+
+
+def test_pip_without_retry_warnings_shows_no_network_and_fails_closed() -> None:
+    """``retries = 0`` leaves pip's failure without a sign of the network (probe N1b)."""
+    named = ref(PY, "zz-slopguard-probe-a")
+    resolution = pip_resolve(FakeRunner([ok(), failed(probe("N1b"))], PIP), named)
+    assert resolution.status is ResolutionStatus.RESOLVED
+    assert unresolved(resolution) == [("zz-slopguard-probe-a", NEEDS_BUILD)]
+
+
+@pytest.mark.parametrize("section", ["N2", "N3"])
+def test_uv_without_network_falls_back_to_parse_only(section: str) -> None:
+    runner = FakeRunner([ProcessResult(2, "", probe(section))], UV)
+    named = (ref(PY, "idna"),)
+    resolution = UvResolver(runner, PY).resolve(request("uv", *named), named)
+    assert resolution.status is ResolutionStatus.SKIPPED
 
 
 def test_resolvers_skip_when_the_tool_is_missing(tmp_path: Path) -> None:
@@ -285,15 +309,23 @@ def test_npm_not_found_names_are_unresolved_and_the_rest_resolve(tmp_path: Path)
     assert unresolved(resolution) == [("zz-slopguard-probe-404", NEEDS_BUILD)]
 
 
-def test_npm_offline_falls_back_and_git_dependencies_stay_unresolved(tmp_path: Path) -> None:
-    offline = FakeRunner(
-        [ok(NPM_CONFIG), failed("", '{"error": {"code": "ENOTFOUND"}}')], _npm_programs(tmp_path)
-    )
+@pytest.mark.parametrize(
+    "reply",
+    [
+        failed("", '{"error": {"code": "ENOTFOUND"}}'),
+        failed(probe("N4"), probe("N4", "stdout")),  # ECONNREFUSED, as --json prints it
+        failed(probe("N4")),  # no JSON answer: npm's own "npm error code" line
+    ],
+)
+def test_npm_without_network_falls_back(tmp_path: Path, reply: ProcessResult) -> None:
+    offline = FakeRunner([ok(NPM_CONFIG), reply], _npm_programs(tmp_path))
     named = (ref(JS, "ms"),)
-    assert (
-        NpmResolver(offline, JS, tmp_path).resolve(request("npm", *named), named).status
-        is ResolutionStatus.SKIPPED
-    )
+    resolution = NpmResolver(offline, JS, tmp_path).resolve(request("npm", *named), named)
+    assert resolution.status is ResolutionStatus.SKIPPED
+
+
+def test_npm_git_dependencies_stay_unresolved(tmp_path: Path) -> None:
+    named = (ref(JS, "ms"),)
     git = FakeRunner(
         [ok(NPM_CONFIG), failed("npm error code EALLOWGIT", '{"error": {"code": "EALLOWGIT"}}')],
         _npm_programs(tmp_path / "g"),
@@ -311,6 +343,38 @@ def test_npm_refuses_to_copy_an_unsafe_project_and_fails_closed(tmp_path: Path) 
     resolution = NpmResolver(runner, JS, project).resolve(request("npm", project=True), ())
     assert unresolved(resolution) == [("?", "npm: the project could not be copied")]
     assert len(runner.calls) == 1  # npm never ran on the unsafe copy
+
+
+def _installed_project(project: Path, *entries: str) -> None:
+    (project / "package.json").parent.mkdir(parents=True)
+    (project / "package.json").write_text('{"dependencies": {"express": "^4"}}', encoding="utf-8")
+    for entry in entries:
+        (project / "node_modules" / entry).mkdir(parents=True)
+
+
+@pytest.mark.parametrize(
+    ("entries", "lockfile", "argv"),
+    [
+        (("express",), '{"lockfileVersion": 3, "packages": {}}', ()),  # npm builds from the lock
+        (("express",), "{}", ("--package-lock",)),
+        ((".bin", ".cache", "@scope/.retired"), None, ()),  # dot entries are not packages
+    ],
+)
+def test_npm_resolves_when_node_modules_is_not_what_npm_builds_on(
+    tmp_path: Path, entries: tuple[str, ...], lockfile: str | None, argv: tuple[str, ...]
+) -> None:
+    """Round 2 (R2-r2-2) fails closed only when npm would build on installed packages."""
+    project = tmp_path / "p"
+    _installed_project(project, *entries)
+    if lockfile is not None:
+        (project / "package-lock.json").write_text(lockfile, encoding="utf-8")
+    hidden = project / "node_modules" / ".package-lock.json"
+    hidden.write_text('{"lockfileVersion": 3, "packages": {}}', encoding="utf-8")
+    express = {"node_modules/express": LOCK["node_modules/express"]}
+    runner = FakeRunner([ok(NPM_CONFIG), _lockfile(express)], _npm_programs(tmp_path))
+    install = replace(request("npm", project=True), resolver_options=argv)
+    resolution = NpmResolver(runner, JS, project).resolve(install, ())
+    assert names(resolution) == ["express"]
 
 
 def test_a_failed_bare_install_is_unresolved_not_silently_clean(tmp_path: Path) -> None:

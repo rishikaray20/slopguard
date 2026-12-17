@@ -318,7 +318,7 @@ def _resolve(
     issues: "Sequence[ParseIssue]",
 ) -> "ResolvedInstall":
     """Ask the package manager what it would install (resolver mode), unless that is moot."""
-    from slopguard.application.install import ResolvedInstall, skipped  # noqa: PLC0415
+    from slopguard.application.install import ResolvedInstall, skipped, strict  # noqa: PLC0415
     from slopguard.bootstrap.resolving import install_resolution  # noqa: PLC0415
     from slopguard.domain.text import sanitize_line  # noqa: PLC0415
     from slopguard.ports.parsing import IssueKind  # noqa: PLC0415
@@ -331,6 +331,7 @@ def _resolve(
     else:
         resolution = install_resolution(Path.cwd())
         resolved = resolution.resolve(request, requirements, issues, collected.wanted)
+        resolved = strict(resolved, issues) if args.strict else resolved
     if resolved.notice:
         sys.stderr.write(
             f"slopguard: resolver mode skipped ({sanitize_line(resolved.notice, 160)}); "

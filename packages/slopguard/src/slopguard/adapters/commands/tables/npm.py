@@ -269,8 +269,8 @@ CONFIG = specs(
     --no-pack-destination          : flag
     --package                      : value package
     --no-package                   : flag
-    --package-lock                 : flag
-    --no-package-lock              : flag
+    --package-lock                 : flag resolution
+    --no-package-lock              : flag resolution
     --package-lock-only            : flag
     --no-package-lock-only         : flag
     --packages                     : value
@@ -345,8 +345,8 @@ CONFIG = specs(
     --no-searchopts                : flag
     --searchstaleness              : value
     --no-searchstaleness           : flag
-    --shrinkwrap                   : flag
-    --no-shrinkwrap                : flag
+    --shrinkwrap                   : flag resolution
+    --no-shrinkwrap                : flag resolution
     --sign-git-commit              : flag
     --no-sign-git-commit           : flag
     --sign-git-tag                 : flag

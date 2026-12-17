@@ -13,6 +13,10 @@ as npm finds ``Package.json`` on Windows. Local folder dependencies inside the p
 copied too. A symlinked package.json, two manifests whose names differ only in case, too many
 files or folders, a linked folder the walk would enter, or a workspace pattern that leaves the
 project makes the copy unsafe, and resolution then fails closed.
+
+The copy never holds node_modules. npm reads that tree only when it has no lockfile to build
+from (arborist ``loadActual``), so the resolver also tells whether npm would load a lockfile
+and whether node_modules holds a package (bypass review R2-r2-2).
 """
 
 import json
@@ -27,6 +31,8 @@ from slopguard.adapters.parsing.npm_spec import spec_kind
 from slopguard.domain.package import DirectKind
 
 PROJECT_FILES = ("package.json", "package-lock.json", "npm-shrinkwrap.json", ".npmrc")
+LOCKFILES = ("npm-shrinkwrap.json", "package-lock.json")  # in the order npm reads them
+_BOM = "\ufeff"  # npm's JSON reader drops a leading byte order mark
 MANIFEST = "package.json"
 MAX_FILE_BYTES = 8 * 1024 * 1024
 MAX_MEMBERS = 500  # package.json files below the root
@@ -74,6 +80,68 @@ def copy_project(project: Path, work: Path) -> list[str] | None:
     if members is None or not _copy_files(project, work, tuple(members)):
         return None
     return _LocalTargets(project, work).add([MANIFEST, *members])
+
+
+def lockfile_loads(project: Path) -> bool:
+    """Tell whether npm would build its ideal tree from a lockfile (resolvers.md BN24).
+
+    arborist reads npm-shrinkwrap.json if it is not empty, else package-lock.json; one that
+    does not parse leaves npm with no lockfile. Anything but a JSON object (a merge conflict
+    npm would mend, invalid UTF-8) counts as none here, which is stricter than npm.
+    """
+    for name in LOCKFILES:
+        text = _lock_text(project / name)
+        if text is None:
+            return False
+        if text:
+            return _is_json_object(text.removeprefix(_BOM))
+    return False
+
+
+def _lock_text(path: Path) -> str | None:
+    """Return a lockfile's text, '' when there is none, None when it cannot be read."""
+    if not path.exists():
+        return ""
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return None
+
+
+def _is_json_object(text: str) -> bool:
+    try:
+        return isinstance(json.loads(text), dict)
+    except (ValueError, RecursionError):
+        return False
+
+
+def installed_tree(project: Path, manifests: Sequence[str]) -> bool:
+    """Tell whether a node_modules folder npm's actual tree reads holds a package (BN25).
+
+    Without a lockfile, arborist ``loadActual`` reads node_modules beside the root and each
+    workspace member or linked folder, every entry except names starting with a dot (also
+    inside a scope folder). An unreadable node_modules counts (fail closed).
+    """
+    folders = {project, *((project / m).parent for m in manifests)}
+    return any(_holds_packages(folder / "node_modules") for folder in folders)
+
+
+def _holds_packages(folder: Path, *, scope: bool = False) -> bool:
+    if not folder.is_dir():
+        return False
+    try:
+        entries = list(os.scandir(folder))
+    except OSError:
+        return True
+    return any(_is_package_entry(e, scope=scope) for e in entries)
+
+
+def _is_package_entry(entry: os.DirEntry[str], *, scope: bool) -> bool:
+    if entry.name.startswith("."):
+        return False
+    if scope or not entry.name.startswith("@"):
+        return True
+    return _holds_packages(Path(entry.path), scope=True)
 
 
 def _copy_files(project: Path, work: Path, names: tuple[str, ...]) -> bool:

@@ -19,7 +19,6 @@ from slopguard.adapters.resolvers.common import (
     attempts,
     every,
     forwarded,
-    network_down,
     package,
     python_specs,
     skipped,
@@ -43,6 +42,14 @@ FLAGS = ("pip", "compile", "--no-build", "--no-header", "--no-annotate", "--no-c
 STDIN = "-"  # the requirements come on stdin
 _PINNED = re.compile(r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)==(?P<version>[^\s;]+)\s*(?:;.*)?$")
 _MISSING = re.compile(r"Because ([A-Za-z0-9][A-Za-z0-9._-]*) was not found in the package registry")
+# uv's own sign of a connection failure (resolvers.md RS47): an error or cause line that is one
+# of reqwest's or hyper's transport errors. Requirement text never starts such a line (RS48).
+_NETWORK = re.compile(
+    r"^\s*(?:error|cause|Caused by): (?:Request failed after \d+ retries|error sending request "
+    r"for url|client error \(Connect\)|tcp connect error|dns error|failed to lookup address "
+    r"information|operation timed out)",
+    re.MULTILINE,
+)
 
 
 class UvResolver:
@@ -89,7 +96,7 @@ class _UvStep:
         return self.runner.run(argv, self.work, stdin=stdin)
 
     def offline(self, result: ProcessResult) -> bool:
-        return network_down(result.stderr)
+        return _NETWORK.search(result.stderr) is not None
 
     def missing(self, result: ProcessResult, refs: Sequence[PackageRef]) -> list[PackageRef]:
         names = {self.pypi.normalise(n) for n in _MISSING.findall(result.stderr)}

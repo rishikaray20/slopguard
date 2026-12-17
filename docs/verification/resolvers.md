@@ -401,3 +401,54 @@ Decisions taken in code (ADR 0008 amendment 3, re-check):
 
 Decisions (ADR 0008 amendment 3, second re-check): the resolver reads an entry's install source as `resolved`, or else a `version` that is a path or git spec (`npm_lock.install_source`), so such entries are unresolved (DIRECT) like an off-registry `resolved`. The workspace walk enters every dot-folder when any pattern segment is a glob holding a dot anywhere, not only at its start.
 
+
+## Bypass review round 2 (2026-12-17)
+
+Facts behind the fixes for findings R2-r2-1 (a network word in a warning) and R2-r2-2 (npm and
+node_modules). Sources: pip 26.3.1 in the repository venv
+(`.venv/Lib/site-packages/pip/`), npm 11.9.0's bundled packages (paths relative to
+`C:/Program Files/nodejs/node_modules/npm/node_modules/`), uv 0.13.16, and offline probes with
+fake `zz-slopguard-probe-*` names recorded in `fixtures/resolvers/bypass_round2_probes.txt`
+(N1-N5): the index or registry was `127.0.0.1:9` (refused) or `10.255.255.1` (unroutable), and
+npm ran `--offline` with a fresh cache. Nothing was installed. Regressions:
+`tests/unit/test_bypass_round2_npm.py`.
+
+| ID | Fact | Status | Source |
+|---|---|---|---|
+| RS47 | When the index cannot be reached, each tool says so in its own failure lines. pip: urllib3's `WARNING: Retrying (Retry(total=N, ...)) after connection broken by '<NewConnectionError\|ConnectTimeoutError\|ReadTimeoutError\|NameResolutionError\|ProxyError\|SSLError\|ProtocolError>(...)'` once per retry (pip sets its vendored loggers to DEBUG under `--quiet`, so the warnings show), then `ERROR: No matching distribution found for X`; a failed download ends with `ERROR: Could not install packages due to an OSError: HTTPSConnectionPool(...)`. uv: `error: Request failed after 3 retries` with `cause:` lines `error sending request for url (...)`, `client error (Connect)`, `tcp connect error` or `operation timed out` (older uv writes `Caused by:`). npm: `--json` prints `{"error": {"code": "ECONNREFUSED", ...}}` on stdout and `npm error code ECONNREFUSED` heads stderr | **VERIFIED** | probes N1-N4; pip `_internal/utils/logging.py:312` (`vendored_log_level`), `_internal/index/collector.py:298-381` (fetch failures logged at debug), `_vendor/urllib3/connectionpool.py:875` |
+| RS48 | Text an install controls reaches the tools' stderr only inside a line, after the tool's own words: pip warns `WARNING: <name> <version> does not provide the extra '<extra>'` and uv `warning: The package ... does not have an extra named ...` on a run that **succeeded** (exit 0, full output); pip's `Could not find a version that satisfies the requirement <req>` shows the name and spec but not extras or markers; npm warns `npm warn Unknown project config "<key>"` for every unknown `.npmrc` key on every run. Names, extras, markers and specs reach the tools without line breaks (`PackageRef` and `VersionSpec` refuse control characters), so none of it can start a line | **VERIFIED** | finding R2-r2-1 and its verification (pip 25.3 and 26.3.1, uv 0.13.16, npm 11.9.0 probes); probe N1; `domain/package.py` |
+| RS49 | With `retries = 0` (pip config or `--retries 0`) a pip run without network prints no retry warning, only `Could not find a version` / `No matching distribution`: nothing then tells it from a missing package | **VERIFIED** | probe N1b |
+| BN23 | `buildIdealTree` loads the actual tree (`loadActual`) when no lockfile was loaded (`!root.meta.loadedFromDisk`, not global, not `update --all`), keeps every installed package whose version satisfies its edge, and queues every node with a missing or invalid edge, so npm fetches the dependencies declared in an installed package's own package.json | **VERIFIED** | `@npmcli/arborist/lib/arborist/build-ideal-tree.js:303-347`; probe N5 (`no-lock`: npm wants `-evil`) |
+| BN24 | A lockfile is loaded (`loadedFromDisk`) when the text of npm-shrinkwrap.json, or if that is empty or missing package-lock.json, is not empty and parses (parse-conflict-json, which drops a BOM and mends merge conflicts). An empty file, `{`, `null`, or a bad npm-shrinkwrap.json beside a good package-lock.json leave npm with no lockfile, so it builds on node_modules; `[]`, `1` and `{}` load | **VERIFIED** | `@npmcli/arborist/lib/shrinkwrap.js:384-395` (`loadFiles`), `:425-478` (`load`); probe N5 |
+| BN25 | `loadActual` lists `node_modules` of the root, of each workspace member and of each link target (`#loadFSTree`), and skips names starting with a dot, also inside a scope (`/^(@[^/]+\/)?\./`). The hidden lockfile `node_modules/.package-lock.json` is read only there, and only if it is newer than every folder and every entry it lists is on disk; then the installed packages' data comes from it instead of their package.json. Alone (no package folder) it is rejected and changes nothing | **VERIFIED** | `arborist/load-actual.js:114-200`, `:337-353`; `shrinkwrap.js:130-180` (`assertNoNewer`); probe N5 (`hidden-only-*`, `only-dot-and-bin`) |
+| BN26 | `package-lock=false` (config, `npm_config_package_lock`, `--no-package-lock`) makes arborist ignore the lockfile (`usePackageLock` false: `Shrinkwrap.reset`, then `loadActual`). `shrinkwrap` is the old name and sets `package-lock`. `--package-lock-only` forces `packageLock` true, so the resolver's own run always reads the lockfile, and `npm ci` always uses it | **VERIFIED** (source reading) | `@npmcli/config/lib/definitions/definitions.js:1519-1550,2094-2105`; `arborist/index.js:119`; `build-ideal-tree.js:284-299`; `lib/commands/ci.js:43` |
+| BN27 | With a lockfile loaded, the ideal tree comes from the lockfile (`loadVirtual`), not from the installed packages' manifests: npm wanted nothing from a planted dependency; an old lockfile is filled in from the registry (`#inflateAncientLockfile`, `pacote.manifest`), not from disk | **VERIFIED** | probe N5 (`valid-lock`); `build-ideal-tree.js:673-750` |
+
+### Decisions taken in code (bypass round 2)
+
+- **A run is offline only if it failed** (R2-r2-1, RS47, RS48). `common._attempt` reads a run
+  that exited 0 with its whole output, whatever its warnings say. Only a timeout, or a non-zero
+  exit whose stderr holds the tool's own connection-failure line, skips resolution: pip's retry
+  warning or download OSError, uv's `error:`/`cause:`/`Caused by:` transport lines, and for npm
+  the `--json` error code (one of ENOTFOUND, ECONNREFUSED, ETIMEDOUT, EAI_AGAIN, ECONNRESET),
+  or `npm error code X` when there is no JSON answer. Each pattern is anchored at the start of
+  a line. Free-text words (`getaddrinfo`, `dns error`, `Failed to fetch`) no longer count.
+  Changes: an HTTP 5xx from the index (uv `Failed to fetch` without a transport error) and pip
+  with `retries = 0` (RS49) now fail closed (unresolved, blocked by default) instead of falling
+  back; ENOTCACHED stays a failure.
+- **`--strict` and a skipped resolution** (R2-r2-1). Under `--strict` a resolution skipped for
+  any reason other than `--offline` or `--parse-only` (no network, a timeout, the tool not on
+  PATH, no resolver for yarn or pnpm) adds an UNCHECKED issue, so the install stops (exit 3).
+  A skip caused by a package source already blocks under `--strict` (exit 1) and adds nothing.
+  Without `--strict` the fallback and its notice stay.
+- **npm and node_modules** (R2-r2-2, BN23-BN27). When the install reads the project and npm
+  would not build from a lockfile (none that loads, BN24, or `package-lock`/`shrinkwrap` off in
+  npm's configuration or on the command line, BN26) while a `node_modules` folder npm reads
+  (the root's, a workspace member's, a copied local folder's) holds an entry not starting with
+  a dot (BN25), the resolver runs nothing and leaves every requirement, or the project,
+  unresolved: "npm would build on the installed node_modules tree, which slopguard does not
+  read; add a lockfile or remove node_modules". Mirroring the tree into the copy was rejected:
+  the hidden lockfile and every installed manifest would have to be copied and capped, and npm
+  would then read attacker-written metadata anyway. The lockfile test is stricter than npm (only
+  a JSON object counts, as UTF-8). A loaded lockfile is trusted to make npm ignore the installed
+  manifests (BN27).
