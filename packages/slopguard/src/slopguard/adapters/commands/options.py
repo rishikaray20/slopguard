@@ -19,7 +19,7 @@ read as a flag, so the next token is checked as a package (the safe direction).
 
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from slopguard.ports.parsing import IssueKind, ParseIssue
@@ -363,11 +363,7 @@ def find_verb(tokens: Sequence[str], table: OptionTable) -> tuple[int | None, Pa
 
 
 def _stopping(table: OptionTable) -> Syntax:
-    s = table.syntax
-    return Syntax(
-        s.abbreviation, s.combined_short, s.short_attached_value, s.single_dash_long,
-        s.flag_values, stop_at_positional=True,
-    )  # fmt: skip
+    return replace(table.syntax, stop_at_positional=True)
 
 
 def option_issues(
