@@ -10,6 +10,9 @@ unknown one is an error (docs/verification/option-tables.md). Expanding prefixes
 union is safe for every listed version: a prefix unique in the union names the same option in
 that version or none at all (pip then errors), and a prefix ambiguous in the union is refused.
 The general options are accepted before and after the verb.
+
+Role ``source-build`` marks ``--no-binary``, which makes pip build sdists (and fetch their
+build backends) where resolver mode only resolves wheels.
 """
 
 from slopguard.adapters.commands.options import (
@@ -28,20 +31,21 @@ GENERAL = specs(
     --debug                   : flag
     --isolated                : flag      # ignores env and config: only narrows sources
     --require-virtualenv --require-venv : flag
-    --python                  : value     # re-runs pip under that interpreter
+    --python                  : forbidden # re-runs pip under that interpreter, which reads its
+                                          # own <prefix>/pip.ini (bypass review R1-r1-3)
     -v --verbose              : flag
     -V --version              : flag      # listed by 25.3 only
     -q --quiet                : flag
     --log --log-file --local-log : value
     --no-input                : flag
     --keyring-provider        : value
-    --proxy                   : value
+    --proxy                   : source    # a proxy can serve any package (R1-r1-5)
     --retries                 : value
     --timeout --default-timeout : value
     --exists-action           : value
     --trusted-host            : source    # trusts a (custom) host over plain http
-    --cert                    : value
-    --client-cert             : value
+    --cert                    : source    # replaces the trusted CA bundle (R1-r1-5)
+    --client-cert             : source    # only a private index asks for one
     --cache-dir               : value
     --no-cache-dir            : flag
     --disable-pip-version-check : flag
@@ -57,7 +61,7 @@ INSTALL_ONLY = specs(
     """
     -r --requirement          : value requirements
     -c --constraint           : value constraints
-    --build-constraint        : value
+    --build-constraint        : value build-constraints  # read like -c (R1-r1-6)
     --no-deps --no-dependencies : flag
     --pre                     : flag
     -e --editable             : value editable
@@ -84,7 +88,7 @@ INSTALL_ONLY = specs(
     --no-compile              : flag
     --no-warn-script-location : flag
     --no-warn-conflicts       : flag
-    --no-binary               : value
+    --no-binary               : value source-build  # builds sdists (R2-r1-6)
     --only-binary             : value
     --prefer-binary           : flag
     --require-hashes          : flag

@@ -80,10 +80,10 @@ PIP_INSTALL_ONLY = specs(
     -c --constraints --constraint : value constraints
     --overrides --override    : source    # an override can replace a package's source URL
     --excludes --exclude      : value
-    -b --build-constraints --build-constraint : value
+    -b --build-constraints --build-constraint : value build-constraints
     --extra                   : value
     --all-extras              : flag
-    --cert                    : value
+    --cert                    : source    # replaces the trusted CA bundle (R1-r1-5)
     --group                   : value group
     --no-deps                 : flag
     --require-hashes          : flag
@@ -93,7 +93,7 @@ PIP_INSTALL_ONLY = specs(
     --no-break-system-packages : flag
     -t --target               : target
     --prefix                  : target
-    --no-binary               : value
+    --no-binary               : value source-build
     --only-binary             : value
     --python-version          : value
     --python-platform         : value
@@ -137,8 +137,8 @@ ADD_ONLY = specs(
     --no-install-local        : flag
     --no-install-package      : value
     --no-build-package        : value
-    --no-binary               : flag
-    --no-binary-package       : value
+    --no-binary               : flag source-build
+    --no-binary-package       : value source-build
     --no-require-build-hashes : flag
     -p --python               : value     # the interpreter used to resolve and sync
     """

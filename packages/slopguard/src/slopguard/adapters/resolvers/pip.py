@@ -3,9 +3,10 @@
 Only registry names are passed (never the user's requirement files, which may re-enable
 sdists: RS13), with ``--only-binary :all:`` so no build backend runs for index packages (RS6)
 and ``--ignore-installed`` so the whole set is reported (RS1). Direct references are never
-resolved: pip would build them even with ``--only-binary`` (RS7, RS8). A non-default index in
-pip's own configuration (``pip config list``, RS16) skips resolution, because wheels from other
-indexes may carry direct-URL dependencies that pip would build (RS9).
+resolved: pip would build them even with ``--only-binary`` (RS7, RS8). A non-default index,
+proxy or CA bundle in pip's own configuration (``pip config list``, RS16) skips resolution,
+because wheels from other indexes may carry direct-URL dependencies that pip would build (RS9);
+a setting that makes pip read or build more than the command shows stops the install.
 """
 
 import json
@@ -48,7 +49,14 @@ FLAGS = (
 )  # fmt: skip
 # Keys of ``pip config list`` (``<variant>.<key>='<value>'``) that change where packages come from.
 _SOURCE_KEYS = frozenset(
-    {"index-url", "extra-index-url", "find-links", "no-index", "trusted-host", "pypi-url"}
+    {
+        "index-url", "extra-index-url", "find-links", "no-index", "trusted-host", "pypi-url",
+        "proxy", "cert", "client-cert",
+    }
+)  # fmt: skip
+# Keys that make pip read, build or run more than the command shows (bypass review round 1).
+_UNCHECKED_KEYS = frozenset(
+    {"requirement", "editable", "constraint", "group", "build-constraint", "no-binary", "python"}
 )
 _CONFIG_LINE = re.compile(r"^[\w:.-]*?\.(?P<key>[a-z-]+)=", re.MULTILINE)
 _MISSING = re.compile(r"No matching distribution found for ([A-Za-z0-9][A-Za-z0-9._-]*)")
@@ -69,18 +77,23 @@ class PipResolver:
         program = self._runner.which(request.tool)
         if program is None:
             return skipped(request.tool, f"{request.tool} is not on PATH")
-        configured = self._configured_sources(program)
+        configured = self._configured(program)
         if configured:
-            return skipped(request.tool, "pip's configuration sets a package index", configured)
+            return skipped(request.tool, "pip's configuration sets a package source", configured)
         refs, direct = split(requirements, self._pypi.id)
         with tempfile.TemporaryDirectory(prefix="slopguard-pip-") as work:
             return attempts(_PipStep(self._runner, self._pypi, program, Path(work)), refs, direct)
 
-    def _configured_sources(self, program: str) -> list[ParseIssue]:
+    def _configured(self, program: str) -> list[ParseIssue]:
         with tempfile.TemporaryDirectory(prefix="slopguard-pip-") as work:
             result = self._runner.run([program, "config", "list"], Path(work))
-        keys = sorted({m["key"] for m in _CONFIG_LINE.finditer(result.stdout)} & _SOURCE_KEYS)
-        return [source_issue(f"pip configuration sets {key}") for key in keys]
+        keys = {m["key"] for m in _CONFIG_LINE.finditer(result.stdout)}
+        sources = [source_issue(f"pip configuration sets {k}") for k in sorted(keys & _SOURCE_KEYS)]
+        unchecked = [
+            ParseIssue("resolver", f"pip configuration sets {k}; it is not checked")
+            for k in sorted(keys & _UNCHECKED_KEYS)
+        ]
+        return [*sources, *unchecked]
 
 
 @dataclass(frozen=True, slots=True)

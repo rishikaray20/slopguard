@@ -6,6 +6,7 @@ anything the tables do not know is an issue, never guessed.
 
 import re
 from collections.abc import Sequence
+from pathlib import PurePath
 
 from slopguard.adapters.commands.options import (
     Occurrence,
@@ -30,6 +31,12 @@ _PYTHON = re.compile(r"^(?:python|py)(?:3(?:\.\d+)?)?$")
 # ``uv add`` also syncs the whole project, so its manifests are read when present.
 UV_PROJECT = ("pyproject.toml", "uv.lock")
 PROJECT_ISSUE = "the command works on another project or workspace member, which is not read"
+SOURCE_BUILD_ISSUE = "forces source builds, whose build steps resolver mode cannot check"
+_NO_BINARY_NONE = frozenset({":none:"})
+# uv picks the format of a ``-r`` file by its name (pyproject.toml, any other .toml as pylock,
+# setup.py/.cfg, .py scripts, environment.yml); every other name is a requirements file. pip
+# reads every ``-r`` file as a requirements file (docs/verification/option-tables.md, BR1-BR2).
+_UV_OWN_FORMAT = re.compile(r"(?:\.toml|\.py|^setup\.cfg|^environment\.yml)$", re.IGNORECASE)
 
 
 def _after_verb(
@@ -81,16 +88,33 @@ def _group_manifests(parsed: Sequence[ParsedArgs]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(g.rpartition(":")[0] or "pyproject.toml" for g in groups))
 
 
+def _forces_build(occurrence: Occurrence) -> bool:
+    """``--no-binary`` with anything but ``:none:`` (uv add's flag form always)."""
+    spec = occurrence.spec
+    if spec.role is not Role.SOURCE_BUILD:
+        return False
+    return not spec.takes_value or set((occurrence.value or "").split(",")) != _NO_BINARY_NONE
+
+
 def _describe(occurrence: Occurrence) -> ParseIssue | None:
     spec = occurrence.spec
     moved = spec.role in {Role.PROJECT, Role.WORKSPACE}
     if spec.kind is OptionKind.TARGET and moved:
         return ParseIssue("argv", f"{PROJECT_ISSUE} ({occurrence.typed})")
+    if _forces_build(occurrence):
+        return ParseIssue("argv", f"{occurrence.typed} {SOURCE_BUILD_ISSUE}")
     return None
 
 
 def _values(parsed: Sequence[ParsedArgs], role: Role) -> tuple[str, ...]:
     return tuple(v for p in parsed for v in p.values(role))
+
+
+def _requirement_files(tool: str, paths: Sequence[str]) -> tuple[str, ...]:
+    """Return the ``-r`` files the tool reads as requirements files whatever their name."""
+    if tool == "pip":
+        return tuple(paths)
+    return tuple(p for p in paths if not _UV_OWN_FORMAT.search(PurePath(p).name))
 
 
 class PipCommandParser:
@@ -125,15 +149,18 @@ class PipCommandParser:
         named = self._named(every[-1])
         parsed = named + self._editables(every)
         adding = table is UV_ADD
+        files = _values(every, Role.REQUIREMENTS)
         return InstallRequest(
             tool=tool,
             ecosystem=self._pypi.id,
             requirements=tuple(p for p in parsed if not isinstance(p, ParseIssue)),
-            manifest_files=_values(every, Role.REQUIREMENTS) + _group_manifests(every),
+            manifest_files=files + _group_manifests(every),
             issues=_issues(parsed, every),
             # ``uv add`` also syncs the project; with no package it is a usage error in uv.
             optional_manifests=UV_PROJECT if adding and named else (),
             constraint_files=_values(every, Role.CONSTRAINTS),
+            requirement_files=_requirement_files(tool, files),
+            build_constraint_files=_values(every, Role.BUILD_CONSTRAINTS),
         )
 
 

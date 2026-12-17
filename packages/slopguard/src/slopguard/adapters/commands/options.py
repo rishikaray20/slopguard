@@ -39,6 +39,8 @@ class Role(StrEnum):
     NONE = "none"
     REQUIREMENTS = "requirements"  # a requirements file to read and check
     CONSTRAINTS = "constraints"  # a constraints file: read for options, adds no names
+    BUILD_CONSTRAINTS = "build-constraints"  # like constraints, but only for build deps
+    SOURCE_BUILD = "source-build"  # forces source builds (``--no-binary``): not checkable
     EDITABLE = "editable"  # a local path or URL installed in editable mode
     PACKAGE = "package"  # a package spec (npm exec --package)
     GROUP = "group"  # a dependency group, ``[path:]name``

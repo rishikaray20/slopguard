@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, NoReturn
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from slopguard.application.check import Resolved
+    from slopguard.application.check import Collected, Resolved
     from slopguard.application.install import ResolvedInstall
     from slopguard.bootstrap.cli import CliOptions
     from slopguard.domain.names import PackageName
@@ -203,7 +203,7 @@ def _guard_install(args: argparse.Namespace) -> int:
     refusal = _option_refusal(args, request)
     if refusal is not None:
         return refusal
-    named = (*request.manifest_files, *request.constraint_files)
+    named = (*request.manifest_files, *_constraint_files(request))
     if missing := [m for m in named if not _local_file(m)]:
         return _refuse(f"cannot read {missing[0]!r} as a local file")
     report, issues = _check_install(args, request)
@@ -267,38 +267,48 @@ def _parse_install(argv: Sequence[str]) -> "InstallRequest | None":
     return next((r for c in parsers().commands if (r := c.parse(argv)) is not None), None)
 
 
-def _check_install(
-    args: argparse.Namespace, request: "InstallRequest"
-) -> "tuple[CheckReport, list[ParseIssue]]":
-    """Assess what the install would fetch: argv, named files and present optional files."""
-    from slopguard.adapters.commands.index_config import index_overrides  # noqa: PLC0415
+def _collect_install(request: "InstallRequest") -> "tuple[Collected, list[str]]":
+    """Read argv, named files and present optional files; return them and the files read."""
     from slopguard.adapters.commands.project import (  # noqa: PLC0415
         implicit_files,
         local_project_files,
     )
     from slopguard.application import check  # noqa: PLC0415
-    from slopguard.bootstrap.cli import parsers  # noqa: PLC0415
-    from slopguard.ports.parsing import IssueKind  # noqa: PLC0415
+    from slopguard.bootstrap.cli import constraints_parser, parsers  # noqa: PLC0415
     from slopguard.ports.report import Location  # noqa: PLC0415
 
     implicit = implicit_files(request.optional_manifests, Path.cwd())
     local = local_project_files(request.requirements, Path.cwd())
-    manifests = list(dict.fromkeys([*request.manifest_files, *implicit.paths, *local.paths]))
+    named = [*request.manifest_files, *implicit.paths, *local.paths]
+    manifests = list(dict.fromkeys(m for m in named if m not in request.requirement_files))
     collected = check.collect(_read(manifests), parsers().manifests)
+    collected.issues += [*implicit.issues, *local.issues]
+    # pip reads every -r file as a requirements file, whatever its name (bypass R1-r1-2).
+    check.collect_as(_read(request.requirement_files), constraints_parser(), collected)
     for requirement in request.requirements:
         collected.add(requirement, Location("command line"))
+    return collected, [*request.requirement_files, *manifests]
+
+
+def _check_install(
+    args: argparse.Namespace, request: "InstallRequest"
+) -> "tuple[CheckReport, list[ParseIssue]]":
+    """Assess what the install would fetch: argv, named files and present optional files."""
+    from slopguard.adapters.commands.index_config import index_overrides  # noqa: PLC0415
+    from slopguard.application import check  # noqa: PLC0415
+    from slopguard.ports.parsing import IssueKind  # noqa: PLC0415
+
+    collected, files = _collect_install(request)
     issues = [
         *(i for i in request.issues if i.kind is not IssueKind.UNKNOWN_OPTION),
-        *implicit.issues,
-        *local.issues,
         *collected.issues,
-        *_constraint_issues(request.constraint_files),
+        *_constraint_issues(_constraint_files(request)),
         *index_overrides(request.tool),
     ]
     resolved = _resolve(args, request, collected.by_requirement, issues)
     issues += resolved.issues
     found = check.Resolved(resolved.transitive, resolved.unresolved)
-    return _run(_assess(args, manifests, resolved.requirements, issues, None, found)), issues
+    return _run(_assess(args, files, resolved.requirements, issues, None, found)), issues
 
 
 def _resolve(
@@ -327,12 +337,28 @@ def _resolve(
     return resolved
 
 
+def _constraint_files(request: "InstallRequest") -> "tuple[str, ...]":
+    """``-c`` and ``--build-constraint`` files: read alike (bypass R1-r1-6)."""
+    return (*request.constraint_files, *request.build_constraint_files)
+
+
+_DIRECT_CONSTRAINT = "a direct reference in a constraints file: the tool may download it"
+
+
 def _constraint_issues(paths: "Sequence[str]") -> "list[ParseIssue]":
-    """Constraint files add no names, but may carry options (an index) pip would apply."""
+    """Constraint files add no names, but may carry options (an index) or URLs pip would use."""
     from slopguard.bootstrap.cli import constraints_parser  # noqa: PLC0415
+    from slopguard.domain.package import DirectReference  # noqa: PLC0415
+    from slopguard.ports.parsing import ParseIssue  # noqa: PLC0415
 
     parser = constraints_parser()
-    return [i for path, text in _read(paths).items() for i in parser.parse(path, text).issues]
+    issues: list[ParseIssue] = []
+    for path, text in _read(paths).items():
+        parsed = parser.parse(path, text)
+        issues += parsed.issues
+        direct = [r for r in parsed.requirements if isinstance(r, DirectReference)]
+        issues += [ParseIssue(path, _DIRECT_CONSTRAINT)] if direct else []
+    return issues
 
 
 def _local_file(path: str) -> bool:

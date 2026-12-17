@@ -31,20 +31,33 @@ _DEFAULTS = frozenset(
 )
 # pip applies every config/env key as the long option of that name, so the hidden alias
 # --pypi-url and the options that make ``pip install x`` read more files count as well.
+# A proxy or CA bundle lets a third party serve any package (bypass review R1-r1-5).
 _PIP_ENV = (
     "pip_index_url", "pip_extra_index_url", "pip_find_links", "pip_config_file", "pip_pypi_url",
-    "pip_trusted_host",
+    "pip_trusted_host", "pip_proxy", "pip_cert", "pip_client_cert",
 )  # fmt: skip
 _PIP_EXTRA_ENV = ("pip_requirement", "pip_editable", "pip_constraint", "pip_group")
+# Build constraints (R1-r1-6), forced source builds (R2-r1-6) and another interpreter, whose
+# own site config pip then reads (R1-r1-3): not checked, so the install stops.
+_PIP_BUILD_ENV = ("pip_build_constraint", "pip_no_binary", "pip_python")
 _UV_ENV = (
     "uv_index_url", "uv_extra_index_url", "uv_default_index", "uv_index", "uv_find_links",
     "uv_config_file", "uv_override", "uv_torch_backend", "uv_insecure_host",
 )  # fmt: skip
+_UV_EXTRA_ENV = ("uv_constraint", "uv_build_constraint")  # files the fast check does not read
 EXTRA_REQUIREMENTS = "adds requirements the command line does not show"
+NOT_FOLLOWED = "makes the tool read, build or run something the fast check does not follow"
 UNREADABLE_CONFIG = "config file the tool would read could not be read the same way"
 _NPM_ENV = ("yarn_registry", "yarn_npm_registry_server", "npm_config_userconfig")
-_PIP_KEYS = frozenset({"index-url", "extra-index-url", "find-links", "pypi-url", "trusted-host"})
-_PIP_EXTRA_FILES = frozenset({"requirement", "editable", "constraint", "group"})
+_PIP_KEYS = frozenset(
+    {
+        "index-url", "extra-index-url", "find-links", "pypi-url", "trusted-host", "proxy", "cert",
+        "client-cert",
+    }
+)  # fmt: skip
+_PIP_EXTRA_FILES = frozenset(
+    {"requirement", "editable", "constraint", "group", "build-constraint", "python"}
+)
 _UV_KEYS = ("index-url", "extra-index-url", "find-links", "default-index")
 # npm's ini parser unquotes keys, and yarn v1 writes scoped registries quoted.
 _NPMRC_KEY = re.compile(
@@ -63,10 +76,14 @@ def _is_default(value: str) -> bool:
 
 
 def _env_issues(
-    env: Mapping[str, str], names: Sequence[str], kind: IssueKind = IssueKind.SOURCE
+    env: Mapping[str, str],
+    names: Sequence[str],
+    kind: IssueKind = IssueKind.SOURCE,
+    message: str = "",
 ) -> Iterator[ParseIssue]:
     lowered = {key.lower(): value for key, value in env.items()}
-    message = "custom index or config set" if kind is IssueKind.SOURCE else EXTRA_REQUIREMENTS
+    default = "custom index or config set" if kind is IssueKind.SOURCE else EXTRA_REQUIREMENTS
+    message = message or default
     for name in names:
         value = lowered.get(name)
         if value and not _is_default(value):
@@ -109,7 +126,8 @@ def _pattern(pattern: re.Pattern[str]) -> _Redirects:
 
 def _pip_setting(key: str, value: str) -> IssueKind | None:
     name = key.lower().removeprefix("--").replace("_", "-")
-    if name in _PIP_EXTRA_FILES:
+    forces_build = name == "no-binary" and set(value.split(",")) != {":none:"}
+    if name in _PIP_EXTRA_FILES or forces_build:
         return IssueKind.UNCHECKED
     if name in _PIP_KEYS and not all(_is_default(v) for v in value.split()):
         return IssueKind.SOURCE
@@ -163,7 +181,7 @@ def _uv_redirects(path: Path, text: str) -> IssueKind | None:
 
 _FILE_MESSAGES = {
     IssueKind.SOURCE: "custom index or registry configured",
-    IssueKind.UNCHECKED: f"{UNREADABLE_CONFIG}, or it {EXTRA_REQUIREMENTS}",
+    IssueKind.UNCHECKED: f"{UNREADABLE_CONFIG}, or it {EXTRA_REQUIREMENTS} or {NOT_FOLLOWED}",
 }
 
 
@@ -220,11 +238,13 @@ def index_overrides(
         found = [
             *_env_issues(env, _PIP_ENV),
             *_env_issues(env, _PIP_EXTRA_ENV, IssueKind.UNCHECKED),
+            *_env_issues(env, _PIP_BUILD_ENV, IssueKind.UNCHECKED, NOT_FOLLOWED),
             *_file_issues(_pip_files(cwd, home, env), _pip_redirects),
         ]
     elif kind == "uv":
         found = [
             *_env_issues(env, _UV_ENV),
+            *_env_issues(env, _UV_EXTRA_ENV, IssueKind.UNCHECKED, NOT_FOLLOWED),
             *_file_issues(_uv_files(cwd, home, env), _uv_redirects),
         ]
     else:
