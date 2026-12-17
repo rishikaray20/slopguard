@@ -12,9 +12,11 @@ from dataclasses import dataclass, field
 from slopguard.application.signals import EXISTENCE, KNOWN_MALICIOUS
 from slopguard.domain.names import PackageName
 from slopguard.domain.package import DirectReference, PackageRef, Requirement
+from slopguard.domain.registry import RegistrySnapshot
 from slopguard.domain.risk import Decision, SignalStatus
 from slopguard.ports.guard import Assessment, PackageAssessor
 from slopguard.ports.parsing import ManifestParser, ParseIssue
+from slopguard.ports.registry import SnapshotCatalog
 from slopguard.ports.report import CheckReport, Finding, FindingKind, Location
 
 ALLOW_LISTED_REASON = "allow-listed by policy"
@@ -74,8 +76,9 @@ def collect(files: Mapping[str, str], parsers: Sequence[ManifestParser]) -> _Col
 
 
 class CheckService:
-    def __init__(self, assessor: PackageAssessor) -> None:
+    def __init__(self, assessor: PackageAssessor, catalog: SnapshotCatalog | None = None) -> None:
         self._assessor = assessor
+        self._catalog = catalog
 
     async def check(
         self,
@@ -92,7 +95,12 @@ class CheckService:
         assessed = {a.ref.name: a for a in await self._assessor.assess(refs)}
         findings = [self._finding(r, tuple(locs), assessed) for r, locs in fresh.items()]
         findings.sort(key=lambda f: (-f.decision.severity, f.name))
-        return CheckReport(tuple(findings), tuple(issues), len(requirements) - len(fresh), files)
+        unchanged = len(requirements) - len(fresh)
+        return CheckReport(tuple(findings), tuple(issues), unchanged, files, self._snapshots())
+
+    def _snapshots(self) -> tuple[RegistrySnapshot, ...]:
+        """Provenance of the local name snapshots, reported with every check."""
+        return tuple(self._catalog.snapshots()) if self._catalog else ()
 
     @staticmethod
     def _finding(

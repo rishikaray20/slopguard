@@ -10,6 +10,7 @@ from slopguard.domain.registry import (
     MaliciousRecord,
     PackageHistory,
     PopularityEntry,
+    RegistrySnapshot,
     SnapshotCompleteness,
 )
 
@@ -66,6 +67,12 @@ class KnownNames(Protocol):
     def existence(self, name: PackageName) -> Existence:
         """EXISTS when listed; NOT_FOUND only from a complete snapshot; otherwise UNKNOWN."""
         ...
+
+
+class SnapshotCatalog(Protocol):
+    """Provenance of the stored snapshots, for reports."""
+
+    def snapshots(self) -> Sequence[RegistrySnapshot]: ...
 
 
 class LockfileHistory(Protocol):

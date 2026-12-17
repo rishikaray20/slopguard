@@ -1,4 +1,4 @@
-"""npm snapshot coverage (ADR 0004): estimated denominator and stored metadata."""
+"""npm snapshot coverage (ADR 0004): estimated denominator, stored metadata and report output."""
 
 import hashlib
 import json
@@ -10,6 +10,9 @@ import respx
 from sg_support import NOW, VERIFIED
 
 from slopguard.adapters.http.fetcher import HttpFetcher
+from slopguard.adapters.output.json_report import render_json
+from slopguard.adapters.output.sarif import render_sarif
+from slopguard.adapters.output.text import render_text
 from slopguard.adapters.snapshot.npm_total import REPLICATE_DB_URL, fetch_npm_total
 from slopguard.adapters.snapshot.store import SqliteNameSnapshot
 from slopguard.domain.ecosystem import NpmEcosystem, PyPIEcosystem
@@ -17,6 +20,7 @@ from slopguard.domain.errors import DomainError
 from slopguard.domain.names import NPM, PYPI, EcosystemId
 from slopguard.domain.registry import RegistrySnapshot, RegistryTotal, SnapshotCompleteness
 from slopguard.ports.registry import SourceUnavailableError
+from slopguard.ports.report import CheckReport
 
 JS = NpmEcosystem()
 PY_NAME = PyPIEcosystem().name("idna")
@@ -83,6 +87,7 @@ def test_partial_npm_snapshot_records_estimated_coverage() -> None:
     assert meta.completeness is SnapshotCompleteness.PARTIAL
     assert meta.total == TOTAL
     assert meta.coverage_share == pytest.approx(3 / 4_738_442)
+    assert [s.ecosystem for s in store.snapshots()] == [NPM]
 
 
 def _manifest(store: SqliteNameSnapshot, ecosystem: EcosystemId, directory: Path) -> object:
@@ -134,3 +139,42 @@ def test_store_upgrades_an_old_database_and_distrusts_odd_rows() -> None:
     assert meta.completeness is SnapshotCompleteness.PARTIAL  # unknown text never means complete
     assert meta.total is None  # a total without its basis is not used
     SqliteNameSnapshot(db)  # opening an upgraded database again changes nothing
+
+
+def _report() -> CheckReport:
+    pypi = RegistrySnapshot(
+        PYPI, NOW, "pypi simple index", 969_000, completeness=SnapshotCompleteness.COMPLETE
+    )
+    npm = RegistrySnapshot(NPM, NOW, "npm seeds\x1b[31m", 12_000, total=TOTAL)
+    return CheckReport((), snapshots=(npm, pypi))
+
+
+def test_machine_reports_show_snapshot_provenance_and_estimated_coverage() -> None:
+    report = _report()
+    entries = json.loads(render_json(report))["snapshots"]
+    assert entries[0]["completeness"] == "partial"
+    assert entries[0]["source"] == "npm seeds"
+    assert entries[0]["coverage"]["label"] == "estimated"
+    assert entries[0]["coverage"]["estimated_total"] == 4_738_442
+    assert entries[0]["coverage"]["share"] == pytest.approx(12_000 / 4_738_442, rel=1e-3)
+    assert entries[1]["coverage"] is None
+    sarif = json.loads(render_sarif(report, "1"))["runs"][0]["properties"]
+    assert sarif["slopguardSnapshots"] == entries
+
+
+def test_verbose_text_shows_snapshot_provenance_and_estimated_coverage() -> None:
+    report = _report()
+    text = render_text(report, verbose=True)
+    assert "snapshot: npm partial, 12,000 names from npm seeds" in text
+    assert "coverage 0.253% of 4,738,442 (estimated;" in text
+    assert "snapshot: pypi complete, 969,000 names" in text
+    assert "\x1b" not in text
+    assert "snapshot:" not in render_text(report)
+    tiny = RegistrySnapshot(NPM, NOW, "seeds", 2, total=TOTAL)
+    assert "coverage <0.001% of" in render_text(CheckReport((), snapshots=(tiny,)), verbose=True)
+
+
+def test_reports_without_snapshots_keep_their_shape() -> None:
+    report = CheckReport(())
+    assert json.loads(render_json(report))["snapshots"] == []
+    assert "properties" not in json.loads(render_sarif(report, "1"))["runs"][0]

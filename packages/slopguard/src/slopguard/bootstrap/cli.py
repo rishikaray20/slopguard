@@ -129,6 +129,7 @@ async def open_check_service(
     clock = SystemClock()
     popularity = SqlitePopularityStore(connect(data_dir() / "popularity.sqlite")).load()
     snapshot_path = data_dir() / "snapshot.sqlite"
+    snapshot = SqliteNameSnapshot(connect(snapshot_path)) if snapshot_path.exists() else None
     sources = GuardSources(
         existence=live.router(),
         histories=live.router(),
@@ -145,10 +146,10 @@ async def open_check_service(
             if revision_exists(repo, options.history_revision)
             else None
         ),
-        known=SqliteNameSnapshot(connect(snapshot_path)) if snapshot_path.exists() else None,
+        known=snapshot,
     )
     try:
-        yield CheckService(build_guard(sources, policy, p.ecosystems, clock))
+        yield CheckService(build_guard(sources, policy, p.ecosystems, clock), snapshot)
     finally:
         await live.aclose()
 

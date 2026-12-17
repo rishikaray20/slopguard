@@ -17,3 +17,4 @@ ALLOW  pypi  requests  (requirements.txt:1)
 ALLOW  pypi  tiny-geo-parse  (requirements.txt:3)
        - 800 downloads/week
        - new to this project
+snapshot: npm partial, 2 names from npm popularity seeds, taken 2026-12-17T12:00:00+00:00; coverage <0.001% of 4,738,442 (estimated; npm replicate /registry/ doc_count (update_seq 153279239))

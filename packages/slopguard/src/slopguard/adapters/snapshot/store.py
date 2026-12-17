@@ -16,7 +16,7 @@ import gzip
 import hashlib
 import json
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 from pathlib import Path
 
@@ -95,7 +95,7 @@ def _total(count: int | None, basis: str | None) -> RegistryTotal | None:
 
 
 class SqliteNameSnapshot:
-    """Implements KnownNames."""
+    """Implements KnownNames and SnapshotCatalog."""
 
     def __init__(self, connection: sqlite3.Connection) -> None:
         self._db = connection
@@ -125,6 +125,10 @@ class SqliteNameSnapshot:
             (str(ecosystem),),
         ).fetchone()
         return None if row is None else _snapshot(row)
+
+    def snapshots(self) -> Sequence[RegistrySnapshot]:
+        rows = self._db.execute(f"SELECT {_SNAPSHOT_COLUMNS} FROM snapshots ORDER BY ecosystem")  # noqa: S608 - constant
+        return [_snapshot(row) for row in rows]
 
     def replace(self, snapshot: RegistrySnapshot, names: Iterable[PackageName]) -> None:
         eco = str(snapshot.ecosystem)
