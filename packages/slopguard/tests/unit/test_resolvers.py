@@ -3,6 +3,7 @@
 import json
 import os
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -342,6 +343,38 @@ def test_npm_refuses_to_copy_an_unsafe_project_and_fails_closed(tmp_path: Path) 
     resolution = NpmResolver(runner, JS, project).resolve(request("npm", project=True), ())
     assert unresolved(resolution) == [("?", "npm: the project could not be copied")]
     assert len(runner.calls) == 1  # npm never ran on the unsafe copy
+
+
+def _installed_project(project: Path, *entries: str) -> None:
+    (project / "package.json").parent.mkdir(parents=True)
+    (project / "package.json").write_text('{"dependencies": {"express": "^4"}}', encoding="utf-8")
+    for entry in entries:
+        (project / "node_modules" / entry).mkdir(parents=True)
+
+
+@pytest.mark.parametrize(
+    ("entries", "lockfile", "argv"),
+    [
+        (("express",), '{"lockfileVersion": 3, "packages": {}}', ()),  # npm builds from the lock
+        (("express",), "{}", ("--package-lock",)),
+        ((".bin", ".cache", "@scope/.retired"), None, ()),  # dot entries are not packages
+    ],
+)
+def test_npm_resolves_when_node_modules_is_not_what_npm_builds_on(
+    tmp_path: Path, entries: tuple[str, ...], lockfile: str | None, argv: tuple[str, ...]
+) -> None:
+    """Round 2 (R2-r2-2) fails closed only when npm would build on installed packages."""
+    project = tmp_path / "p"
+    _installed_project(project, *entries)
+    if lockfile is not None:
+        (project / "package-lock.json").write_text(lockfile, encoding="utf-8")
+    hidden = project / "node_modules" / ".package-lock.json"
+    hidden.write_text('{"lockfileVersion": 3, "packages": {}}', encoding="utf-8")
+    express = {"node_modules/express": LOCK["node_modules/express"]}
+    runner = FakeRunner([ok(NPM_CONFIG), _lockfile(express)], _npm_programs(tmp_path))
+    install = replace(request("npm", project=True), resolver_options=argv)
+    resolution = NpmResolver(runner, JS, project).resolve(install, ())
+    assert names(resolution) == ["express"]
 
 
 def test_a_failed_bare_install_is_unresolved_not_silently_clean(tmp_path: Path) -> None:

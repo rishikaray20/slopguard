@@ -1,11 +1,15 @@
-"""Bypass review round 2: R2-r2-1 (a network word in a warning).
+"""Bypass review round 2: R2-r2-1 (a network word in a warning) and R2-r2-2 (node_modules).
 
 R2-r2-1. pip and uv echo an extra's name in a warning, and npm echoes unknown ``.npmrc`` keys,
 on a run that succeeded; a network-shaped word there (``getaddrinfo``, ``ENOTFOUND``) made
 slopguard skip resolver mode and check only the named packages, even with ``--strict``. Now a
 run is offline only when it failed and the tool's own failure lines say so, and under
 ``--strict`` a skipped resolution stops the install unless the user asked for it.
-(ADR 0008 amendment 4; facts in docs/verification/resolvers.md, round 2.)
+
+R2-r2-2. Without a lockfile npm builds on the installed node_modules tree and fetches the
+dependencies declared in its package.json files, which the throwaway copy never holds. Now the
+resolver fails closed whenever npm would not build from a lockfile and node_modules holds a
+package. (ADR 0008 amendment 4; facts in docs/verification/resolvers.md, round 2.)
 Real resolvers run on a FakeRunner that records argv and runs nothing.
 """
 
@@ -47,6 +51,10 @@ UV_EXTRA_WARNING = (
 NPM_KEY_WARNING = (
     'npm warn Unknown project config "getaddrinfo". This will stop working in the next major '
     "version of npm.\n"
+)
+INSTALLED = (
+    "npm would build on the installed node_modules tree, which slopguard does not read; "
+    "add a lockfile or remove node_modules"
 )
 EXPRESS = "https://registry.npmjs.org/express/-/express-4.21.2.tgz"
 LOCK = {"node_modules/express": {"version": "4.21.2", "resolved": EXPRESS}}
@@ -243,3 +251,114 @@ def test_r2_r2_1_strict_stops_an_install_whose_resolution_was_skipped(
     assert cli.main(["--strict", "--offline", "pip", "install", "requests"]) == 0
     assert cli.main(["--strict", cli.PARSE_ONLY, "pip", "install", "requests"]) == 0
     assert len(wrapper) == 3
+
+
+# R2-r2-2: npm builds on node_modules when it has no lockfile to build from.
+
+
+def _planted(project: Path, where: str = "node_modules/express") -> None:
+    _write(project / "package.json", '{"name": "app", "dependencies": {"express": "^4.21.2"}}')
+    planted = {"name": "express", "version": "4.21.2", "dependencies": {"zz-planted": "^1.0.0"}}
+    _write(project / where / "package.json", json.dumps(planted))
+
+
+def _no_lockfile(_: Path) -> None:
+    return None
+
+
+def _empty_lockfile(project: Path) -> None:
+    _write(project / "package-lock.json", "")
+
+
+def _unparseable_lockfile(project: Path) -> None:
+    _write(project / "package-lock.json", "{")
+
+
+def _null_lockfile(project: Path) -> None:
+    _write(project / "package-lock.json", "null")
+
+
+def _bad_shrinkwrap(project: Path) -> None:
+    """Write a bad npm-shrinkwrap.json: npm reads it first, so npm is left without a lock."""
+    _write(project / "package-lock.json", json.dumps({"lockfileVersion": 3, "packages": {}}))
+    _write(project / "npm-shrinkwrap.json", "{")
+
+
+@pytest.mark.parametrize(
+    "lockfile",
+    [_no_lockfile, _empty_lockfile, _unparseable_lockfile, _null_lockfile, _bad_shrinkwrap],
+)
+def test_r2_r2_2_npm_fails_closed_on_node_modules_without_a_lockfile(
+    tmp_path: Path, lockfile: Callable[[Path], None]
+) -> None:
+    project = tmp_path / "project"
+    _planted(project)
+    lockfile(project)
+    runner = FakeRunner([ok(NPM_CONFIG), _lockfile(LOCK)], _programs(tmp_path / "bin"))
+    resolution = NpmResolver(runner, JS, project).resolve(_npm_request(), ())
+    assert resolution.packages == ()
+    [(_, reason)] = _reasons(resolution)
+    assert reason == INSTALLED
+    assert len(runner.calls) == 1  # npm is never asked: its answer would not be the install's
+
+
+@pytest.mark.parametrize(
+    ("config", "argv"),
+    [
+        ({"package-lock": False}, ()),
+        ({"shrinkwrap": False}, ()),
+        ({}, ("--no-package-lock",)),
+        ({}, ("--package-lock=false",)),
+        ({}, ("--no-shrinkwrap",)),
+    ],
+)
+def test_r2_r2_2_a_lockfile_npm_is_told_to_ignore_does_not_count(
+    tmp_path: Path, config: dict[str, object], argv: tuple[str, ...]
+) -> None:
+    """With package-lock off, npm ignores the lockfile and builds on node_modules (BN26)."""
+    project = tmp_path / "project"
+    _planted(project)
+    _write(project / "package-lock.json", json.dumps({"lockfileVersion": 3, "packages": {}}))
+    settings = ok(json.dumps(json.loads(NPM_CONFIG) | config))
+    runner = FakeRunner([settings, _lockfile(LOCK)], _programs(tmp_path / "bin"))
+    resolution = NpmResolver(runner, JS, project).resolve(_npm_request(*argv), ())
+    assert resolution.packages == ()
+    assert [r for _, r in _reasons(resolution)] == [INSTALLED]
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "node_modules/@scope/express",
+        "packages/a/node_modules/express",
+    ],
+)
+def test_r2_r2_2_scoped_and_workspace_member_trees_count(tmp_path: Path, where: str) -> None:
+    project = tmp_path / "project"
+    _planted(project, where)
+    _write(project / "package.json", '{"name": "app", "workspaces": ["packages/*"]}')
+    _write(project / "packages" / "a" / "package.json", '{"name": "a", "version": "1.0.0"}')
+    runner = FakeRunner([ok(NPM_CONFIG), _lockfile(LOCK)], _programs(tmp_path / "bin"))
+    resolution = NpmResolver(runner, JS, project).resolve(_npm_request(), ())
+    assert [r for _, r in _reasons(resolution)] == [INSTALLED]
+
+
+def test_r2_r2_2_a_root_with_only_node_modules_counts(tmp_path: Path) -> None:
+    """Fail closed where npm's prefix is a folder with node_modules and no package.json (BN8)."""
+    project = tmp_path / "project"
+    _planted(project)
+    (project / "package.json").unlink()
+    runner = FakeRunner([ok(NPM_CONFIG), _lockfile(LOCK)], _programs(tmp_path / "bin"))
+    resolution = NpmResolver(runner, JS, project).resolve(_npm_request("express@^4"), ())
+    assert _reasons(resolution) == [("npm:express", INSTALLED)]
+
+
+@pytest.mark.parametrize("strict", [[], ["--strict"]])
+def test_r2_r2_2_cli_a_planted_node_modules_tree_stops_the_install(
+    strict: list[str], wrapper: list[list[str]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _planted(tmp_path)
+    runner = FakeRunner([ok(NPM_CONFIG), _lockfile(LOCK)], _programs(tmp_path / "bin"))
+    _use(monkeypatch, NpmResolver(runner, JS, tmp_path))
+    assert cli.main([*strict, "npm", "install"]) == cli.BLOCK
+    assert wrapper == []

@@ -11,7 +11,9 @@ offline mode or config file other than npm's default, RS25) skips resolution. De
 local folders or tarballs are unresolved, like pip's direct references, and so is every lockfile
 entry npm would install from anywhere but a registry host (a path, tarball, git or another
 host); one that downloads another package's registry tarball, or links a folder outside the
-copy, fails closed.
+copy, fails closed. Without a lockfile npm builds on the installed node_modules tree, which
+the copy does not hold, so a node_modules folder with a package in it then fails closed too
+(bypass review R2-r2-2, BN23-BN27).
 On Windows npm is a ``.cmd`` file that cmd.exe would re-parse, so npm's own ``npm-cli.js`` is
 run with node instead.
 """
@@ -47,8 +49,10 @@ from slopguard.adapters.resolvers.common import (
 )
 from slopguard.adapters.resolvers.npm_project import (
     copy_project,
+    installed_tree,
     local_dependencies,
     local_prefix,
+    lockfile_loads,
 )
 from slopguard.domain.ecosystem import Ecosystem
 from slopguard.domain.errors import DomainError
@@ -86,6 +90,13 @@ _NETWORK_LINE = re.compile(
 )
 UNREADABLE_CONFIG = "could not read npm's configuration"
 NO_WORKSPACE_ROOT = "npm: could not tell which workspace root npm would use"
+NOT_COPIED = "npm: the project could not be copied"
+INSTALLED_TREE = (
+    "npm would build on the installed node_modules tree, which slopguard does not read; "
+    "add a lockfile or remove node_modules"
+)
+# Settings that make npm ignore the lockfile (``shrinkwrap`` is package-lock's old name, BN26).
+_LOCK_SETTINGS = ("package-lock", "shrinkwrap")
 
 
 class NpmResolver:
@@ -108,28 +119,37 @@ class NpmResolver:
             return unresolved_all("npm", self._npm.id, refs, NO_WORKSPACE_ROOT, direct)
         if isinstance(prepared, Resolution):
             return prepared
-        command, root = prepared
+        command, root, locks = prepared
         with tempfile.TemporaryDirectory(prefix="slopguard-npm-") as temp:
             work, cache = Path(temp) / "project", Path(temp) / "cache"
             work.mkdir()
-            local = self._copy(request, root, work)
-            if local is None:
-                reason = "npm: the project could not be copied"
-                return unresolved_all("npm", self._npm.id, refs, reason, direct)
+            local = self._copy(request, root, work, locks=locks and _locks(request))
+            if isinstance(local, str):
+                return unresolved_all("npm", self._npm.id, refs, local, direct)
             step = _NpmStep(self._runner, self._npm, tuple(command), work, cache)
             return attempts(step, refs, [*direct, *local])
 
-    def _copy(self, request: InstallRequest, root: Path, work: Path) -> list[Unresolved] | None:
-        """Copy the project when the install reads it; its local dependencies are unresolved."""
+    def _copy(
+        self, request: InstallRequest, root: Path, work: Path, *, locks: bool
+    ) -> list[Unresolved] | str:
+        """Copy the project when the install reads it; its local dependencies are unresolved.
+
+        Returns why it fails closed instead: the copy is unsafe, or npm would build on an
+        installed node_modules tree (no lockfile it reads, R2-r2-2).
+        """
         if not request.optional_manifests:
             return []
         manifests = copy_project(root, work)
         if manifests is None:
-            return None
+            return NOT_COPIED
+        if not (locks and lockfile_loads(root)) and installed_tree(root, manifests):
+            return INSTALLED_TREE
         return [_local(self._npm, n, s) for n, s in local_dependencies(work, manifests)]
 
-    def _prepare(self, tool: str) -> tuple[list[str], Path] | Resolution | None:
-        """Return the npm command line and project root, or why resolution is skipped.
+    def _prepare(self, tool: str) -> tuple[list[str], Path, bool] | Resolution | None:
+        """Return the npm command line, project root and whether npm reads lockfiles there.
+
+        Otherwise why resolution is skipped.
 
         None when the workspace root npm would use cannot be told (fail closed).
         """
@@ -145,7 +165,7 @@ class NpmResolver:
         issues = _configured_sources(config)
         if issues:
             return skipped(tool, "npm's configuration sets a package source", issues)
-        return command, root
+        return command, root, all(config.get(k) is not False for k in _LOCK_SETTINGS)
 
     def _command(self) -> list[str] | None:
         npm = self._runner.which("npm")
@@ -191,6 +211,21 @@ class NpmResolver:
     def _config_ls(self, command: list[str], cwd: Path) -> dict[str, object] | None:
         result = self._runner.run([*command, "config", "ls", "--json"], cwd, env=_env())
         return _json_object(result.stdout)
+
+
+def _locks(request: InstallRequest) -> bool:
+    """Whether the command leaves npm reading the lockfile (``--no-package-lock`` does not).
+
+    Any negated or non-true value counts as off: it can only make the check stricter.
+    """
+    for option in request.resolver_options:
+        name, _, value = option.partition("=")
+        flag = name.replace("--no-", "--", 1)
+        if flag.removeprefix("--") in _LOCK_SETTINGS and (
+            name != flag or value.lower() not in {"", "true"}
+        ):
+            return False
+    return True
 
 
 def _configured_sources(config: dict[str, object]) -> list[ParseIssue]:

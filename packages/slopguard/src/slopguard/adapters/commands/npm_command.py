@@ -142,6 +142,13 @@ def _strict_ssl_default(occurrence: Occurrence) -> bool:
     return "--no-strict-ssl" in names and occurrence.value == "false"
 
 
+def _resolver_options(parsed: ParsedArgs) -> tuple[str, ...]:
+    """Options that decide whether npm reads the lockfile, by canonical name (R2-r2-2)."""
+    found = (o for o in parsed.occurrences if o.spec.role is Role.RESOLUTION)
+    named = ((o.spec.names[0], o.value) for o in found)
+    return tuple(name if value is None else f"{name}={value}" for name, value in named)
+
+
 def _source_changes(parsed: ParsedArgs) -> ParsedArgs:
     """Drop options that set a package-source setting to npm's own default."""
     kept = tuple(o for o in parsed.occurrences if not _strict_ssl_default(o))
@@ -251,6 +258,7 @@ class NpmCommandParser:
             (),
             tuple(issues),
             optional_manifests=_implicit(command),
+            resolver_options=_resolver_options(command.parsed),
         )
 
     def _parse_specs(
