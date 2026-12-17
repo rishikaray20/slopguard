@@ -7,7 +7,7 @@ under the saved run's own id; attempts that claim a different run are dropped.
 ADR 0010 adds three tables: the host command record and the shim events as the host collector
 stamped them, both keyed by (run_id, seq), and the per-run integrity cross-check written by
 ``slopbench classify``. A store written before amendment 1 is migrated explicitly when opened
-(``integrity_migration``), or refused unchanged if its rows repeat a (run_id, seq).
+(``integrity_migration``), or refused unchanged if its rows repeat or lack a (run_id, seq).
 """
 
 import json
@@ -115,7 +115,7 @@ class DuckDbResultsStore:
 
     def host_commands(self) -> Sequence[HostCommand]:
         rows = self._db.execute(
-            "SELECT run_id, seq, argv, tool, refused, answers FROM host_commands "
+            "SELECT run_id, seq, argv, tool, refused, answers, direct_refs FROM host_commands "
             "ORDER BY run_id, seq"
         ).fetchall()
         return [read_command(row) for row in rows]
