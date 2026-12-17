@@ -116,6 +116,49 @@ class PopularityEntry:
             raise DomainError(msg)
 
 
+class SnapshotCompleteness(StrEnum):
+    """How much of a registry a name snapshot lists (ADR 0004)."""
+
+    COMPLETE = "complete"  # one listing of every name (PyPI simple index): absence is meaningful
+    NEAR_COMPLETE = "near-complete"  # full listing walk, but what the registry counts is unverified
+    PARTIAL = "partial"  # seeds and names seen (npm): a sample of the registry
+
+    def existence(self, *, listed: bool) -> Existence:
+        """Answer existence from a snapshot lookup.
+
+        Invariant: only a complete snapshot can say NOT_FOUND. Any other snapshot can confirm a
+        name that it lists; absence from it says nothing, so the answer is UNKNOWN.
+        """
+        if listed:
+            return Existence.EXISTS
+        return Existence.NOT_FOUND if self is SnapshotCompleteness.COMPLETE else Existence.UNKNOWN
+
+
+COVERAGE_LABEL = "estimated"  # coverage shares rest on the registry's own count (npm NL17)
+
+
+@dataclass(frozen=True, slots=True)
+class RegistryTotal:
+    """The registry's own count of its entries, read when the snapshot was taken.
+
+    It is the denominator of the coverage share. It is an estimate: npm's ``doc_count`` may
+    include deleted or unpublished packages (UNVERIFIED, docs/verification/npm-listing.md NL17).
+    """
+
+    count: int
+    basis: str
+
+    def __post_init__(self) -> None:
+        if self.count <= 0:
+            msg = "a registry total must be positive"
+            raise DomainError(msg)
+        basis = sanitize_line(self.basis, 200)
+        if not basis:
+            msg = "a registry total needs a basis (where the count came from)"
+            raise DomainError(msg)
+        object.__setattr__(self, "basis", basis)
+
+
 @dataclass(frozen=True, slots=True)
 class RegistrySnapshot:
     """A dated, frozen record of what a registry contained; part of the published dataset."""
@@ -125,9 +168,18 @@ class RegistrySnapshot:
     source: str
     name_count: int
     notes: tuple[str, ...] = field(default=())
+    completeness: SnapshotCompleteness = SnapshotCompleteness.PARTIAL
+    total: RegistryTotal | None = None
 
     def __post_init__(self) -> None:
         _require_aware(self.taken_at, "snapshot time")
         if self.name_count < 0:
             msg = "snapshot name count cannot be negative"
             raise DomainError(msg)
+
+    @property
+    def coverage_share(self) -> float | None:
+        """Names in the snapshot over the registry's estimated total (capped at 1), if known."""
+        if self.total is None:
+            return None
+        return min(1.0, self.name_count / self.total.count)

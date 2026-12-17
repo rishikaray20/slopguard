@@ -21,8 +21,9 @@ from slopguard.ports.signals import EvaluationContext
 class ExistenceSignal:
     """Report whether the name exists on the registry.
 
-    A local snapshot answers "exists" without a request. "Absent from the snapshot" is always
-    confirmed online, because snapshots age.
+    A local snapshot answers "exists" without a request. Only that answer is used: a partial
+    snapshot (npm) can never say NOT_FOUND (``KnownNames.existence``), and even a complete one
+    is confirmed online, because snapshots age.
     """
 
     def __init__(
@@ -48,7 +49,7 @@ class ExistenceSignal:
         return dict(zip(refs, answers, strict=True))
 
     async def _lookup(self, ref: PackageRef) -> RiskSignalResult:
-        if self._known is not None and self._known.contains(ref.name):
+        if self._known is not None and self._known.existence(ref.name) is Existence.EXISTS:
             return scored(EXISTENCE, 0.0, "listed in the registry snapshot")
         found = await self._existence.exists(ref.name)
         if found is Existence.EXISTS:

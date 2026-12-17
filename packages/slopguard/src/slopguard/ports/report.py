@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
 
 from slopguard.domain.package import PackageRef, Requirement
+from slopguard.domain.registry import RegistrySnapshot
 from slopguard.domain.risk import Decision
 from slopguard.ports.parsing import ParseIssue
 
@@ -58,6 +59,7 @@ class CheckReport:
     issues: tuple[ParseIssue, ...] = ()
     unchanged: int = 0  # names skipped in diff mode because the base already had them
     files: tuple[str, ...] = field(default=())
+    snapshots: tuple[RegistrySnapshot, ...] = ()  # provenance of the local name snapshots
 
     def count(self, decision: Decision) -> int:
         return sum(1 for f in self.findings if f.decision is decision)

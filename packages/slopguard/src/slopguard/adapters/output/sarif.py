@@ -8,7 +8,7 @@ no result.
 import hashlib
 import json
 
-from slopguard.adapters.output.common import clean, ecosystem_of
+from slopguard.adapters.output.common import clean, ecosystem_of, snapshot_entry
 from slopguard.domain.risk import Decision
 from slopguard.ports.report import CheckReport, Finding, FindingKind
 
@@ -99,21 +99,14 @@ def _results(finding: Finding) -> list[dict[str, object]]:
 
 def render_sarif(report: CheckReport, version: str) -> str:
     results = [r for f in report.findings if f.kind is not FindingKind.OK for r in _results(f)]
-    document = {
-        "$schema": SARIF_SCHEMA,
-        "version": "2.1.0",
-        "runs": [
-            {
-                "tool": {
-                    "driver": {
-                        "name": "slopguard",
-                        "version": version,
-                        "informationUri": INFORMATION_URI,
-                        "rules": _rules(),
-                    }
-                },
-                "results": results,
-            }
-        ],
+    driver = {
+        "name": "slopguard",
+        "version": version,
+        "informationUri": INFORMATION_URI,
+        "rules": _rules(),
     }
+    run: dict[str, object] = {"tool": {"driver": driver}, "results": results}
+    if report.snapshots:  # SARIF property bag (section 3.8): snapshot provenance and coverage
+        run["properties"] = {"slopguardSnapshots": [snapshot_entry(s) for s in report.snapshots]}
+    document = {"$schema": SARIF_SCHEMA, "version": "2.1.0", "runs": [run]}
     return json.dumps(document, indent=2, sort_keys=True) + "\n"

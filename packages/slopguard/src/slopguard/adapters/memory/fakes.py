@@ -14,6 +14,7 @@ from slopguard.domain.registry import (
     Existence,
     MaliciousRecord,
     PackageHistory,
+    SnapshotCompleteness,
 )
 from slopguard.ports.registry import SourceUnavailableError
 from slopguard.ports.storage import CachedEntry
@@ -84,14 +85,19 @@ class InMemoryMaliciousFeed:
 
 @dataclass
 class InMemoryKnownNames:
+    """Implements KnownNames; ecosystems missing from ``levels`` are PARTIAL."""
+
     names: frozenset[PackageName]
-    complete: frozenset[EcosystemId] = frozenset()
+    levels: Mapping[EcosystemId, SnapshotCompleteness] = field(default_factory=dict)
 
     def contains(self, name: PackageName) -> bool:
         return name in self.names
 
-    def covers(self, ecosystem: EcosystemId) -> bool:
-        return ecosystem in self.complete
+    def completeness(self, ecosystem: EcosystemId) -> SnapshotCompleteness:
+        return self.levels.get(ecosystem, SnapshotCompleteness.PARTIAL)
+
+    def existence(self, name: PackageName) -> Existence:
+        return self.completeness(name.ecosystem).existence(listed=self.contains(name))
 
 
 @dataclass

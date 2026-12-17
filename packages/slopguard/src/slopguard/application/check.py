@@ -13,9 +13,11 @@ from slopguard.application.signals import EXISTENCE, KNOWN_MALICIOUS
 from slopguard.domain.names import PackageName
 from slopguard.domain.package import DirectReference, PackageRef, Requirement
 from slopguard.domain.policy import ResolverModes
+from slopguard.domain.registry import RegistrySnapshot
 from slopguard.domain.risk import Decision, SignalStatus
 from slopguard.ports.guard import Assessment, PackageAssessor
 from slopguard.ports.parsing import ManifestParser, ParseIssue
+from slopguard.ports.registry import SnapshotCatalog
 from slopguard.ports.report import CheckReport, Finding, FindingKind, Location
 from slopguard.ports.resolving import Unresolved
 
@@ -85,9 +87,15 @@ class Resolved:
 
 
 class CheckService:
-    def __init__(self, assessor: PackageAssessor, modes: ResolverModes | None = None) -> None:
+    def __init__(
+        self,
+        assessor: PackageAssessor,
+        modes: ResolverModes | None = None,
+        catalog: SnapshotCatalog | None = None,
+    ) -> None:
         self._assessor = assessor
         self._modes = modes or ResolverModes()
+        self._catalog = catalog
 
     async def check(
         self,
@@ -104,7 +112,12 @@ class CheckService:
         if resolved is not None:
             findings = self._apply(findings, resolved, requirements)
         findings.sort(key=lambda f: (-f.decision.severity, f.name))
-        return CheckReport(tuple(findings), tuple(issues), len(requirements) - len(fresh), files)
+        unchanged = len(requirements) - len(fresh)
+        return CheckReport(tuple(findings), tuple(issues), unchanged, files, self._snapshots())
+
+    def _snapshots(self) -> tuple[RegistrySnapshot, ...]:
+        """Provenance of the local name snapshots, reported with every check."""
+        return tuple(self._catalog.snapshots()) if self._catalog else ()
 
     def _apply(
         self,

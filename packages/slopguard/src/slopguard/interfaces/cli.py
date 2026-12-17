@@ -81,7 +81,7 @@ def _parser() -> argparse.ArgumentParser:
         wrapper = commands.add_parser(tool, help=f"check, then run {tool} if nothing is blocked")
         wrapper.add_argument("args", nargs=argparse.REMAINDER)
     commands.add_parser("refresh-popularity", help="download popularity lists (network)")
-    commands.add_parser("refresh-snapshot", help="download the PyPI name list (network)")
+    commands.add_parser("refresh-snapshot", help="store the PyPI and partial npm name lists (network)")
     export = commands.add_parser("export-snapshot", help="write the stored name list to a file")
     export.add_argument("--ecosystem", choices=("pypi", "npm"), default="pypi")
     export.add_argument("--dest", type=Path, default=Path("snapshots"))

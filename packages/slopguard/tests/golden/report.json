@@ -119,6 +119,22 @@
   ],
   "issues": [],
   "schema_version": 1,
+  "snapshots": [
+    {
+      "completeness": "partial",
+      "coverage": {
+        "basis": "npm replicate /registry/ doc_count (update_seq 153279239)",
+        "estimated_total": 4738442,
+        "label": "estimated",
+        "names": 2,
+        "share": 4.221e-07
+      },
+      "ecosystem": "npm",
+      "names": 2,
+      "source": "npm popularity seeds",
+      "taken_at": "2026-12-17T12:00:00+00:00"
+    }
+  ],
   "summary": {
     "allowed": 3,
     "blocked": 3,

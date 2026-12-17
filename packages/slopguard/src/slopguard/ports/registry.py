@@ -10,6 +10,8 @@ from slopguard.domain.registry import (
     MaliciousRecord,
     PackageHistory,
     PopularityEntry,
+    RegistrySnapshot,
+    SnapshotCompleteness,
 )
 
 
@@ -50,13 +52,27 @@ class MaliciousPackageFeed(Protocol):
 
 
 class KnownNames(Protocol):
-    """Offline set of names known to exist (the registry snapshot) for O(1) checks."""
+    """Offline set of names known to exist (the registry snapshot) for O(1) checks.
+
+    Invariant (ADR 0004): ``existence`` is ``completeness(eco).existence(listed=contains(name))``,
+    so a snapshot that is not complete can confirm a name but never answer NOT_FOUND.
+    """
 
     def contains(self, name: PackageName) -> bool: ...
 
-    def covers(self, ecosystem: EcosystemId) -> bool:
-        """Return True when the snapshot is complete for the ecosystem (absence is meaningful)."""
+    def completeness(self, ecosystem: EcosystemId) -> SnapshotCompleteness:
+        """How much of the registry the snapshot lists (PARTIAL when there is none)."""
         ...
+
+    def existence(self, name: PackageName) -> Existence:
+        """EXISTS when listed; NOT_FOUND only from a complete snapshot; otherwise UNKNOWN."""
+        ...
+
+
+class SnapshotCatalog(Protocol):
+    """Provenance of the stored snapshots, for reports."""
+
+    def snapshots(self) -> Sequence[RegistrySnapshot]: ...
 
 
 class LockfileHistory(Protocol):

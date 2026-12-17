@@ -25,6 +25,7 @@ from slopguard.domain.ecosystem import EcosystemRegistry, builtin_ecosystems
 from slopguard.domain.names import PackageName
 from slopguard.domain.package import PackageRef, Source
 from slopguard.domain.policy import Policy
+from slopguard.domain.registry import SnapshotCompleteness
 from slopguard.domain.risk import Cost, Decision, RiskSignalResult, SignalId
 from slopguard.domain.scoring import age_score, downloads_score, similarity_score
 from slopguard.ports.guard import Mode
@@ -110,6 +111,18 @@ async def test_allow_list_and_snapshot_fast_path() -> None:
     fast = build_guard(replace(sources, known=known), DEFAULT, ECOSYSTEMS, CLOCK)
     await fast.assess([ref(TAIL)], Mode.EXHAUSTIVE)
     assert registry.calls[TAIL] == 1  # history only; existence came from the snapshot
+
+
+@pytest.mark.parametrize("level", list(SnapshotCompleteness))
+async def test_absence_from_a_snapshot_is_confirmed_online(level: SnapshotCompleteness) -> None:
+    registry = world_registry()
+    known = InMemoryKnownNames(frozenset({TAIL}), {PY.id: level})
+    guarded = build_guard(replace(guard_sources(registry), known=known), DEFAULT, ECOSYSTEMS, CLOCK)
+    ghost = PY.name("not-in-snapshot-or-registry")
+    found = {a.ref.name: a for a in await guarded.assess([ref(FRESH), ref(ghost)], Mode.EXHAUSTIVE)}
+    assert registry.calls[FRESH] == 2  # existence and history both went to the registry
+    assert registry.calls[ghost] >= 1  # the registry, not the snapshot, said NOT_FOUND
+    assert "does not exist on the registry" in found[ghost].reasons
 
 
 def test_policy_validation() -> None:

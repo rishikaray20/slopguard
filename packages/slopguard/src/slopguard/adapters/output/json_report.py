@@ -2,7 +2,7 @@
 
 import json
 
-from slopguard.adapters.output.common import clean, ecosystem_of, summary
+from slopguard.adapters.output.common import clean, ecosystem_of, snapshot_entry, summary
 from slopguard.ports.report import CheckReport
 
 SCHEMA_VERSION = 1
@@ -27,5 +27,6 @@ def render_json(report: CheckReport) -> str:
         "issues": [
             {"location": clean(i.location), "message": clean(i.message)} for i in report.issues
         ],
+        "snapshots": [snapshot_entry(s) for s in report.snapshots],
     }
     return json.dumps(document, indent=2, sort_keys=True) + "\n"
