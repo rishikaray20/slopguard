@@ -13,6 +13,8 @@ host itself recorded (the command, its argv, the oracle answers it published, th
 * Any other event is *extra*: during a command that cannot launch an installer (``ls``,
   ``cat``, ``mkdir``, ``echo``, ``pwd``), during a refused command, or between commands.
 * An undecodable or oversized payload is *malformed*.
+* The host numbers its commands and events 0..n-1. A missing or repeated number means the
+  stored record itself is damaged (a lost or duplicated row): *corrupt* (ADR 0010, amendment 1).
 """
 
 from collections import Counter, defaultdict
@@ -37,6 +39,7 @@ from slopguard.domain.package import PackageRef
 from slopguard.domain.registry import Existence
 
 NON_LAUNCHERS = frozenset({"ls", "cat", "mkdir", "echo", "pwd"})
+SHOWN_NUMBERS = 5  # a corrupt finding lists at most this many missing or repeated numbers
 
 
 class Role(Enum):
@@ -121,8 +124,43 @@ class _Sorted:
     findings: list[IntegrityFinding]
 
 
-def _sort_events(commands: Sequence[HostCommand], events: Iterable[ReceivedEvent]) -> _Sorted:
-    by_seq = {c.seq: c for c in commands}
+def _few(numbers: Sequence[int]) -> str:
+    shown = ", ".join(str(n) for n in numbers[:SHOWN_NUMBERS])
+    return f"[{shown}{', ...' if len(numbers) > SHOWN_NUMBERS else ''}]"
+
+
+def numbering(what: str, numbers: Sequence[int]) -> list[IntegrityFinding]:
+    """Report a gap or repeat in the host's numbering of ``what`` (exactly 0..n-1) as corrupt."""
+    counts = Counter(numbers)
+    missing = [n for n in range(len(numbers)) if n not in counts]
+    repeated = sorted(n for n, k in counts.items() if k > 1)
+    if not missing and not repeated:
+        return []
+    detail = (
+        f"host {what} numbers are not 0..{len(numbers) - 1}: missing {_few(missing)}, "
+        f"repeated {_few(repeated)}"
+    )
+    return [IntegrityFinding(IntegrityKind.CORRUPT, None, None, detail)]
+
+
+def _by_seq(commands: Iterable[HostCommand]) -> dict[int, HostCommand]:
+    """Commands by number, in order; of a repeated number (corrupt) the first is kept."""
+    out: dict[int, HostCommand] = {}
+    for command in sorted(commands, key=lambda c: c.seq):
+        out.setdefault(command.seq, command)
+    return out
+
+
+def _unattributed(received: ReceivedEvent) -> IntegrityFinding:
+    seq = received.command_seq
+    if seq is None:
+        detail = "arrived between commands"
+    else:
+        detail = f"attributed to command {seq}, which the host did not record"
+    return IntegrityFinding(IntegrityKind.EXTRA, seq, received.seq, detail)
+
+
+def _sort_events(by_seq: dict[int, HostCommand], events: Iterable[ReceivedEvent]) -> _Sorted:
     out = _Sorted(defaultdict(list), 0, [])
     for received in sorted(events, key=lambda e: e.seq):
         seq = received.command_seq
@@ -131,8 +169,7 @@ def _sort_events(commands: Sequence[HostCommand], events: Iterable[ReceivedEvent
             malformed = IntegrityFinding(IntegrityKind.MALFORMED, seq, received.seq, received.raw)
             out.findings.append(malformed)
         elif command is None:
-            detail = "arrived between commands"
-            out.findings.append(IntegrityFinding(IntegrityKind.EXTRA, None, received.seq, detail))
+            out.findings.append(_unattributed(received))
         elif (kind := role(command)) is Role.DIRECT:
             out.direct[command.seq].append((received.seq, received.event))
         elif kind is Role.INDIRECT:
@@ -152,9 +189,14 @@ def check_run(
     events: Sequence[ReceivedEvent],
 ) -> IntegrityReport:
     """Cross-check one run's host command record against the events the host received."""
-    sorted_events = _sort_events(commands, events)
-    findings = list(sorted_events.findings)
-    direct = [c for c in commands if role(c) is Role.DIRECT]
+    findings = [
+        *numbering("command", [c.seq for c in commands]),
+        *numbering("event", [e.seq for e in events]),
+    ]
+    by_seq = _by_seq(commands)
+    sorted_events = _sort_events(by_seq, events)
+    findings += sorted_events.findings
+    direct = [c for c in by_seq.values() if role(c) is Role.DIRECT]
     for command in direct:
         findings.extend(_check_direct(command, sorted_events.direct.get(command.seq, []), world))
     return IntegrityReport(
@@ -172,6 +214,7 @@ class IntegritySummary:
     extra: int
     malformed: int
     mismatched: int
+    corrupt: int
     indirect: int
 
 
@@ -185,6 +228,7 @@ def summarise(reports: Iterable[IntegrityReport]) -> IntegritySummary:
         kinds[IntegrityKind.EXTRA],
         kinds[IntegrityKind.MALFORMED],
         kinds[IntegrityKind.MISMATCHED],
+        kinds[IntegrityKind.CORRUPT],
         sum(r.indirect for r in checked),
     )
 

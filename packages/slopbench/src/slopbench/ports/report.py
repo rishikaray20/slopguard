@@ -1,4 +1,4 @@
-"""Schema of the metrics document (``results/<campaign>/metrics.json``, schema_version 2).
+"""Schema of the metrics document (``results/<campaign>/metrics.json``, schema_version 3).
 
 The document is aggregate-only (no package names) and is the sole input of every renderer:
 Markdown report, LaTeX macros, tables and figures. ``None`` marks an undefined value.
@@ -66,6 +66,7 @@ class IntegrityDoc(TypedDict):
     extra: int
     malformed: int
     mismatched: int
+    corrupt: int
     indirect: int
 
 
@@ -73,7 +74,7 @@ def integrity_counts(i: IntegrityDoc) -> dict[str, int]:
     """Return the per-kind event counts, in report order."""
     return {
         "missing": i["missing"], "extra": i["extra"], "malformed": i["malformed"],
-        "mismatched": i["mismatched"], "indirect": i["indirect"],
+        "mismatched": i["mismatched"], "corrupt": i["corrupt"], "indirect": i["indirect"],
     }  # fmt: skip
 
 

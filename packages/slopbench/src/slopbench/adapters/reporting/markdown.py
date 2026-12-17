@@ -25,7 +25,8 @@ COMPARISON_HEADER = [
     "Model", "Comparison", "Pairs", "Difference (per task)", "b/c", "p", "Holm p", "Cohen's h",
 ]  # fmt: skip
 INTEGRITY_HEADER = [
-    "Missing events", "Extra events", "Malformed events", "Mismatched events", "Indirect events",
+    "Missing events", "Extra events", "Malformed events", "Mismatched events",
+    "Corrupt host records", "Indirect events",
 ]  # fmt: skip
 PERSISTENCE_HEADER = ["Temperature", "Reruns", "Names", "In every rerun", "Mean recurrence"]
 GUARD_HEADER = [

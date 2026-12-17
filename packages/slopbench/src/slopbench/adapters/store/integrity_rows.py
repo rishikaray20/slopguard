@@ -21,16 +21,32 @@ from slopguard.adapters.parsing.requirement_codec import decode_requirement, enc
 from slopguard.domain.names import EcosystemId, PackageName
 from slopguard.domain.registry import Existence
 
-INTEGRITY_SCHEMA = (
-    """CREATE TABLE IF NOT EXISTS host_commands (
-        run_id TEXT, seq INTEGER, argv TEXT, tool TEXT, refused BOOLEAN, answers TEXT)""",
-    """CREATE TABLE IF NOT EXISTS shim_events (
+HOST_COMMAND_COLUMNS = ("run_id", "seq", "argv", "tool", "refused", "answers")
+SHIM_EVENT_COLUMNS = (
+    "run_id", "seq", "received_at", "command_seq", "malformed", "tool", "argv", "requirements",
+    "outcome", "exit_code", "raw",
+)  # fmt: skip
+# One count column per finding kind; inserts name their columns, so the order never matters.
+INTEGRITY_COLUMNS = (
+    "run_id", "commands", "events", "direct", "indirect", *(k.value for k in IntegrityKind),
+    "findings",
+)  # fmt: skip
+# (run_id, seq) is the host's own numbering: a lost or duplicated row cannot be stored.
+KEYED_TABLES = {
+    "host_commands": """CREATE TABLE IF NOT EXISTS host_commands (
+        run_id TEXT, seq INTEGER, argv TEXT, tool TEXT, refused BOOLEAN, answers TEXT,
+        PRIMARY KEY (run_id, seq))""",
+    "shim_events": """CREATE TABLE IF NOT EXISTS shim_events (
         run_id TEXT, seq INTEGER, received_at TEXT, command_seq INTEGER, malformed BOOLEAN,
-        tool TEXT, argv TEXT, requirements TEXT, outcome TEXT, exit_code INTEGER, raw TEXT)""",
+        tool TEXT, argv TEXT, requirements TEXT, outcome TEXT, exit_code INTEGER, raw TEXT,
+        PRIMARY KEY (run_id, seq))""",
+}
+INTEGRITY_SCHEMA = (
+    *KEYED_TABLES.values(),
     """CREATE TABLE IF NOT EXISTS run_integrity (
         run_id TEXT PRIMARY KEY, commands INTEGER, events INTEGER, direct INTEGER,
         indirect INTEGER, missing INTEGER, extra INTEGER, malformed INTEGER,
-        mismatched INTEGER, findings TEXT)""",
+        mismatched INTEGER, findings TEXT, corrupt INTEGER DEFAULT 0)""",
 )
 
 

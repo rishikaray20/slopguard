@@ -157,6 +157,7 @@ class IntegrityKind(StrEnum):
     EXTRA = "extra"  # an event no command could have produced, or between commands
     MALFORMED = "malformed"  # undecodable or oversized payload
     MISMATCHED = "mismatched"  # an event that contradicts what the host recorded
+    CORRUPT = "corrupt"  # the host's own numbering is broken: a number missing or repeated
 
 
 @dataclass(frozen=True, slots=True)

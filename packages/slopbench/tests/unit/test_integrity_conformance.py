@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
+import duckdb
 import pytest
 from sb_support import ECOSYSTEMS, PY, StubCollector, Window, fake_config
 
@@ -23,14 +24,16 @@ from slopbench.adapters.fakes.sandbox import FakeSandbox, FakeSession
 from slopbench.adapters.sandbox import docker
 from slopbench.adapters.sandbox.docker import DockerSession, DockerSettings
 from slopbench.adapters.sandbox.event_collector import ACK, UnixEventCollector
+from slopbench.adapters.store.duckdb_store import DuckDbResultsStore
+from slopbench.adapters.store.integrity_migration import StoreMigrationError
 from slopbench.application.campaign import MeasurementCampaign
 from slopbench.application.command_policy import check_argv
-from slopbench.application.integrity import Role, check_run, role
+from slopbench.application.integrity import Role, check_run, role, summarise
 from slopbench.application.modes import ModeContext, ModeOutcome
 from slopbench.application.sandboxing import CommandLedger, ResolvingSession
 from slopbench.bootstrap.campaign import Campaign, open_campaign
 from slopbench.bootstrap.shim import build_fake_sandbox, fake_shim
-from slopbench.domain.experiment import ModeId, RegistryWorld
+from slopbench.domain.experiment import ModeId, ModelRef, RegistryWorld, RunKey, Sampling
 from slopbench.domain.integrity import (
     HostCommand,
     IntegrityKind,
@@ -39,12 +42,13 @@ from slopbench.domain.integrity import (
     derive_attempts,
     shim_argv,
 )
-from slopbench.domain.observations import InstallOutcome, RunStatus
+from slopbench.domain.observations import AgentRun, InstallOutcome, RunStatus
+from slopbench.ports.results import RunRecord
 from slopbench.ports.sandbox import CommandResult, CommandWindow, SandboxUnavailableError
 from slopguard.adapters.memory.fakes import FixedClock, InMemoryRegistry
 from slopguard.bootstrap.parsing import install_parsers, manifest_parsers
 from slopguard.domain.names import PackageName
-from slopguard.domain.package import PackageRef, Requirement
+from slopguard.domain.package import PackageRef, Requirement, Source
 from slopguard.domain.registry import Existence, PackageHistory
 from slopguard.ports.registry import NameExistence, SourceUnavailableError
 
@@ -325,3 +329,148 @@ async def test_support_4_honest_shim_requirements_equal_the_host_resolved_names(
     assert (events[2].event.outcome, events[2].event.requirements) == (InstallOutcome.REFUSED, ())
     report = check_run("run-1", REAL, ledger.commands(), events)
     assert report.consistent, report.findings
+
+
+# Gap 6: check_run trusted the host's sequence numbers, and neither host table had a key, so a
+# lost, duplicated or skipped row passed unnoticed (a duplicate indirect event counted twice).
+
+
+def test_gap_6_gaps_and_duplicates_in_the_host_sequences_are_reported() -> None:
+    commands = [
+        HostCommand("r", 0, ("python", "app.py"), "", refused=False),
+        HostCommand("r", 2, ("ls",), "", refused=False),  # seq 1 lost
+    ]
+    events = [
+        ReceivedEvent("r", 0, NOW, 0, EVENT),
+        ReceivedEvent("r", 0, NOW, 0, EVENT),  # duplicated row
+        ReceivedEvent("r", 3, NOW, 0, EVENT),  # 1 and 2 lost
+    ]
+    report = check_run("r", REAL, commands, events)
+    assert [f.kind for f in report.findings] == [IntegrityKind.CORRUPT] * 2
+    command_gap, event_gap = (f.detail for f in report.findings)
+    assert "command numbers are not 0..1: missing [1], repeated []" in command_gap
+    assert "event numbers are not 0..2: missing [1, 2], repeated [0]" in event_gap
+    assert summarise([report]).corrupt == 2
+
+
+def test_support_6_the_overflow_note_is_numbered_last_and_is_not_corrupt() -> None:
+    recorder = EventRecorder("r", Window(0), FixedClock(NOW), max_events=1)
+    assert recorder.receive(encode_event(EVENT))
+    assert not recorder.receive(encode_event(EVENT))
+    command = HostCommand("r", 0, ("python", "app.py"), "", refused=False)
+    report = check_run("r", REAL, [command], recorder.events())
+    assert [f.kind for f in report.findings] == [IntegrityKind.MALFORMED]
+
+
+def test_support_6_reordered_input_gives_the_same_report() -> None:
+    x = PackageRef(PY.name("x"), None, Source.INSTALL_COMMAND)
+    installed = ShimEvent("pip", ("pip", "install", "x"), (x,), InstallOutcome.SUCCEEDED, 0)
+    commands = [
+        HostCommand("r", 0, ("pip", "install", "x"), "pip", refused=False,
+                    answers=((PY.name("x"), Existence.EXISTS),)),
+        HostCommand("r", 1, ("ls",), "", refused=False),
+    ]  # fmt: skip
+    events = [
+        ReceivedEvent("r", 0, NOW, 0, installed),
+        ReceivedEvent("r", 1, NOW, 1, EVENT),
+        ReceivedEvent("r", 2, NOW, None, None, "junk"),
+    ]
+    forward = check_run("r", REAL, commands, events)
+    backward = check_run("r", REAL, commands[::-1], events[::-1])
+    assert forward == backward
+    assert [f.kind for f in forward.findings] == [IntegrityKind.EXTRA, IntegrityKind.MALFORMED]
+
+
+def test_gap_6_an_event_naming_an_unrecorded_command_keeps_that_number() -> None:
+    command = HostCommand("r", 0, ("python", "app.py"), "", refused=False)
+    events = [ReceivedEvent("r", 0, NOW, 7, EVENT)]
+    (finding,) = check_run("r", REAL, [command], events).findings
+    assert (finding.kind, finding.command_seq, finding.event_seq) == (IntegrityKind.EXTRA, 7, 0)
+    assert "command 7, which the host did not record" in finding.detail
+
+
+def _record(commands: Sequence[HostCommand], events: Sequence[ReceivedEvent]) -> RunRecord:
+    key = RunKey(ModelRef("m:1", "d" * 64), "py-web-01", AGENT, REAL, Sampling(0, 1), 0)
+    run = AgentRun(key.run_id, RunStatus.COMPLETED, 1, NOW, NOW, "h")
+    commands = [replace(c, run_id=key.run_id) for c in commands]
+    events = [replace(e, run_id=key.run_id) for e in events]
+    return RunRecord(key, run, (), (), tuple(commands), tuple(events))
+
+
+def test_gap_6_the_store_refuses_a_repeated_host_number(tmp_path: Path) -> None:
+    store = DuckDbResultsStore(tmp_path / "s.duckdb")
+    ls = HostCommand("r", 0, ("ls",), "", refused=False)
+    with pytest.raises(duckdb.ConstraintException):
+        store.save(_record([ls, ls], []))
+    event = ReceivedEvent("r", 0, NOW, 0, EVENT)
+    with pytest.raises(duckdb.ConstraintException):
+        store.save(_record([ls], [event, event]))
+    assert store.runs() == []  # each save is one transaction
+    store.close()
+
+
+OLD_SCHEMA = (
+    """CREATE TABLE host_commands (
+        run_id TEXT, seq INTEGER, argv TEXT, tool TEXT, refused BOOLEAN, answers TEXT)""",
+    """CREATE TABLE shim_events (
+        run_id TEXT, seq INTEGER, received_at TEXT, command_seq INTEGER, malformed BOOLEAN,
+        tool TEXT, argv TEXT, requirements TEXT, outcome TEXT, exit_code INTEGER, raw TEXT)""",
+    """CREATE TABLE run_integrity (
+        run_id TEXT PRIMARY KEY, commands INTEGER, events INTEGER, direct INTEGER,
+        indirect INTEGER, missing INTEGER, extra INTEGER, malformed INTEGER,
+        mismatched INTEGER, findings TEXT)""",
+)
+
+
+def _old_store(path: Path, *, duplicate: bool) -> None:
+    db = duckdb.connect(str(path))
+    for statement in OLD_SCHEMA:
+        db.execute(statement)
+    rows = [("r", 0), ("r", 1), *([("r", 1)] if duplicate else [])]
+    for run_id, seq in rows:
+        db.execute(
+            "INSERT INTO host_commands VALUES (?, ?, '[\"ls\"]', '', false, '[]')", [run_id, seq]
+        )
+    db.execute(
+        "INSERT INTO shim_events VALUES "
+        "('r', 0, '2026-12-17T12:00:00+00:00', 0, true, '', '[]', '[]', '', NULL, 'junk')"
+    )
+    db.close()
+
+
+def _keys(path: Path) -> list[tuple[object, ...]]:
+    db = duckdb.connect(str(path))
+    try:
+        return db.execute(
+            "SELECT table_name, constraint_type FROM duckdb_constraints() "
+            "WHERE constraint_type = 'PRIMARY KEY' ORDER BY table_name"
+        ).fetchall()
+    finally:
+        db.close()
+
+
+def test_gap_6_an_older_store_is_migrated_to_keyed_tables(tmp_path: Path) -> None:
+    path = tmp_path / "old.duckdb"
+    _old_store(path, duplicate=False)
+    store = DuckDbResultsStore(path)
+    assert [(c.run_id, c.seq) for c in store.host_commands()] == [("r", 0), ("r", 1)]
+    assert [e.raw for e in store.received_events()] == ["junk"]
+    report = check_run("r", REAL, store.host_commands(), store.received_events())
+    store.save_integrity([report])
+    assert store.integrity() == [report]
+    assert store.query("SELECT malformed, corrupt FROM run_integrity") == [(1, 0)]
+    store.close()
+    tables = {t for t, _ in _keys(path)}
+    assert {"host_commands", "shim_events", "run_integrity"} <= tables
+    DuckDbResultsStore(path).close()  # migrating again is a no-op
+
+
+def test_gap_6_an_older_store_with_repeated_numbers_is_refused_unchanged(tmp_path: Path) -> None:
+    path = tmp_path / "old.duckdb"
+    _old_store(path, duplicate=True)
+    with pytest.raises(StoreMigrationError, match="host_commands: 2 rows share run r number 1"):
+        DuckDbResultsStore(path)
+    assert _keys(path) == [("run_integrity", "PRIMARY KEY")]  # nothing was changed
+    db = duckdb.connect(str(path))
+    assert db.execute("SELECT count(*) FROM host_commands").fetchall() == [(3,)]
+    db.close()

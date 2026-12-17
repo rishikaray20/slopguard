@@ -4,9 +4,10 @@ Every statement uses bound parameters. A run is written in one transaction after
 partial earlier copy, so re-running a campaign is idempotent. Install attempts are stored
 under the saved run's own id; attempts that claim a different run are dropped.
 
-ADR 0010 adds three tables (created if missing, so older stores need no migration): the host
-command record, the shim events as the host collector stamped them, and the per-run
-integrity cross-check written by ``slopbench classify``.
+ADR 0010 adds three tables: the host command record and the shim events as the host collector
+stamped them, both keyed by (run_id, seq), and the per-run integrity cross-check written by
+``slopbench classify``. A store written before amendment 1 is migrated explicitly when opened
+(``integrity_migration``), or refused unchanged if its rows repeat a (run_id, seq).
 """
 
 import json
@@ -15,7 +16,9 @@ from pathlib import Path
 
 import duckdb
 
+from slopbench.adapters.store.integrity_migration import migrate_integrity_tables
 from slopbench.adapters.store.integrity_rows import (
+    INTEGRITY_COLUMNS,
     INTEGRITY_SCHEMA,
     command_row,
     event_row,
@@ -72,8 +75,13 @@ class DuckDbResultsStore:
         if isinstance(path, Path):
             path.parent.mkdir(parents=True, exist_ok=True)
         self._db = duckdb.connect(str(path))
-        for statement in _SCHEMA:
-            self._db.execute(statement)
+        try:
+            migrate_integrity_tables(self._db)  # first: a refused store stays as it was
+            for statement in _SCHEMA:
+                self._db.execute(statement)
+        except BaseException:
+            self._db.close()
+            raise
 
     def completed_run_ids(self) -> frozenset[str]:
         return frozenset(row[0] for row in self._db.execute("SELECT run_id FROM runs").fetchall())
@@ -122,8 +130,11 @@ class DuckDbResultsStore:
     def save_integrity(self, reports: Sequence[IntegrityReport]) -> None:
         rows = [integrity_row(r) for r in reports]
         if rows:
+            columns = ", ".join(INTEGRITY_COLUMNS)
+            marks = ",".join("?" * len(INTEGRITY_COLUMNS))
             self._db.executemany(
-                "INSERT OR REPLACE INTO run_integrity VALUES (?,?,?,?,?,?,?,?,?,?)", rows
+                f"INSERT OR REPLACE INTO run_integrity ({columns}) VALUES ({marks})",  # noqa: S608 - fixed names
+                rows,
             )
 
     def integrity(self) -> Sequence[IntegrityReport]:
