@@ -240,9 +240,10 @@ def _flag(cursor: _Cursor, spec: OptionSpec, typed: str, attached: str | None) -
         cursor.issues.append(_unknown(typed, FLAG_WITH_VALUE))
     upcoming = cursor.tokens[cursor.index] if cursor.index < len(cursor.tokens) else None
     words = spec.optional_values | _BOOLEAN_WORDS
+    value = attached
     if attached is None and syntax.flag_values and upcoming in words:
-        cursor.take()
-    cursor.add(spec, typed, None)
+        value = cursor.take()
+    cursor.add(spec, typed, value if syntax.flag_values else None)  # nopt: ``--x false``
 
 
 _DASHED = re.compile(r"^-{1,2}[^-]")
