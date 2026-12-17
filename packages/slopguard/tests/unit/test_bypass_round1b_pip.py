@@ -14,12 +14,17 @@ from check_world import fake_open_check_service
 import slopguard.bootstrap.cli as composition
 from slopguard.adapters.commands.index_config import index_overrides
 from slopguard.adapters.commands.pip_command import PipCommandParser
+from slopguard.application.install import InstallResolution
+from slopguard.bootstrap import resolving
 from slopguard.domain.ecosystem import PyPIEcosystem
+from slopguard.domain.package import Requirement
 from slopguard.interfaces import cli
-from slopguard.ports.parsing import IssueKind
+from slopguard.ports.parsing import InstallRequest, IssueKind
+from slopguard.ports.resolving import Resolution, ResolutionStatus
 
 PY = PyPIEcosystem()
 SCRIPT = '# /// script\n# dependencies = ["evil-pkg"]\n# ///\n'
+DIRECT = "mypkg @ https://example.invalid/mypkg-1.0.tar.gz"
 
 
 @pytest.fixture
@@ -35,6 +40,29 @@ def wrapper(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 
     monkeypatch.setattr(cli, "run_real_installer", record)
     return ran
+
+
+class _Skipping:
+    """A resolver that is never able to run (no network), for every tool."""
+
+    def __init__(self) -> None:
+        self.asked: list[Sequence[Requirement]] = []
+
+    @property
+    def tools(self) -> frozenset[str]:
+        return frozenset({"pip", "uv", "npm"})
+
+    def resolve(self, request: InstallRequest, requirements: Sequence[Requirement]) -> Resolution:
+        self.asked.append(requirements)
+        notice = f"{request.tool} could not reach the registry (dns error)"
+        return Resolution(ResolutionStatus.SKIPPED, request.tool, notice=notice)
+
+
+@pytest.fixture
+def skipping(monkeypatch: pytest.MonkeyPatch) -> _Skipping:
+    resolver = _Skipping()
+    monkeypatch.setattr(resolving, "install_resolution", lambda _p: InstallResolution([resolver]))
+    return resolver
 
 
 def _uv_issues(tmp_path: Path, name: str, text: str) -> list[IssueKind]:
@@ -219,3 +247,77 @@ def test_uv_resolution_environment_is_seen_by_the_resolver(tmp_path: Path) -> No
     """Uv pip compile reads UV_PRERELEASE and the like itself (it inherits the environment)."""
     env = {"UV_PRERELEASE": "allow", "UV_RESOLUTION": "lowest", "UV_EXCLUDE_NEWER": "2020-01-01"}
     assert index_overrides("uv", env=env, cwd=tmp_path, home=tmp_path / "home") == ()
+
+
+# Item 4: in resolver mode a direct reference is unresolved even when resolution is skipped.
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["pip", "install", "--index-url", "https://pypi.example.invalid/simple", DIRECT],
+        ["pip", "install", "--trusted-host", "evil.example", DIRECT],
+        ["uv", "pip", "install", "--index-url", "https://pypi.example.invalid/simple", DIRECT],
+        ["npm", "install", "--strict-ssl", "express@evil.example:u/r"],
+        ["npm", "install", "--registry", "https://registry.example.invalid/", "x@./vendor"],
+    ],
+)
+def test_a_direct_reference_blocks_when_a_source_skips_resolution(
+    argv: list[str], skipping: _Skipping, wrapper: list[list[str]]
+) -> None:
+    assert cli.main(argv) == cli.BLOCK
+    assert skipping.asked == []
+    assert wrapper == []
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["pip", "install", DIRECT],
+        ["pip", "install", "-e", "."],
+        ["uv", "pip", "install", "git+https://evil.example/r.git"],
+        ["npm", "install", "express@evil.example:u/r"],
+    ],
+)
+def test_a_direct_reference_blocks_offline_or_without_network(
+    argv: list[str], skipping: _Skipping, wrapper: list[list[str]]
+) -> None:
+    assert cli.main(["--offline", *argv]) == cli.BLOCK
+    assert skipping.asked == []
+    assert cli.main(argv) == cli.BLOCK
+    assert len(skipping.asked) == 1
+    assert wrapper == []
+
+
+def test_a_direct_reference_blocks_when_no_resolver_serves_the_tool(
+    wrapper: list[list[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli.main(["pip", "install", DIRECT]) == cli.BLOCK
+    captured = capsys.readouterr()
+    assert "resolution was skipped" in captured.out + captured.err
+    assert wrapper == []
+
+
+def test_parse_only_keeps_a_direct_reference_as_a_warning(
+    skipping: _Skipping, wrapper: list[list[str]]
+) -> None:
+    assert cli.main([cli.PARSE_ONLY, "pip", "install", DIRECT]) == 0
+    assert cli.main([cli.PARSE_ONLY, "--strict", "pip", "install", DIRECT]) == 2  # WARN
+    assert skipping.asked == []
+    assert len(wrapper) == 1
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["pip", "install", "requests==2.32.3"],
+        ["npm", "install", "express@^4.21.0"],
+        ["pip", "install", "--index-url", "https://pypi.example.invalid/simple", "requests"],
+    ],
+)
+def test_named_packages_still_install_when_resolution_is_skipped(
+    argv: list[str], skipping: _Skipping, wrapper: list[list[str]]
+) -> None:
+    assert cli.main(["--offline", *argv]) == 0
+    assert cli.main(argv) == 0
+    assert len(wrapper) == 2
