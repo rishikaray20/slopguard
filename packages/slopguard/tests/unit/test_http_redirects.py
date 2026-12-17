@@ -16,6 +16,7 @@ from slopguard.adapters.http.fetcher import (
     HttpFetcher,
     RedirectPolicy,
     build_client,
+    protect_signed_urls,
     safe_url,
 )
 from slopguard.ports.registry import SourceUnavailableError
@@ -139,12 +140,15 @@ async def test_a_retry_starts_again_from_the_original_url(github: HttpFetcher) -
 async def test_signed_queries_are_never_logged(
     github: HttpFetcher, caplog: pytest.LogCaptureFixture
 ) -> None:
+    logging.getLogger("httpx").setLevel(logging.NOTSET)  # as an application would leave it
+    protect_signed_urls()
     _redirect(START, f"{BLOB}?{SIGNED}")
     respx.get(BLOB).respond(200, content=b"data")
-    with caplog.at_level(logging.DEBUG, logger="slopguard.adapters.http.fetcher"):
+    with caplog.at_level(logging.DEBUG):
         await github.get(START)
     assert any(getattr(r, "to", "") == BLOB for r in caplog.records)
     assert "zz-not" not in caplog.text + "".join(str(vars(r)) for r in caplog.records)
+    assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
 
 
 @respx.mock

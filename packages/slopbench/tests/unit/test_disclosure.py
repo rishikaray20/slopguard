@@ -3,19 +3,11 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 
-import httpx
 import pytest
-import respx
 from sb_support import ECOSYSTEMS, JS, NOW, PY
 
 from slopbench.adapters.disclosure.drafts import draft_dir_name, write_draft
-from slopbench.application.dataset import (
-    MANIFEST,
-    check_digest,
-    expected_files,
-    leaks,
-    manifest,
-)
+from slopbench.application.dataset import leaks
 from slopbench.application.disclosure import (
     CONTACT_PLACEHOLDER,
     DRAFT_BANNER,
@@ -27,7 +19,6 @@ from slopbench.application.disclosure import (
     reporter_for,
 )
 from slopbench.application.measurement import build_views
-from slopbench.bootstrap.dataset import download_dataset, save_files
 from slopbench.bootstrap.fake_world import build_fake_world
 from slopbench.domain.disclosure import Candidate, Category
 from slopbench.ports.results import StoredMention, StoredRun
@@ -151,39 +142,6 @@ def test_leak_scan_matches_whole_names_only() -> None:
     assert [(f.file, f.name) for f in found] == [("report.md", LATE.value)]
 
 
-def test_manifest_validation() -> None:
-    files = {"metrics.json": b"{}", "report.md": b"# r"}
-    expected = expected_files(manifest(files, "c"))
-    check_digest("metrics.json", b"{}", expected)
-    with pytest.raises(ValueError, match="does not match"):
-        check_digest("metrics.json", b"{ }", expected)
-    bad_manifests: list[object] = [
-        {},
-        {"files": {"../evil.sh": {"sha256": "0" * 64}}},
-        {"files": {"report.md": {}}},
-    ]
-    for bad in bad_manifests:
-        with pytest.raises(ValueError, match="MANIFEST"):
-            expected_files(bad)
-
-
-@respx.mock
-async def test_download_checks_every_file(tmp_path: Path) -> None:
-    files = {"metrics.json": b'{"schema_version": 1}', "report.md": b"# r\n"}
-    base = "https://data.example.invalid/bundle/"
-    respx.get(base + MANIFEST).respond(200, json=manifest(files, "c"))
-    for name, body in files.items():
-        respx.get(base + name).respond(200, content=body)
-    fetched = await download_dataset(base, "tests@example.invalid")
-    assert fetched == files
-    assert [p.name for p in save_files(tmp_path, fetched)] == ["metrics.json", "report.md"]
-    respx.get(base + "report.md").mock(return_value=httpx.Response(200, content=b"tampered"))
-    with pytest.raises(ValueError, match="does not match"):
-        await download_dataset(base, "tests@example.invalid")
-    with pytest.raises(ValueError, match="https"):
-        await download_dataset("http://data.example.invalid/", "x")
-
-
 def test_live_drafts_end_in_a_hard_stop_notice(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -208,17 +166,6 @@ def test_live_drafts_end_in_a_hard_stop_notice(
     assert "2 disclosure draft(s)" in err
     assert "HARD STOP" in err
     assert "nothing has been sent" in err
-
-
-def test_dataset_fetch_needs_a_contact(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    from slopbench.interfaces import cli  # noqa: PLC0415
-
-    monkeypatch.delenv("SLOPGUARD_CONTACT", raising=False)
-    argv = ["dataset-fetch", "--base-url", "https://data.example.invalid/", "--dest", "x"]
-    assert cli.main(argv) == 2
-    assert "SLOPGUARD_CONTACT" in capsys.readouterr().err
 
 
 def test_private_locations_are_anchored_at_the_repository_root(tmp_path: Path) -> None:

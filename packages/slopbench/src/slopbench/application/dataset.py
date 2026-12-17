@@ -1,7 +1,8 @@
 """Public dataset bundle: aggregate files only, checked for leaked names (ADR 0007).
 
 The bundle is a flat set of known files plus ``MANIFEST.json`` with SHA-256 digests. Fetching
-accepts only those file names, verifies every digest and never unpacks archives.
+trusts only the sizes and digests pinned in the repository (``dataset_pins``, ADR 0011) and
+never unpacks archives.
 """
 
 import hashlib
@@ -14,7 +15,6 @@ from slopguard.domain.names import PackageName
 PUBLIC_FILES = ("DATASET.md", "labelled-summary.json", "metrics.json", "report.md")
 MANIFEST = "MANIFEST.json"
 MAX_FILE_BYTES = 8 * 1024 * 1024
-_DIGEST = re.compile(r"^[0-9a-f]{64}$")
 
 
 def digest(content: bytes) -> str:
@@ -47,28 +47,6 @@ def leaks(files: Mapping[str, str], names: Iterable[PackageName]) -> list[Leak]:
         token = re.compile(pattern, re.IGNORECASE)
         found += [Leak(file, name) for file, text in sorted(files.items()) if token.search(text)]
     return found
-
-
-def expected_files(document: object) -> dict[str, str]:
-    """Validate a fetched MANIFEST.json: only known file names with SHA-256 digests."""
-    files = document.get("files") if isinstance(document, dict) else None
-    if not isinstance(files, dict):
-        msg = "MANIFEST.json has no files table"
-        raise ValueError(msg)  # noqa: TRY004 - malformed input, reported as a usage error
-    expected: dict[str, str] = {}
-    for name, meta in files.items():
-        sha = meta.get("sha256") if isinstance(meta, dict) else None
-        if name not in PUBLIC_FILES or not isinstance(sha, str) or not _DIGEST.fullmatch(sha):
-            msg = f"MANIFEST.json lists an unexpected entry: {str(name)[:60]!r}"
-            raise ValueError(msg)
-        expected[name] = sha
-    return expected
-
-
-def check_digest(name: str, content: bytes, expected: Mapping[str, str]) -> None:
-    if len(content) > MAX_FILE_BYTES or digest(content) != expected[name]:
-        msg = f"{name} does not match MANIFEST.json"
-        raise ValueError(msg)
 
 
 def dataset_card(campaign: str, *, synthetic: bool, runs: int, tasks: int, models: int) -> str:

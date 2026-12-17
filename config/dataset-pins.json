@@ -1,0 +1,5 @@
+{
+  "about": "Pinned dataset releases for `slopbench dataset-fetch` (ADR 0011). A file is accepted only if its size and sha256 match. Add a release with `slopbench dataset-pin` after publishing.",
+  "schema_version": 1,
+  "releases": {}
+}

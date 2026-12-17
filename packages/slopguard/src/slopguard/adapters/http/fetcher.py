@@ -37,6 +37,8 @@ MAX_REDIRECTS = 3
 # Request headers that may follow a redirect to another host; everything else (Authorization,
 # Cookie, API keys, conditional headers) is dropped there.
 CROSS_HOST_HEADERS = frozenset({"accept", "accept-encoding", "user-agent"})
+# Transport libraries that log full request URLs or header blocks at INFO/DEBUG level.
+TRANSPORT_LOGGERS = ("httpx", "httpcore", "h2", "hpack")
 
 type Sleeper = Callable[[float], Awaitable[None]]
 
@@ -155,6 +157,16 @@ def safe_url(url: str) -> str:
     """Scheme, host and path only: never the query (it may be a signature) or user info."""
     parts = urlsplit(url)
     return f"{parts.scheme}://{parts.hostname or ''}{parts.path}"
+
+
+def protect_signed_urls() -> None:
+    """Keep transport libraries from logging full URLs and header blocks (signed queries).
+
+    Called by a composition root whose source redirects to signed URLs. Warnings still show.
+    """
+    for name in TRANSPORT_LOGGERS:
+        logger = logging.getLogger(name)
+        logger.setLevel(max(logger.getEffectiveLevel(), logging.WARNING))
 
 
 def _origin(url: str) -> tuple[str, str | None, int | None]:
