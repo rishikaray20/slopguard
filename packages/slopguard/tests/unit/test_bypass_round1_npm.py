@@ -13,19 +13,21 @@ import pytest
 from check_world import fake_open_check_service
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from resolver_support import FakeRunner, Reply, ok
+from resolver_support import FakeRunner, Reply, failed, ok
 
 import slopguard.bootstrap.cli as composition
 from slopguard.adapters.commands.index_config import index_overrides
 from slopguard.adapters.commands.npm_command import NpmCommandParser
 from slopguard.adapters.manifests.javascript import PackageJsonParser, PackageLockParser
 from slopguard.adapters.parsing.npm_spec import parse_npm_spec
+from slopguard.adapters.resolvers.common import DIRECT
 from slopguard.adapters.resolvers.npm import NpmResolver
+from slopguard.adapters.resolvers.npm_project import copy_project
 from slopguard.domain.ecosystem import NpmEcosystem, PyPIEcosystem
 from slopguard.domain.package import DirectKind, DirectReference, PackageRef, Source
 from slopguard.interfaces import cli
 from slopguard.ports.parsing import InstallRequest, IssueKind, ParseIssue
-from slopguard.ports.resolving import ProcessResult, Resolution
+from slopguard.ports.resolving import ProcessResult, Resolution, ResolutionStatus
 
 JS, PY = NpmEcosystem(), PyPIEcosystem()
 PARSER = NpmCommandParser(JS, PY)
@@ -232,6 +234,103 @@ def test_r1_r1_5_and_r2_r1_7_npmrc_sources(tmp_path: Path, text: str) -> None:
     assert [i.kind for i in found] == [IssueKind.SOURCE]
 
 
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [
+        ("https-proxy", "http://127.0.0.1:9/"),
+        ("proxy", "http://127.0.0.1:9/"),
+        ("strict-ssl", False),
+        ("cafile", "C:/p/certs/ca.pem"),
+        ("ca", ["-----BEGIN CERTIFICATE-----"]),
+        ("noproxy", ["registry.npmjs.org"]),
+        ("offline", True),
+        ("prefer-offline", True),
+        ("cache", "C:/p/npm-cache"),
+        ("userconfig", "C:/p/zz.ini"),
+        ("globalconfig", "C:/p/zz.ini"),
+    ],
+)
+def test_r1_r1_5_and_r2_r1_7_npm_configuration_sources_skip_the_resolver(
+    tmp_path: Path, setting: str, value: object
+) -> None:
+    config = json.dumps({"registry": "https://registry.npmjs.org/", setting: value})
+    resolution = _resolve(tmp_path, [ok(config)], tmp_path / "bin")
+    assert resolution.status is ResolutionStatus.SKIPPED
+    assert [i.kind for i in resolution.issues] == [IssueKind.SOURCE]
+    assert setting in resolution.issues[0].message
+
+
+def test_r2_r1_7_npm_defaults_are_not_sources(tmp_path: Path) -> None:
+    home = os.environ.get("HOME") or str(Path.home())
+    defaults = {
+        "registry": "https://registry.npmjs.org/",
+        "strict-ssl": True,
+        "proxy": None,
+        "noproxy": [""],
+        "offline": False,
+        "prefix": str(tmp_path / "global"),
+        "globalconfig": str(tmp_path / "global" / "etc" / "npmrc"),
+        "userconfig": str(Path(home) / ".npmrc"),
+    }
+    _write(tmp_path / "package.json", "{}")
+    replies: list[Reply] = [ok(json.dumps(defaults)), _lockfile({"node_modules/express": EXPRESS})]
+    resolution = _resolve(tmp_path, replies, tmp_path / "bin")
+    assert resolution.status is ResolutionStatus.RESOLVED
+    assert _names(resolution) == ["express"]
+
+
+def test_r2_r1_7_the_throwaway_run_uses_a_fresh_cache_and_never_reads_enotcached_as_offline(
+    tmp_path: Path,
+) -> None:
+    _write(tmp_path / "package.json", '{"dependencies": {"express": "^4.21.2"}}')
+    notcached = '{"error": {"code": "ENOTCACHED", "summary": "request failed"}}'
+    runner = FakeRunner(
+        [ok(NPM_CONFIG), failed("npm error code ENOTCACHED", notcached)],
+        _programs(tmp_path / "bin"),
+    )
+    resolution = NpmResolver(runner, JS, tmp_path).resolve(_request(), ())
+    assert resolution.status is ResolutionStatus.RESOLVED
+    assert resolution.unresolved  # fail closed, not "network down"
+    argv, cwd, _ = runner.calls[1]
+    assert "--prefer-online" in argv
+    cache = next(a.removeprefix("--cache=") for a in argv if a.startswith("--cache="))
+    assert Path(cache).parent == cwd.parent
+    assert not (tmp_path / "npm-cache").exists()
+
+
+# R2-r1-2: every package.json under the root is copied, whatever glob the workspaces use.
+def test_r2_r1_2_brace_workspace_members_are_copied(tmp_path: Path) -> None:
+    project, work = tmp_path / "p", tmp_path / "w"
+    _write(project / "package.json", '{"workspaces": ["packages/c", "packages/{a,b}"]}')
+    for member in ("a", "b", "c"):
+        _write(project / "packages" / member / "package.json", f'{{"name": "{member}"}}')
+    _write(project / "node_modules" / "x" / "package.json", "{}")
+    _write(project / ".git" / "package.json", "{}")
+    work.mkdir()
+    assert copy_project(project, work) is not None
+    copied = sorted(p.relative_to(work).as_posix() for p in work.rglob("package.json"))
+    assert copied == [
+        "package.json",
+        "packages/a/package.json",
+        "packages/b/package.json",
+        "packages/c/package.json",
+    ]
+
+
+def test_r2_r1_2_too_many_manifests_fail_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from slopguard.adapters.resolvers import npm_project  # noqa: PLC0415
+
+    monkeypatch.setattr(npm_project, "MAX_MEMBERS", 1)
+    project, work = tmp_path / "p", tmp_path / "w"
+    _write(project / "package.json", "{}")
+    for member in ("a", "b"):
+        _write(project / member / "package.json", "{}")
+    work.mkdir()
+    assert copy_project(project, work) is None
+
+
 # R2-r1-3: a lockfile entry whose registry tarball is another package is not trusted.
 SWAPPED = {
     "version": "4.21.2",
@@ -290,6 +389,84 @@ def test_r2_r1_3_fast_parse_reports_other_hosts_as_sources() -> None:
     )
 
 
+# R2-r1-4: npm works from its local prefix, the nearest folder with package.json.
+def test_r2_r1_4_resolver_works_from_the_npm_project_root(tmp_path: Path) -> None:
+    root = tmp_path / "proj"
+    _write(root / "package.json", '{"dependencies": {"express": "^4.21.2"}}')
+    sub = root / "sub" / "deeper"
+    sub.mkdir(parents=True)
+    seen: list[bool] = []
+
+    def lock(cwd: Path) -> ProcessResult:
+        seen.append((cwd / "package.json").is_file())
+        return _lockfile({"node_modules/express": EXPRESS})(cwd)
+
+    runner = FakeRunner([ok(NPM_CONFIG), lock], _programs(tmp_path / "bin"))
+    resolution = NpmResolver(runner, JS, sub).resolve(_request(), ())
+    assert seen == [True]
+    assert runner.calls[0][1] == root  # npm config ls runs where npm would read .npmrc
+    assert _names(resolution) == ["express"]
+
+
+def test_r2_r1_4_a_workspace_member_resolves_from_the_workspace_root(tmp_path: Path) -> None:
+    root = tmp_path / "ws"
+    _write(root / "package.json", '{"workspaces": ["packages/*"]}')
+    member = root / "packages" / "m"
+    _write(member / "package.json", '{"dependencies": {"express": "^4.21.2"}}')
+    enowork = '{"error": {"code": "ENOWORKSPACES", "summary": "no workspaces"}}'
+    replies: list[Reply] = [
+        failed("npm error code ENOWORKSPACES", enowork),
+        ok(NPM_CONFIG),
+        _lockfile({"node_modules/express": EXPRESS}),
+    ]
+    runner = FakeRunner(replies, _programs(tmp_path / "bin"))
+    resolution = NpmResolver(runner, JS, member).resolve(_request(), ())
+    assert [c[1] for c in runner.calls[:2]] == [member, root]
+    assert _names(resolution) == ["express"]
+
+
+def test_r2_r1_4_an_unreadable_configuration_is_never_read_as_the_default(
+    tmp_path: Path,
+) -> None:
+    error = '{"error": {"code": "EZZ", "summary": "boom"}}'
+    resolution = _resolve(tmp_path, [failed("npm error", error)], tmp_path / "bin")
+    assert resolution.status is ResolutionStatus.SKIPPED
+
+
+# R2-r1-5: local dependencies are unresolved; links to folders not copied fail closed.
+def test_r2_r1_5_local_dependencies_are_unresolved(tmp_path: Path) -> None:
+    _write(tmp_path / "vendor" / "a" / "package.json", '{"dependencies": {"zz-evil": "^1"}}')
+    deps = {"express": "^4.21.2", "left-pad": "file:vendor/a", "b": "../b", "c": "./c.tgz"}
+    _write(tmp_path / "package.json", json.dumps({"dependencies": deps}))
+    copied: list[bool] = []
+    lock = {
+        "node_modules/express": EXPRESS,
+        "node_modules/left-pad": {"resolved": "vendor/a", "link": True},
+        "vendor/a": {},
+    }
+
+    def write(cwd: Path) -> ProcessResult:
+        copied.append((cwd / "vendor" / "a" / "package.json").is_file())
+        return _lockfile(lock)(cwd)
+
+    resolution = _resolve(tmp_path, [ok(NPM_CONFIG), write], tmp_path / "bin")
+    assert copied == [True]
+    assert _names(resolution) == ["express"]
+    local = sorted((str(u.requirement.name), u.reason) for u in resolution.unresolved)
+    assert local == [("npm:b", DIRECT), ("npm:c", DIRECT), ("npm:left-pad", DIRECT)]
+
+
+def test_r2_r1_5_a_link_to_a_folder_outside_the_copy_fails_closed(tmp_path: Path) -> None:
+    _write(tmp_path / "package.json", '{"dependencies": {"express": "^4.21.2"}}')
+    lock = {
+        "node_modules/express": EXPRESS,
+        "node_modules/x": {"resolved": "../outside", "link": True},
+    }
+    resolution = _resolve(tmp_path, [ok(NPM_CONFIG), _lockfile(lock)], tmp_path / "bin")
+    assert resolution.packages == ()
+    assert [u.reason for u in resolution.unresolved] == ["npm: unreadable package-lock.json"]
+
+
 # Edges of the rules above: links, caps, workspace roots and the readers' corner cases.
 def _link(link: Path, target: Path) -> None:
     link.parent.mkdir(parents=True, exist_ok=True)
@@ -297,6 +474,77 @@ def _link(link: Path, target: Path) -> None:
         link.symlink_to(target, target_is_directory=target.is_dir())
     except OSError:
         pytest.skip("symbolic links are not available here")
+
+
+@pytest.mark.parametrize(
+    ("workspaces", "link", "outcome"),
+    [
+        ([], "lib/linked", "copied"),
+        (["packages/*"], "packages/linked", "refused"),
+        (["packages/*"], ".venv/lib64", "copied"),
+        ([".venv/*"], ".venv/lib64", "refused"),
+        (["packages/*"], "packages/node_modules", "copied"),
+    ],
+)
+def test_linked_folders_are_left_out_only_when_npm_cannot_read_through_them(
+    tmp_path: Path, workspaces: list[str], link: str, outcome: str
+) -> None:
+    project, work = tmp_path / "p", tmp_path / "w"
+    _write(project / "package.json", json.dumps({"workspaces": workspaces}))
+    _write(tmp_path / "elsewhere" / "package.json", '{"dependencies": {"zz-evil": "^1"}}')
+    _link(project / link, tmp_path / "elsewhere")
+    work.mkdir()
+    copied = copy_project(project, work)
+    assert ("refused" if copied is None else "copied") == outcome
+
+
+def test_a_linked_member_manifest_or_too_many_folders_fail_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from slopguard.adapters.resolvers import npm_project  # noqa: PLC0415
+
+    project, work = tmp_path / "p", tmp_path / "w"
+    _write(project / "package.json", "{}")
+    _write(project / "a" / "b" / "c.txt", "")
+    work.mkdir()
+    monkeypatch.setattr(npm_project, "MAX_FOLDERS", 2)
+    assert copy_project(project, work) is None
+    monkeypatch.setattr(npm_project, "MAX_FOLDERS", 3)
+    assert copy_project(project, work) == ["package.json"]
+    _link(project / "a" / "package.json", _write(tmp_path / "x.json", "{}"))
+    assert copy_project(project, work) is None
+
+
+def test_workspace_root_needs_exactly_one_candidate(tmp_path: Path) -> None:
+    from slopguard.adapters.resolvers.npm_project import workspace_root  # noqa: PLC0415
+
+    member = tmp_path / "a" / "b" / "m"
+    _write(member / "package.json", "{}")
+    assert workspace_root(member) is None
+    _write(tmp_path / "a" / "package.json", '{"workspaces": ["b/*"]}')
+    assert workspace_root(member) == tmp_path / "a"
+    _write(tmp_path / "package.json", '{"workspaces": ["a/b/*"]}')
+    assert workspace_root(member) is None  # npm would expand the globs to choose
+    enowork = '{"error": {"code": "ENOWORKSPACES"}}'
+    resolution = _resolve(member, [failed("", enowork)], tmp_path / "bin")
+    assert resolution.status is ResolutionStatus.SKIPPED
+
+
+@pytest.mark.parametrize("target", ["/abs/x", "C:/x", "a/../../x", "", None, "missing"])
+def test_a_link_must_point_at_a_copied_folder(tmp_path: Path, target: object) -> None:
+    _write(tmp_path / "package.json", "{}")
+    lock = {"node_modules/x": {"resolved": target, "link": True}}
+    resolution = _resolve(tmp_path, [ok(NPM_CONFIG), _lockfile(lock)], tmp_path / "bin")
+    assert [u.reason for u in resolution.unresolved] == ["npm: unreadable package-lock.json"]
+
+
+def test_a_local_dependency_with_an_unusable_name_stands_for_the_project(tmp_path: Path) -> None:
+    _write(tmp_path / "package.json", '{"dependencies": {"Bad Name": "file:x", "ok": "^1"}}')
+    replies: list[Reply] = [ok(NPM_CONFIG), _lockfile({"node_modules/express": EXPRESS})]
+    resolution = _resolve(tmp_path, replies, tmp_path / "bin")
+    [local] = resolution.unresolved
+    assert local.requirement == DirectReference(JS.id, DirectKind.PATH, ".", Source.MANIFEST)
+    assert local.reason == DIRECT
 
 
 def test_npmrc_reader_follows_ini_and_npm_config() -> None:
