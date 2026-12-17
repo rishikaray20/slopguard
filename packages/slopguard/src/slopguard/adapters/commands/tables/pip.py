@@ -1,8 +1,8 @@
 """pip option tables: pip 25.3 and 26.3.1 ``--help`` plus the parser's hidden names.
 
-The hidden options and aliases come from pip 25.3's own parser
-(pip-25.3_install_parser_options.json): ``--help`` prints only the first short and first long
-name of each option.
+The hidden options and aliases come from each version's own parser
+(pip-25.3_install_parser_options.json, pip-26.3.1_install_parser_options.json): ``--help``
+prints only the first short and first long name of each option.
 
 Fixtures: pip-25.3_pip-install--help.txt and pip-26.3.1_pip-install--help.txt. pip uses
 optparse: a unique prefix of a long option is accepted as that option, an ambiguous or
@@ -52,7 +52,7 @@ GENERAL = specs(
     --disable-pip-version-check : flag
     --no-color                : flag
     --use-feature             : value
-    --use-deprecated          : value
+    --use-deprecated          : value resolution  # legacy-resolver picks other versions
     --resume-retries          : value
     --no-proxy-env            : flag      # 26.3.1
     """
@@ -104,7 +104,7 @@ INSTALL_ONLY = specs(
     -f --find-links           : source
     # 26.3.1 additions
     --requirements-from-script : value input  # PEP 723 inline metadata, not read here
-    --only-deps               : flag
+    --only-deps --only-dependencies : flag  # the second name is hidden in --help
     --no-require-hashes       : flag
     --all-releases            : value resolution
     --only-final              : value resolution

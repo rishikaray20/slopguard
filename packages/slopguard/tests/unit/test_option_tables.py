@@ -76,11 +76,15 @@ def _union(names: str | tuple[str, ...]) -> Options:
     return found
 
 
+PIP_PARSERS = ("pip-25.3_install_parser_options.json", "pip-26.3.1_install_parser_options.json")
+
+
 def pip_parser(*parsers: str) -> Options:
-    """Every option string pip 25.3's parsers register, hidden aliases included."""
-    dump = json.loads(fixture("pip-25.3_install_parser_options.json"))
+    """Every option string pip 25.3's and 26.3.1's parsers register, hidden aliases included."""
+    dumps = [json.loads(fixture(name)) for name in PIP_PARSERS]
     return {
         name: option["takes_value"]
+        for dump in dumps
         for parser in parsers
         for option in dump[parser]
         for name in option["short"] + option["long"]

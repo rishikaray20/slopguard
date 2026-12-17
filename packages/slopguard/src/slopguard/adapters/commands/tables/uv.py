@@ -123,7 +123,7 @@ ADD_ONLY = specs(
     --tag                     : value
     --branch                  : value
     --lfs                     : flag
-    --extra                   : value
+    --extra                   : value extra  # on every requirement added, -r files too
     --no-sync                 : flag
     --locked                  : flag
     --frozen                  : flag

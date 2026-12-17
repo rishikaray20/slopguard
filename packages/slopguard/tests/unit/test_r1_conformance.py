@@ -10,8 +10,9 @@ from collections.abc import Sequence
 import pytest
 
 from slopguard.adapters.commands.npm_command import NpmCommandParser
-from slopguard.adapters.commands.pip_command import PipCommandParser
+from slopguard.adapters.commands.pip_command import EXTRA_IN_FILES, PipCommandParser
 from slopguard.domain.ecosystem import NpmEcosystem, PyPIEcosystem
+from slopguard.domain.package import PackageRef
 from slopguard.ports.parsing import InstallRequest, IssueKind
 
 PY, JS = PyPIEcosystem(), NpmEcosystem()
@@ -43,6 +44,33 @@ def _runs(argv: Sequence[str], expected: str) -> None:
     assert not _kinds(request) & STOPS, request.issues
 
 
+# --- 5. uv add --extra (uv-0.13.16_uv-add--help.txt:37-38; probe) ----------------------------
+
+
+def test_uv_add_extra_is_part_of_each_requirement_added() -> None:
+    # Probe: uv add --frozen A B --extra foo wrote A[foo] and B[foo] to pyproject.toml.
+    request = _parse(PIP, ["uv", "add", A, B, "--extra", "foo", "--extra", "bar"])
+    extras = [r.extras for r in request.requirements if isinstance(r, PackageRef)]
+    assert extras == [("bar", "foo"), ("bar", "foo")]
+    assert not request.issues
+
+
+def test_uv_add_extra_with_requirement_files_or_a_bad_name_stops() -> None:
+    # Probe: uv add --extra bar -r reqs.txt wrote the file's requirement as C[bar].
+    with_file = _parse(PIP, ["uv", "add", "-r", "reqs.txt", "--extra", "foo"])
+    assert [i.message for i in with_file.issues] == [EXTRA_IN_FILES]
+    bad = _parse(PIP, ["uv", "add", A, "--extra", "-x!"])
+    assert IssueKind.UNCHECKED in _kinds(bad)
+
+
+# --- 6. pip --use-deprecated legacy-resolver (cmdoptions.py:1326-1337, req_command.py:222) ---
+
+
+def test_pip_legacy_resolver_goes_to_the_resolver() -> None:
+    request = _parse(PIP, ["pip", "install", "--use-deprecated", "legacy-resolver", A])
+    assert request.resolver_options == ("--use-deprecated=legacy-resolver",)
+
+
 # --- 7. options before the npm verb (options._stopping) --------------------------------------
 
 
@@ -50,3 +78,13 @@ def _runs(argv: Sequence[str], expected: str) -> None:
 def test_npm_flag_value_before_the_verb(words: list[str]) -> None:
     # Probes: npm --save false install A and npm --color always install A fetched A.
     assert _names(_parse(NPM, ["npm", *words, "install", A])) == [A]
+
+
+# --- 8. pip 26.3.1 hidden alias (pip-26.3.1_install_parser_options.json) ---------------------
+
+
+def test_pip_only_dependencies_alias() -> None:
+    request = _parse(PIP, ["pip", "install", "--only-dependencies", A])
+    assert not _kinds(request) & STOPS
+    prefix = _parse(PIP, ["pip", "install", "--only-dep", A])  # pip: ambiguous, exit 2
+    assert IssueKind.UNKNOWN_OPTION in _kinds(prefix)

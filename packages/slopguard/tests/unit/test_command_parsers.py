@@ -155,3 +155,16 @@ def test_argv_helpers() -> None:
     assert sources == ["https://x", None]
     assert split.positionals == ("pkg",)
     assert split.issues  # "-i" at the end has no value
+
+
+def test_ordinary_python_installs_keep_working() -> None:
+    for argv, expected in (
+        (["pip", "install", "requests==2.32.3"], ["requests"]),
+        (["uv", "add", "requests"], ["requests"]),
+        (["pip", "install", "--only-deps", "requests"], ["requests"]),
+    ):
+        request = PIP.parse(argv)
+        assert names(request) == expected
+        assert request is not None
+        assert not request.issues
+        assert request.resolver_options == ()

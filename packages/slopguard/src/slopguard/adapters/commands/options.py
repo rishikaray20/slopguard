@@ -49,6 +49,7 @@ class Role(StrEnum):
     WORKSPACE = "workspace"  # selects workspace members
     GLOBAL = "global"  # a global install: no project is read
     INPUT = "input"  # requirements from a format the fast parse does not read (PEP 723)
+    EXTRA = "extra"  # an extra enabled on the requirements being added (uv add --extra)
 
 
 class Abbreviation(StrEnum):
