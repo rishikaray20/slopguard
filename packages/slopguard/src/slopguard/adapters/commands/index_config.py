@@ -18,6 +18,12 @@ import tomllib
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 
+from slopguard.adapters.parsing.npm_config import (
+    default_paths,
+    env_settings,
+    is_source_setting,
+    npmrc_settings,
+)
 from slopguard.ports.parsing import IssueKind, ParseIssue
 
 _CAP = 256 * 1024
@@ -42,14 +48,11 @@ _UV_ENV = (
 )  # fmt: skip
 EXTRA_REQUIREMENTS = "adds requirements the command line does not show"
 UNREADABLE_CONFIG = "config file the tool would read could not be read the same way"
-_NPM_ENV = ("yarn_registry", "yarn_npm_registry_server", "npm_config_userconfig")
+_NPM_ENV = ("yarn_registry", "yarn_npm_registry_server")
 _PIP_KEYS = frozenset({"index-url", "extra-index-url", "find-links", "pypi-url", "trusted-host"})
 _PIP_EXTRA_FILES = frozenset({"requirement", "editable", "constraint", "group"})
 _UV_KEYS = ("index-url", "extra-index-url", "find-links", "default-index")
-# npm's ini parser unquotes keys, and yarn v1 writes scoped registries quoted.
-_NPMRC_KEY = re.compile(
-    r"""^\s*["']?(?:@[^:\s"']+:)?registry["']?\s*=\s*(.*)$""", re.MULTILINE | re.IGNORECASE
-)
+# yarn v1 writes scoped registries quoted.
 _YARNRC_KEY = re.compile(
     r"""^\s*(?:["']?(?:@[^:\s"']+:)?registry["']?\s+(.*)"""
     r"""|["']?npmRegistryServer["']?\s*:\s*(.*)|["']?npmScopes["']?\s*:)""",
@@ -73,13 +76,19 @@ def _env_issues(
             yield ParseIssue(f"environment {name.upper()}", message, kind)
 
 
-def _npm_env_issues(env: Mapping[str, str]) -> Iterator[ParseIssue]:
+def _npm_env_issues(env: Mapping[str, str], home: Path) -> Iterator[ParseIssue]:
+    """``npm_config_*`` variables that set a registry, proxy, TLS trust, cache or config file.
+
+    npm exports its config to the scripts it runs, with the default paths spelled out (cache,
+    userconfig, globalconfig); a value equal to npm's default is not a source.
+    """
     yield from _env_issues(env, _NPM_ENV)
-    for key, value in env.items():
-        lowered = key.lower()
-        is_registry = lowered.startswith("npm_config_") and lowered.endswith("registry")
-        if is_registry and not _is_default(value):
-            yield ParseIssue(f"environment {key}", "custom registry set", IssueKind.SOURCE)
+    settings = list(env_settings(env))
+    prefix = next((value for _, key, value in settings if key == "prefix"), None)
+    defaults = default_paths({"prefix": prefix}, env, home)
+    for variable, key, value in settings:
+        if is_source_setting(key, value, defaults):
+            yield ParseIssue(f"environment {variable}", "package source set", IssueKind.SOURCE)
 
 
 def _read_capped(path: Path) -> str | None:
@@ -101,6 +110,25 @@ def _pattern(pattern: re.Pattern[str]) -> _Redirects:
         for match in pattern.finditer(text):
             values = [g for g in match.groups() if g is not None]
             if not values or not all(_is_default(v) for v in values):
+                return IssueKind.SOURCE
+        return None
+
+    return redirects
+
+
+def _npmrc(env: Mapping[str, str], home: Path) -> _Redirects:
+    """Read ``.npmrc`` as npm does (adapters.parsing.npm_config).
+
+    ``prefix`` in a project ``.npmrc`` moves the global config file npm then reads
+    (``<prefix>/etc/npmrc``), so there it counts as a source; in the user's own file it only
+    says where global packages go.
+    """
+    user = home / ".npmrc"
+
+    def redirects(path: Path, text: str) -> IssueKind | None:
+        for key, value in npmrc_settings(text, env):
+            project_prefix = path != user and key.lower() == "prefix"
+            if project_prefix or is_source_setting(key, value):
                 return IssueKind.SOURCE
         return None
 
@@ -230,8 +258,8 @@ def index_overrides(
     else:
         npmrc, yarnrc = _npm_files(cwd, home)
         found = [
-            *_npm_env_issues(env),
-            *_file_issues(npmrc, _pattern(_NPMRC_KEY)),
+            *_npm_env_issues(env, home),
+            *_file_issues(npmrc, _npmrc(env, home)),
             *_file_issues(yarnrc, _pattern(_YARNRC_KEY)),
         ]
     return tuple(found)

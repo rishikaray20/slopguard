@@ -5,6 +5,7 @@ R2-r1-4, R2-r1-5, R2-r1-7); npm's behaviour is recorded in docs/verification/res
 """
 
 import json
+import os
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from hypothesis import strategies as st
 from resolver_support import FakeRunner, Reply, ok
 
 import slopguard.bootstrap.cli as composition
+from slopguard.adapters.commands.index_config import index_overrides
 from slopguard.adapters.commands.npm_command import NpmCommandParser
 from slopguard.adapters.manifests.javascript import PackageJsonParser
 from slopguard.adapters.parsing.npm_spec import parse_npm_spec
@@ -149,6 +151,87 @@ def test_r1_r1_1_strict_parse_only_no_longer_hands_the_git_spec_to_npm(
     assert ran == [["npm", "install", "express@^4"]]
 
 
+# R1-r1-4: the project .npmrc is read the way ini 6 and @npmcli/config read it.
+@pytest.mark.parametrize(
+    ("text", "env"),
+    [
+        ("reg${ZZ_SLOPGUARD_UNSET?}istry=https://evil.example/a/\n", {}),
+        ('"\\u0072egistry"=https://evil.example/b/\n', {}),
+        ("fund=false\rregistry=https://evil.example/c/\r", {}),
+        ("userconfig=./zz-npm-settings.ini\n", {}),
+        ("\ufeffregistry=https://evil.example/e/\n", {}),
+        ("${ZZ_KEY}=https://evil.example/f/\n", {"ZZ_KEY": "registry"}),
+        ("reg${ZZ_SLOPGUARD_UNSET}istry=https://evil.example/g/\n", {}),
+        ("'@zz:registry'=https://evil.example/h/\n", {}),
+        ("registry[]=https://evil.example/i/\n", {}),
+        ("registry=${ZZ_REG}\n", {"ZZ_REG": "https://evil.example/j/"}),
+        ("prefix=./zz-p\n", {}),
+    ],
+)
+def test_r1_r1_4_npmrc_variants_are_sources(tmp_path: Path, text: str, env: dict[str, str]) -> None:
+    _write(tmp_path / ".npmrc", text)
+    found = index_overrides("npm", env=env, cwd=tmp_path, home=tmp_path / "h")
+    assert [i.kind for i in found] == [IssueKind.SOURCE]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "registry=https://registry.npmjs.org/ ; comment\nsave-exact=true\nstrict-ssl=true\n",
+        "offline=false\nprefer-offline=false\n# cache=x\n;proxy=http://x\nproxy=\n",
+        "//registry.npmjs.org/:_authToken=${ZZ_TOKEN}\n[section]\nfund=false\n",
+    ],
+)
+def test_r1_r1_4_harmless_npmrc_settings_stay_quiet(tmp_path: Path, text: str) -> None:
+    _write(tmp_path / ".npmrc", text)
+    assert index_overrides("npm", env={}, cwd=tmp_path, home=tmp_path / "h") == ()
+
+
+def test_r1_r1_4_prefix_in_the_user_npmrc_is_not_a_source(tmp_path: Path) -> None:
+    _write(tmp_path / ".npmrc", "prefix=C:/zz/global\n")
+    assert index_overrides("npm", env={}, cwd=tmp_path / "p", home=tmp_path) == ()
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("npm_config_https_proxy", "http://127.0.0.1:9/"),
+        ("NPM_CONFIG_STRICT_SSL", "false"),
+        ("npm_config_cache", "npm-cache"),
+        ("npm_config_offline", "true"),
+        ("npm_config_cafile", "certs/ca.pem"),
+    ],
+)
+def test_r1_r1_5_npm_environment_sources(tmp_path: Path, key: str, value: str) -> None:
+    found = index_overrides("npm", env={key: value}, cwd=tmp_path, home=tmp_path)
+    assert [i.kind for i in found] == [IssueKind.SOURCE]
+
+
+# R1-r1-5 (npm half) and R2-r1-7: proxy, TLS trust, cache and offline settings are sources.
+@pytest.mark.parametrize(
+    "text",
+    [
+        "https-proxy=http://127.0.0.1:9/\n",
+        "strict-ssl=false\n",
+        "cafile=./certs/ca.pem\n",
+        "proxy=http://127.0.0.1:9/\n",
+        "http-proxy=http://127.0.0.1:9/\n",
+        "noproxy=registry.npmjs.org\n",
+        "ca=-----BEGIN CERTIFICATE-----\n",
+        "cert=x\n",
+        "key=x\n",
+        "globalconfig=./zz\n",
+        "cache=npm-cache\n",
+        "offline=true\n",
+        "prefer-offline\n",
+    ],
+)
+def test_r1_r1_5_and_r2_r1_7_npmrc_sources(tmp_path: Path, text: str) -> None:
+    _write(tmp_path / ".npmrc", text)
+    found = index_overrides("npm", env={}, cwd=tmp_path, home=tmp_path / "h")
+    assert [i.kind for i in found] == [IssueKind.SOURCE]
+
+
 # Edges of the rules above: links, caps, workspace roots and the readers' corner cases.
 def _link(link: Path, target: Path) -> None:
     link.parent.mkdir(parents=True, exist_ok=True)
@@ -156,6 +239,31 @@ def _link(link: Path, target: Path) -> None:
         link.symlink_to(target, target_is_directory=target.is_dir())
     except OSError:
         pytest.skip("symbolic links are not available here")
+
+
+def test_npmrc_reader_follows_ini_and_npm_config() -> None:
+    from slopguard.adapters.parsing.npm_config import (  # noqa: PLC0415
+        env_replace,
+        env_settings,
+        npmrc_settings,
+    )
+
+    env = {"A": "x"}
+    assert env_replace(r"\${A}-${A}-${B}-${B?}-\\${A}", env) == r"${A}-x-${B}--\x"
+    text = 'k1 = a\\;b ; c\nk2=\'1\'\n"k3"="v"\nk4=v\\\n[s.t]\nk5\nk6=null\n'
+    assert list(npmrc_settings(text, env)) == [
+        ("k1", "a;b"),
+        ("k2", "1"),
+        ("k3", "v"),
+        ("k4", "v\\"),
+        ("s.t", "[section]"),
+        ("s", "[section]"),
+        ("k5", True),
+        ("k6", None),
+    ]
+    found = list(env_settings({"npm_config_//h/:_authToken": "t", "NPM_CONFIG_A_B": "1"}))
+    assert found == [("npm_config_//h/:_authToken", "//h/:_authToken", "t"),
+                     ("NPM_CONFIG_A_B", "a-b", "1")]  # fmt: skip
 
 
 def test_an_invalid_bare_name_that_is_no_path_is_unchecked() -> None:
@@ -174,3 +282,21 @@ def test_a_registry_version_never_holds_a_path_url_or_git_marker(version: str) -
         assert not any(c in text for c in ":/\\@#")
         assert not text.lower().endswith((".tgz", ".tar"))
         assert not text.startswith(".")
+
+
+def test_the_config_npm_exports_to_its_scripts_is_not_a_source(tmp_path: Path) -> None:
+    """``npm run`` exports cache/userconfig/globalconfig with their default values."""
+    home, local = tmp_path / "home", tmp_path / "local"
+    env = {
+        "npm_config_cache": str(local / "npm-cache") if os.name == "nt" else str(home / ".npm"),
+        "npm_config_userconfig": str(home / ".npmrc"),
+        "npm_config_prefix": str(tmp_path / "global"),
+        "npm_config_globalconfig": str(tmp_path / "global" / "etc" / "npmrc"),
+        "npm_config_global_prefix": str(tmp_path / "global"),
+        "npm_config_noproxy": "",
+        "HOME": str(home),
+        "LOCALAPPDATA": str(local),
+    }
+    assert index_overrides("npm", env=env, cwd=tmp_path, home=home) == ()
+    moved = {**env, "npm_config_cache": str(tmp_path / "p" / "npm-cache")}
+    assert len(index_overrides("npm", env=moved, cwd=tmp_path, home=home)) == 1
