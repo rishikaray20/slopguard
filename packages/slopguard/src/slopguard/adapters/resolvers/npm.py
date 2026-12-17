@@ -38,7 +38,6 @@ from slopguard.adapters.resolvers.common import (
     attempts,
     every,
     foreign,
-    network_down,
     package,
     project,
     skipped,
@@ -80,7 +79,11 @@ FLAGS = (
 QUIET_ENV = {"npm_config_update_notifier": "false", "npm_config_fund": "false"}
 _NOT_FOUND = re.compile(r"404 Not Found - GET https?://[^/\s]+/(\S+?) - ")
 _NETWORK_CODES = frozenset({"ENOTFOUND", "ECONNREFUSED", "ETIMEDOUT", "EAI_AGAIN", "ECONNRESET"})
-_CACHE_MISS = "ENOTCACHED"  # a cache miss is never "no network" (R2-r1-7)
+# Without a JSON answer, only npm's own ``npm error code X`` line counts (resolvers.md RS47);
+# a cache miss (ENOTCACHED) is never "no network" (R2-r1-7).
+_NETWORK_LINE = re.compile(
+    r"^npm error code (?:ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|ECONNRESET)\s*$", re.MULTILINE
+)
 UNREADABLE_CONFIG = "could not read npm's configuration"
 NO_WORKSPACE_ROOT = "npm: could not tell which workspace root npm would use"
 
@@ -236,10 +239,11 @@ class _NpmStep:
         return self.runner.run([*self.command, *flags, *specs], self.work, env=_env())
 
     def offline(self, result: ProcessResult) -> bool:
-        code = _error(_json_object(result.stdout))
-        if code == _CACHE_MISS or _CACHE_MISS in result.stderr:
-            return False
-        return code in _NETWORK_CODES or network_down(result.stderr)
+        """Decide by the ``--json`` error code; by stderr only when there is none (R2-r2-1)."""
+        answer = _json_object(result.stdout)
+        if answer is not None and "error" in answer:
+            return _error(answer) in _NETWORK_CODES
+        return _NETWORK_LINE.search(result.stderr) is not None
 
     def missing(self, result: ProcessResult, refs: Sequence[PackageRef]) -> list[PackageRef]:
         names = {unquote(n) for n in _NOT_FOUND.findall(result.stdout + result.stderr)}

@@ -5,11 +5,12 @@ every name it reports is checked like a named one. Resolution is skipped, with a
 no resolver serves the tool, when a non-default package source is in effect (its packages
 could carry dependencies the tool would build), or when the tool or the network is missing.
 A skipped resolution still leaves every direct reference unresolved, as a resolver would
-(bypass review round 1, re-check): only ``--parse-only`` reports them as mere warnings.
+(bypass review round 1, re-check): only ``--parse-only`` reports them as mere warnings. Under
+``--strict`` a skip the user did not ask for is unchecked, so the install stops (round 2).
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from slopguard.domain.names import PackageName
 from slopguard.domain.package import DirectReference, PackageRef, Requirement, Source
@@ -19,6 +20,7 @@ from slopguard.ports.resolving import DependencyResolver, Resolution, Resolution
 
 SOURCE_NOTICE = "a package source other than the public default is in effect"
 DIRECT_UNRESOLVED = "direct reference (URL, VCS or path): resolution was skipped, so not checked"
+STRICT_SKIP = "resolver mode was skipped, so the dependencies were not checked (--strict)"
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,3 +91,16 @@ def merge(
     return ResolvedInstall(
         merged, frozenset(transitive), resolution.unresolved, resolution.issues, "", chosen
     )
+
+
+def strict(resolved: ResolvedInstall, issues: Sequence[ParseIssue]) -> ResolvedInstall:
+    """Under ``--strict`` a skipped resolution is unchecked, so the install stops (R2-r2-1).
+
+    A package source already blocks under ``--strict`` (it is why resolution was skipped), so it
+    adds nothing. ``--offline`` and ``--parse-only`` never get here: the user chose those.
+    """
+    sources = any(i.kind is IssueKind.SOURCE for i in (*issues, *resolved.issues))
+    if not resolved.notice or sources:
+        return resolved
+    unchecked = ParseIssue("resolver", STRICT_SKIP, IssueKind.UNCHECKED)
+    return replace(resolved, issues=(*resolved.issues, unchecked))

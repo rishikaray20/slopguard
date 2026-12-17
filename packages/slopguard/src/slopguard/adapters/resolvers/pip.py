@@ -24,7 +24,6 @@ from slopguard.adapters.resolvers.common import (
     every,
     foreign,
     forwarded,
-    network_down,
     package,
     python_specs,
     skipped,
@@ -64,6 +63,15 @@ _UNCHECKED_KEYS = frozenset(
 )
 _CONFIG_LINE = re.compile(r"^[\w:.-]*?\.(?P<key>[a-z-]+)=", re.MULTILINE)
 _MISSING = re.compile(r"No matching distribution found for ([A-Za-z0-9][A-Za-z0-9._-]*)")
+# pip's own sign of a connection failure (resolvers.md RS47): urllib3's retry warning, or the
+# OSError a failed download ends with. Each starts a line; the requirement text pip echoes
+# (names, extras, markers: no line breaks, RS48) never does.
+_NETWORK = re.compile(
+    r"^(?:WARNING: Retrying \(Retry\(.*\)\) after connection broken by '(?:NewConnectionError|"
+    r"ConnectTimeoutError|ReadTimeoutError|NameResolutionError|ProxyError|SSLError|ProtocolError)"
+    r"|ERROR: Could not install packages due to an OSError: HTTPS?ConnectionPool\()",
+    re.MULTILINE,
+)
 
 
 class PipResolver:
@@ -123,7 +131,7 @@ class _PipStep:
         return self.runner.run(argv, self.work)
 
     def offline(self, result: ProcessResult) -> bool:
-        return network_down(result.stderr)
+        return _NETWORK.search(result.stderr) is not None
 
     def missing(self, result: ProcessResult, refs: Sequence[PackageRef]) -> list[PackageRef]:
         """Return the requirements pip names as having no usable distribution (RS14, RS15)."""

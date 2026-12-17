@@ -1,6 +1,5 @@
 """Helpers shared by the resolver adapters (no tool-specific knowledge here)."""
 
-import re
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Protocol
@@ -27,13 +26,6 @@ from slopguard.ports.resolving import (
     Unresolved,
 )
 
-# Failures that mean "no network", not "no such package" (pip, npm, uv wording).
-_NETWORK = re.compile(
-    r"NewConnectionError|Could not fetch URL|ProxyError|SSLError|Temporary failure in name "
-    r"resolution|getaddrinfo|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|ECONNRESET|"
-    r"dns error|error sending request|Failed to fetch|ENOTCACHED|offline mode",
-    re.IGNORECASE,
-)
 NEEDS_BUILD = "cannot be resolved without running package code (no wheel, or no such package)"
 DIRECT = "direct reference (URL, VCS or path): resolving it could build or run its code"
 MAX_ATTEMPTS = 4  # one run, then a retry each time the tool names requirements it cannot find
@@ -41,10 +33,6 @@ MAX_ATTEMPTS = 4  # one run, then a retry each time the tool names requirements 
 
 def skipped(tool: str, notice: str, issues: Iterable[ParseIssue] = ()) -> Resolution:
     return Resolution(ResolutionStatus.SKIPPED, tool, issues=tuple(issues), notice=notice)
-
-
-def network_down(stderr: str) -> bool:
-    return _NETWORK.search(stderr) is not None
 
 
 def origin(url: str) -> str:
@@ -113,7 +101,13 @@ class Step(Protocol):
 
     def run(self, refs: Sequence[PackageRef]) -> ProcessResult: ...
 
-    def offline(self, result: ProcessResult) -> bool: ...
+    def offline(self, result: ProcessResult) -> bool:
+        """Whether a failed run failed for want of network, by the tool's own failure lines.
+
+        Asked only after a failure; the tool echoes text the install controls (an extra's
+        name, an unknown ``.npmrc`` key), so a free-text match is never enough (R2-r2-1).
+        """
+        ...
 
     def missing(self, result: ProcessResult, refs: Sequence[PackageRef]) -> list[PackageRef]: ...
 
@@ -139,13 +133,14 @@ def attempts(step: Step, refs: Sequence[PackageRef], done: Sequence[Unresolved])
 def _attempt(
     step: Step, refs: Sequence[PackageRef], done: Sequence[Unresolved]
 ) -> Resolution | list[PackageRef]:
+    """Run once: read a success; skip only a timeout or a failure for want of network."""
     result = step.run(refs)
-    if result.timed_out or step.offline(result):
+    if result.returncode == 0 and not result.timed_out and not result.truncated:
+        return step.read(result, refs, done)  # whatever its warnings say (R2-r2-1)
+    if result.timed_out or (result.returncode != 0 and step.offline(result)):
         return skipped(
             step.tool, f"{step.tool} could not reach the registry ({first_error(result.stderr)})"
         )
-    if result.returncode == 0 and not result.truncated:
-        return step.read(result, refs, done)
     missing = step.missing(result, refs)
     reason = f"{step.tool}: {first_error(result.stderr)}"
     return missing or unresolved_all(step.tool, step.ecosystem, refs, reason, done)

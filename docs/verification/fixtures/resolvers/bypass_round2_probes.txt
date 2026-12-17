@@ -1,0 +1,54 @@
+# Bypass review round 2 probes (2026-12-17). Offline: the index or registry is 127.0.0.1:9
+# (connection refused) or 10.255.255.1 (unroutable, timeout); fake zz-slopguard-probe-* names.
+# Nothing was installed. User name replaced by <user>.
+
+## N1. pip 26.3.1 (repo venv): the resolver's flags + --index-url http://127.0.0.1:9/simple
+$ python -m pip install --dry-run --report - --quiet --ignore-installed --only-binary :all: --disable-pip-version-check --no-input --index-url http://127.0.0.1:9/simple -- "zz-slopguard-probe-a[getaddrinfo]>=1; python_version > '0'"
+exit 1, stdout empty, stderr:
+WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError("HTTPConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it")': /simple/zz-slopguard-probe-a/
+WARNING: Retrying (Retry(total=3, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError("HTTPConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it")': /simple/zz-slopguard-probe-a/
+WARNING: Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError("HTTPConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it")': /simple/zz-slopguard-probe-a/
+WARNING: Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError("HTTPConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it")': /simple/zz-slopguard-probe-a/
+WARNING: Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError("HTTPConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it")': /simple/zz-slopguard-probe-a/
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-a>=1 (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-a>=1
+
+## N1b. pip 26.3.1, same with --retries 0 (no retry warning, so no sign of the network)
+exit 1, stderr:
+ERROR: Could not find a version that satisfies the requirement zz-slopguard-probe-a (from versions: none)
+ERROR: No matching distribution found for zz-slopguard-probe-a
+
+## N2. uv 0.13.16: the resolver's flags + --no-cache --index-url http://127.0.0.1:9/simple
+$ printf 'zz-slopguard-probe-a[getaddrinfo]>=1\n' | uv pip compile --no-build --no-header --no-annotate --no-config --no-cache --index-url http://127.0.0.1:9/simple -
+exit 2, stdout empty, stderr:
+error: Request failed after 3 retries in 13.5s
+  cause: Failed to fetch: http://127.0.0.1:9/simple/zz-slopguard-probe-a/
+  cause: error sending request for url (http://127.0.0.1:9/simple/zz-slopguard-probe-a/)
+  cause: client error (Connect)
+  cause: tcp connect error
+  cause: No connection could be made because the target machine actively refused it. (os error 10061)
+
+## N3. uv 0.13.16, same with --index-url http://10.255.255.1/simple and UV_HTTP_TIMEOUT=1
+exit 2, stderr:
+error: Request failed after 3 retries in 15.7s
+  cause: Failed to fetch: http://10.255.255.1/simple/zz-slopguard-probe-a/
+  cause: error sending request for url (http://10.255.255.1/simple/zz-slopguard-probe-a/)
+  cause: operation timed out
+
+## N4. npm 11.9.0: the resolver's flags + --registry=http://127.0.0.1:9/ --fetch-retries=0
+# stderr is cut after 4 of its 22 lines (the rest is the stack and the proxy hint)
+package.json: {"name":"p","version":"1.0.0","dependencies":{"zz-slopguard-probe-a":"^1.0.0"}}
+exit 1, stdout:
+{
+  "error": {
+    "code": "ECONNREFUSED",
+    "summary": "FetchError: request to http://127.0.0.1:9/zz-slopguard-probe-a failed, reason: connect ECONNREFUSED 127.0.0.1:9",
+    "detail": "If you are behind a proxy, please make sure that the\n'proxy' config is set properly.  See: 'npm help config'"
+  }
+}
+
+stderr:
+npm error code ECONNREFUSED
+npm error syscall connect
+npm error errno ECONNREFUSED
+npm error FetchError: request to http://127.0.0.1:9/zz-slopguard-probe-a failed, reason: connect ECONNREFUSED 127.0.0.1:9
