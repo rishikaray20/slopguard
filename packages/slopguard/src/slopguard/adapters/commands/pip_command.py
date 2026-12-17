@@ -70,6 +70,13 @@ def _uv(rest: list[str]) -> _Found | None:
     return "uv", UV_PIP_INSTALL, [after_pip[0], installed[0]], installed[1]
 
 
+def _program(argv: Sequence[str]) -> tuple[str, ...]:
+    """Return the words that start the tool, as typed: ``pip3``, ``python -m pip``, ``uv``."""
+    if _PYTHON.fullmatch(program_name(argv[0])) and list(argv[1:3]) == ["-m", "pip"]:
+        return tuple(argv[:3])
+    return (argv[0],)
+
+
 def _locate(argv: Sequence[str]) -> _Found | None:
     """Return (tool, table, options before the verb, tokens after it), or None."""
     if not argv:
@@ -117,9 +124,9 @@ def _requirement_files(tool: str, paths: Sequence[str]) -> tuple[str, ...]:
     return tuple(p for p in paths if not _UV_OWN_FORMAT.search(PurePath(p).name))
 
 
-def _resolver_options(parsed: Sequence[ParsedArgs]) -> tuple[str, ...]:
-    """Options that change what the tool resolves, as ``--name`` or ``--name=value``."""
-    found = (o for p in parsed for o in p.occurrences if o.spec.role is Role.RESOLUTION)
+def _options(parsed: Sequence[ParsedArgs], role: Role) -> tuple[str, ...]:
+    """Options with ``role``, as ``--name`` or ``--name=value`` (resolver mode passes them on)."""
+    found = (o for p in parsed for o in p.occurrences if o.spec.role is role)
     return tuple(o.typed if o.value is None else f"{o.typed}={o.value}" for o in found)
 
 
@@ -167,7 +174,11 @@ class PipCommandParser:
             constraint_files=_values(every, Role.CONSTRAINTS),
             requirement_files=_requirement_files(tool, files),
             build_constraint_files=_values(every, Role.BUILD_CONSTRAINTS),
-            resolver_options=_resolver_options(every),
+            resolver_options=_options(every, Role.RESOLUTION),
+            program=_program(argv),
+            # ``uv add`` resolves a lockfile, never the installed environment (R2-r2-3).
+            follows_installed=not adding,
+            environment_options=_options(every, Role.ENVIRONMENT),
         )
 
 

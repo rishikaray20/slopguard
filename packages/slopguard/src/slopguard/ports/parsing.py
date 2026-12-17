@@ -64,6 +64,12 @@ class InstallRequest:
     ``constraint_files`` (``-c``) and ``build_constraint_files`` add no names but are read for
     options they may carry; constraint files and ``resolver_options`` (``--pre``,
     ``--python-version``...) also change what the tool resolves, so resolver mode passes them on.
+    ``program`` is the words that start the tool as the user typed them (``pip3``,
+    ``python -m pip``; empty means the tool's name), so resolver mode runs the same program.
+    ``follows_installed`` says whether the tool keeps an installed distribution that satisfies a
+    requirement and follows that distribution's own metadata (pip and ``uv pip install``, not
+    ``uv add``, which resolves a lockfile); ``environment_options`` pick that environment
+    (``uv pip install --python``, ``--system``, ``--target``...).
     """
 
     tool: str
@@ -76,6 +82,9 @@ class InstallRequest:
     requirement_files: tuple[str, ...] = field(default=())
     build_constraint_files: tuple[str, ...] = field(default=())
     resolver_options: tuple[str, ...] = field(default=())
+    program: tuple[str, ...] = field(default=())
+    follows_installed: bool = True
+    environment_options: tuple[str, ...] = field(default=())
 
 
 class InstallCommandParser(Protocol):

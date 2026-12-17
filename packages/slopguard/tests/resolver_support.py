@@ -1,5 +1,6 @@
 """A fake ProcessRunner for resolver tests: replays results, records commands, runs nothing."""
 
+import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -39,3 +40,25 @@ def ok(stdout: str = "", stderr: str = "") -> ProcessResult:
 
 def failed(stderr: str, stdout: str = "") -> ProcessResult:
     return ProcessResult(1, stdout, stderr)
+
+
+MARKERS = {"python_version": "3.12", "sys_platform": "linux", "platform_system": "Linux"}
+
+
+def inspected(*installed: tuple[str, str, Sequence[str]]) -> ProcessResult:
+    """Return a ``pip inspect`` report: (name, version, requires_dist) per distribution."""
+    items = [
+        {"metadata": {"name": name, "version": version, "requires_dist": list(requires)}}
+        for name, version, requires in installed
+    ]
+    return ok(json.dumps({"version": "1", "installed": items, "environment": MARKERS}))
+
+
+def would_install(*specs: str) -> ProcessResult:
+    """Return ``uv pip install --dry-run`` output (stderr) installing these specs."""
+    if not specs:
+        return ok(stderr="Checked 1 package in 1ms\nWould make no changes\n")
+    plural = "" if len(specs) == 1 else "s"
+    lines = "".join(f" + {spec}\n" for spec in specs)
+    summary = f"Would install {len(specs)} package{plural}"
+    return ok(stderr=f"Resolved {len(specs)} packages in 1ms\n{summary}\n{lines}")
