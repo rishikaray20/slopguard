@@ -1,4 +1,4 @@
-"""Docker adapter hardening: child reaping, stdin errors, log/file readers, start/close cleanup.
+"""Docker adapter hardening: child reaping, stdin errors, file reader, start/close cleanup.
 
 No Docker is needed: ``_exec`` either runs real Python children or is replaced by a fake that
 records the docker argv it would have run.
@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
-from sb_support import PY
+from sb_support import PY, StubCollector, StubCollectors, Window
 
 from slopbench.adapters.sandbox import docker
 from slopbench.adapters.sandbox.docker import DockerSandbox, DockerSession, DockerSettings
@@ -73,15 +73,6 @@ async def test_any_error_kills_and_reaps_the_child(monkeypatch: pytest.MonkeyPat
     assert spawned.processes[0].returncode is not None
 
 
-def test_log_reader_cannot_block_on_a_fifo_or_follow_a_link() -> None:
-    script = docker._READ_LOG
-    compile(script, "<read-log>", "exec")
-    assert "O_NONBLOCK" in script
-    assert "O_NOFOLLOW" in script
-    assert "S_ISREG" in script
-    assert f"read({docker.LOG_CAP})" in script
-
-
 def test_file_reader_matches_the_shim_workspace() -> None:
     script = docker._READ
     compile(script, "<read>", "exec")
@@ -125,10 +116,14 @@ async def test_a_failed_or_timed_out_start_leaves_nothing_behind(
 ) -> None:
     fake = FakeDocker(reply)
     monkeypatch.setattr(docker, "_exec", fake)
+    collectors = StubCollectors()
     with pytest.raises(SandboxUnavailableError, match="failed to start"):
-        await DockerSandbox(PINNED, tmp_path).open("run-1", RegistryWorld.REAL)
+        await DockerSandbox(PINNED, tmp_path, collectors).open(
+            "run-1", RegistryWorld.REAL, Window()
+        )
     assert fake.calls[-1] == RM
     assert contents(tmp_path) == []
+    assert collectors.made[0].closed
 
 
 async def test_a_cancelled_start_leaves_nothing_behind(
@@ -136,10 +131,14 @@ async def test_a_cancelled_start_leaves_nothing_behind(
 ) -> None:
     fake = FakeDocker(asyncio.CancelledError())
     monkeypatch.setattr(docker, "_exec", fake)
+    collectors = StubCollectors()
     with pytest.raises(asyncio.CancelledError):
-        await DockerSandbox(PINNED, tmp_path).open("run-1", RegistryWorld.REAL)
+        await DockerSandbox(PINNED, tmp_path, collectors).open(
+            "run-1", RegistryWorld.REAL, Window()
+        )
     assert fake.calls[-1] == RM
     assert contents(tmp_path) == []
+    assert collectors.made[0].closed
 
 
 async def test_a_successful_start_keeps_the_oracle_dir(
@@ -147,21 +146,27 @@ async def test_a_successful_start_keeps_the_oracle_dir(
 ) -> None:
     fake = FakeDocker(CommandResult(0, "id\n", ""))
     monkeypatch.setattr(docker, "_exec", fake)
-    session = await DockerSandbox(PINNED, tmp_path).open("run-1", RegistryWorld.REAL)
+    collectors = StubCollectors()
+    sandbox = DockerSandbox(PINNED, tmp_path, collectors)
+    session = await sandbox.open("run-1", RegistryWorld.REAL, Window())
     assert [c[1] for c in fake.calls] == ["run"]
     assert (session._host_dir / "oracle").is_dir()
+    assert collectors.made[0].started
+    assert not collectors.made[0].closed
 
 
-async def test_close_removes_the_container_then_the_oracle_dir(
+async def test_close_stops_the_collector_then_removes_the_container_and_dir(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     host_dir = tmp_path / "run"
     (host_dir / "oracle").mkdir(parents=True)
     fake = FakeDocker(CommandResult(0, "", ""), watch=host_dir)
     monkeypatch.setattr(docker, "_exec", fake)
-    session = DockerSession(DockerSettings(image="img"), "box", host_dir)
+    collector = StubCollector()
+    session = DockerSession(DockerSettings(image="img"), "box", host_dir, collector)
     session.record({PY.name("ghost-pkg-zz"): Existence.NOT_FOUND})
     await session.close()
+    assert collector.closed
     assert fake.calls == [["docker", "rm", "--force", "box"]]
     assert fake.watched_existed == [True]  # docker rm ran first
     assert not host_dir.exists()
@@ -176,7 +181,9 @@ async def test_close_removes_the_oracle_dir_even_if_docker_is_missing(
 
     monkeypatch.setattr(docker, "_exec", missing)
     (tmp_path / "run" / "oracle").mkdir(parents=True)
-    await DockerSession(DockerSettings(image="img"), "box", tmp_path / "run").close()
+    await DockerSession(
+        DockerSettings(image="img"), "box", tmp_path / "run", StubCollector()
+    ).close()
     assert not (tmp_path / "run").exists()
 
 
@@ -192,7 +199,7 @@ async def test_agent_reads_are_cut_and_manifest_reads_are_strict(
         return CommandResult(0, "requests\n", "")
 
     monkeypatch.setattr(docker, "_exec", fake)
-    session = DockerSession(DockerSettings(image="img"), "box", tmp_path)
+    session = DockerSession(DockerSettings(image="img"), "box", tmp_path, StubCollector())
     assert (await session.read_file("big.log")).stdout == "requests\n"
     assert (await session.read_manifest("a/../r.txt")).stdout == "requests\n"
     # the manifest path goes through unnormalised: realpath in the container resolves it

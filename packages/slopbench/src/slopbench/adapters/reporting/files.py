@@ -7,7 +7,7 @@ from typing import cast
 
 from slopbench.ports.report import ReportDoc
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MAX_DOCUMENT_BYTES = 16 * 1024 * 1024
 
 

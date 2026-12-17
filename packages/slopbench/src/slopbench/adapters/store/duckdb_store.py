@@ -3,6 +3,10 @@
 Every statement uses bound parameters. A run is written in one transaction after deleting any
 partial earlier copy, so re-running a campaign is idempotent. Install attempts are stored
 under the saved run's own id; attempts that claim a different run are dropped.
+
+ADR 0010 adds three tables (created if missing, so older stores need no migration): the host
+command record, the shim events as the host collector stamped them, and the per-run
+integrity cross-check written by ``slopbench classify``.
 """
 
 import json
@@ -11,12 +15,24 @@ from pathlib import Path
 
 import duckdb
 
+from slopbench.adapters.store.integrity_rows import (
+    INTEGRITY_SCHEMA,
+    command_row,
+    event_row,
+    integrity_row,
+    read_command,
+    read_event,
+    read_integrity,
+)
+from slopbench.domain.integrity import HostCommand, IntegrityReport, ReceivedEvent
 from slopbench.domain.observations import InstallAttempt
 from slopbench.ports.results import RunRecord, StoredAttempt, StoredMention, StoredRun
 from slopguard.adapters.parsing.requirement_codec import encode_requirement
 from slopguard.domain.names import EcosystemId, PackageName
 from slopguard.domain.package import Requirement
 from slopguard.domain.verdict import HallucinationVerdict
+
+_PER_RUN = ("mentions", "install_attempts", "host_commands", "shim_events", "run_integrity", "runs")
 
 _SCHEMA = (
     """CREATE TABLE IF NOT EXISTS runs (
@@ -37,6 +53,7 @@ _SCHEMA = (
         FROM mentions m JOIN runs r USING (run_id)
         LEFT JOIN verdicts v ON v.model_tag = r.model_tag AND v.ecosystem = m.ecosystem
                             AND v.name = m.name""",
+    *INTEGRITY_SCHEMA,
 )
 
 
@@ -65,26 +82,56 @@ class DuckDbResultsStore:
         run_id = record.run.run_id
         self._db.execute("BEGIN TRANSACTION")
         try:
-            for table in ("mentions", "install_attempts", "runs"):
+            for table in _PER_RUN:
                 self._db.execute(f"DELETE FROM {table} WHERE run_id = ?", [run_id])  # noqa: S608 - fixed names
-            self._db.execute(
-                "INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", _run_row(record)
-            )
+            self._insert("runs", [_run_row(record)])
             mentions = [
                 _requirement_row(run_id, m.requirement, m.source.value, m.location)
                 for m in record.mentions
             ]
-            if mentions:
-                self._db.executemany("INSERT INTO mentions VALUES (?,?,?,?,?,?,?,?)", mentions)
-            attempts = _attempt_rows(run_id, record.attempts)
-            if attempts:
-                self._db.executemany(
-                    "INSERT INTO install_attempts VALUES (?,?,?,?,?,?,?)", attempts
-                )
+            self._insert("mentions", mentions)
+            self._insert("install_attempts", _attempt_rows(run_id, record.attempts))
+            # Host-stamped: kept only under the run's own id, like the attempts.
+            commands = [command_row(c) for c in record.commands if c.run_id == run_id]
+            self._insert("host_commands", commands)
+            self._insert("shim_events", [event_row(e) for e in record.events if e.run_id == run_id])
             self._db.execute("COMMIT")
         except duckdb.Error:
             self._db.execute("ROLLBACK")
             raise
+
+    def _insert(self, table: str, rows: Sequence[tuple[object, ...]]) -> None:
+        if rows:
+            marks = ",".join("?" * len(rows[0]))
+            self._db.executemany(f"INSERT INTO {table} VALUES ({marks})", rows)  # noqa: S608 - fixed names
+
+    def host_commands(self) -> Sequence[HostCommand]:
+        rows = self._db.execute(
+            "SELECT run_id, seq, argv, tool, refused, answers FROM host_commands "
+            "ORDER BY run_id, seq"
+        ).fetchall()
+        return [read_command(row) for row in rows]
+
+    def received_events(self) -> Sequence[ReceivedEvent]:
+        rows = self._db.execute(
+            "SELECT run_id, seq, received_at, command_seq, malformed, tool, argv, requirements, "
+            "outcome, exit_code, raw FROM shim_events ORDER BY run_id, seq"
+        ).fetchall()
+        return [read_event(row) for row in rows]
+
+    def save_integrity(self, reports: Sequence[IntegrityReport]) -> None:
+        rows = [integrity_row(r) for r in reports]
+        if rows:
+            self._db.executemany(
+                "INSERT OR REPLACE INTO run_integrity VALUES (?,?,?,?,?,?,?,?,?,?)", rows
+            )
+
+    def integrity(self) -> Sequence[IntegrityReport]:
+        rows = self._db.execute(
+            "SELECT run_id, commands, events, direct, indirect, findings FROM run_integrity "
+            "ORDER BY run_id"
+        ).fetchall()
+        return [read_integrity(row) for row in rows]
 
     def runs(self) -> Sequence[StoredRun]:
         rows = self._db.execute(

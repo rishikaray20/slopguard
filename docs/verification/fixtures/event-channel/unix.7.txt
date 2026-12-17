@@ -1,0 +1,47 @@
+Source: https://man7.org/linux/man-pages/man7/unix.7.html
+Fetched: 2026-12-17
+(man-pages 6.20 HTML rendering)
+
+[DESCRIPTION]
+       The AF_UNIX (also known as AF_LOCAL) socket family is used to
+       communicate between processes on the same machine efficiently.
+       Traditionally, UNIX domain sockets can be either unnamed, or bound
+       to a filesystem pathname (marked as being of type socket).  Linux
+       also supports an abstract namespace which is independent of the
+       filesystem.
+
+[Pathname socket ownership and permissions / Abstract sockets]
+   Pathname socket ownership and permissions
+       In the Linux implementation, pathname sockets honor the
+       permissions of the directory they are in.  Creation of a new
+       socket fails if the process does not have write and search
+       (execute) permission on the directory in which the socket is
+       created.
+
+       On Linux, connecting to a stream socket object requires write
+       permission on that socket; sending a datagram to a datagram socket
+       likewise requires write permission on that socket.  POSIX does not
+       make any statement about the effect of the permissions on a socket
+       file, and on some systems (e.g., older BSDs), the socket
+       permissions are ignored.  Portable programs should not rely on
+       this feature for security.
+
+       When creating a new socket, the owner and group of the socket file
+       are set according to the usual rules.  The socket file has all
+       permissions enabled, other than those that are turned off by the
+       process umask(2).
+
+       The owner, group, and permissions of a pathname socket can be
+       changed (using chown(2) and chmod(2)).
+
+   Abstract sockets
+       Socket permissions have no meaning for abstract sockets: the
+       process umask(2) has no effect when binding an abstract socket,
+       and changing the ownership and permissions of the object (via
+       fchown(2) and fchmod(2)) has no effect on the accessibility of the
+       socket.
+
+       Abstract sockets automatically disappear when all open references
+       to the socket are closed.
+
+       The abstract socket namespace is a nonportable Linux extension.

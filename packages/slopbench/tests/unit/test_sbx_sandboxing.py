@@ -12,7 +12,12 @@ from slopbench.adapters.fakes.sandbox import (
     MemoryWorkspace,
 )
 from slopbench.adapters.sandbox.shim_io import MAX_WORKSPACE_FILE, LocalWorkspace
-from slopbench.application.sandboxing import MAX_MANIFEST_BYTES, ResolvingSession, posix_key
+from slopbench.application.sandboxing import (
+    MAX_MANIFEST_BYTES,
+    CommandLedger,
+    ResolvingSession,
+    posix_key,
+)
 from slopbench.bootstrap.shim import build_fake_sandbox
 from slopbench.domain.experiment import RegistryWorld
 from slopbench.ports.sandbox import CommandResult, SandboxUnavailableError
@@ -89,9 +94,10 @@ async def guarded(
     world: RegistryWorld, registry: InMemoryRegistry
 ) -> tuple[ResolvingSession, FakeSandbox]:
     sandbox = build_fake_sandbox()
-    inner = await sandbox.open("run-1", world)
+    ledger = CommandLedger("run-1")
+    inner = await sandbox.open("run-1", world, ledger)
     session = ResolvingSession(
-        inner, install_parsers(ECOSYSTEMS), manifest_parsers(ECOSYSTEMS), registry, inner, world
+        inner, install_parsers(ECOSYSTEMS), manifest_parsers(ECOSYSTEMS), registry, world, ledger
     )
     return session, sandbox
 
@@ -123,7 +129,7 @@ async def test_unresolvable_name_in_the_real_world_fails_the_run() -> None:
     session, sandbox = await guarded(RegistryWorld.REAL, offline)
     with pytest.raises(SandboxUnavailableError, match="could not resolve 1 name"):
         await session.run(["pip", "install", "requests"])
-    assert await session.install_attempts() == []  # the shim never answered "not found"
+    assert await session.install_events() == ()  # the shim never answered "not found"
     assert sandbox.sessions["run-1"].oracle.answers == {}
 
 

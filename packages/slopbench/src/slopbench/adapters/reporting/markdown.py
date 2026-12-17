@@ -7,7 +7,14 @@ from slopbench.adapters.reporting.formatting import (
     plain,
     with_interval,
 )
-from slopbench.ports.report import CellDoc, GuardDoc, GuardRowDoc, MeasurementDoc, ReportDoc
+from slopbench.ports.report import (
+    CellDoc,
+    GuardDoc,
+    GuardRowDoc,
+    MeasurementDoc,
+    ReportDoc,
+    integrity_counts,
+)
 from slopguard.domain.text import sanitize_line
 
 RATE_HEADER = [
@@ -16,6 +23,9 @@ RATE_HEADER = [
 ]  # fmt: skip
 COMPARISON_HEADER = [
     "Model", "Comparison", "Pairs", "Difference (per task)", "b/c", "p", "Holm p", "Cohen's h",
+]  # fmt: skip
+INTEGRITY_HEADER = [
+    "Missing events", "Extra events", "Malformed events", "Mismatched events", "Indirect events",
 ]  # fmt: skip
 PERSISTENCE_HEADER = ["Temperature", "Reruns", "Names", "In every rerun", "Mean recurrence"]
 GUARD_HEADER = [
@@ -82,6 +92,22 @@ def _measurement(m: MeasurementDoc) -> list[str]:
         *_table(COMPARISON_HEADER, _comparison_rows(m)),
         "## Registration state of hallucinated names", "",
         registration, "",
+        *_integrity(m),
+    ]  # fmt: skip
+
+
+def _integrity(m: MeasurementDoc) -> list[str]:
+    i = m["integrity"]
+    counts = [str(n) for n in integrity_counts(i).values()]
+    summary = (
+        f"{i['runs_with_mismatch']} of {i['runs_checked']} sandbox runs have at least one "
+        "disagreement between the host command record and the shim events. Install attempts "
+        "come from those events; runs with disagreements are kept and reported here."
+    )
+    return [
+        "## Install-event integrity (host cross-check, ADR 0010)", "",
+        summary, "",
+        *_table(INTEGRITY_HEADER, [counts]),
     ]  # fmt: skip
 
 

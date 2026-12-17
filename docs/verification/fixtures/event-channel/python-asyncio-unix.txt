@@ -1,0 +1,65 @@
+Source: https://docs.python.org/3.12/library/asyncio-stream.html#asyncio.start_unix_server
+Fetched: 2026-12-17
+
+async asyncio.start_unix_server(client_connected_cb, path=None, *, limit=None, sock=None, backlog=100, ssl=None, ssl_handshake_timeout=None, ssl_shutdown_timeout=None, start_serving=True)¶
+Start a Unix socket server.
+Similar to start_server() but works with Unix sockets.
+See also the documentation of loop.create_unix_server().
+Availability: Unix.
+
+Source: https://docs.python.org/3.12/library/asyncio-eventloop.html#asyncio.loop.create_unix_server
+
+async loop.create_unix_server(protocol_factory, path=None, *, sock=None, backlog=100, ssl=None, ssl_handshake_timeout=None, ssl_shutdown_timeout=None, start_serving=True)¶
+Similar to loop.create_server() but works with the
+AF_UNIX socket family.
+Availability: Unix.
+
+Source: https://docs.python.org/3.12/library/asyncio-eventloop.html#asyncio.loop.create_unix_connection
+
+async loop.create_unix_connection(protocol_factory, path=None, *, ssl=None, sock=None, server_hostname=None, ssl_handshake_timeout=None, ssl_shutdown_timeout=None)¶
+Create a Unix connection.
+Availability: Unix.
+
+Source: https://docs.python.org/3.12/library/asyncio-platforms.html (Windows section)
+
+All event loops on Windows do not support the following methods:
+
+loop.create_unix_connection() and
+loop.create_unix_server() are not supported.
+The socket.AF_UNIX socket family is specific to Unix.
+
+Source: https://docs.python.org/3.12/library/socket.html#socket.AF_UNIX
+
+socket.AF_UNIX¶
+
+socket.AF_INET¶
+
+socket.AF_INET6¶
+These constants represent the address (and protocol) families, used for the
+first argument to socket().  If the AF_UNIX constant is not
+defined then this protocol is unsupported.  More constants may be available
+depending on the system.
+
+Source: https://raw.githubusercontent.com/python/cpython/3.12/Modules/socketmodule.h (lines 90-94)
+#ifdef HAVE_SYS_UN_H
+# include <sys/un.h>
+#else
+# undef AF_UNIX
+#endif
+
+Source: https://raw.githubusercontent.com/python/cpython/3.12/PC/pyconfig.h (Windows build config, lines 645-646)
+/* Define if you have the <sys/un.h> header file.  */
+/* #define HAVE_SYS_UN_H 1 */
+
+Source: https://raw.githubusercontent.com/python/cpython/3.12/Modules/socketmodule.c (lines 7545-7552)
+    /* Address families (we only support AF_INET and AF_UNIX) */
+#ifdef AF_UNSPEC
+    ADD_INT_MACRO(m, AF_UNSPEC);
+#endif
+    ADD_INT_MACRO(m, AF_INET);
+#if defined(AF_UNIX)
+    ADD_INT_MACRO(m, AF_UNIX);
+#endif /* AF_UNIX */
+
+Source: https://github.com/python/cpython/issues/77589 (via api.github.com)
+Title: "Enable AF_UNIX support in Windows" -- state: open (created 2018-05-02 as bpo-33408; last updated 2026-11-26)

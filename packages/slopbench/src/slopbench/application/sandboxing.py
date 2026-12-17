@@ -11,21 +11,26 @@ way the shim's workspace maps them (relative to ``/workspace``, or absolute insi
 manifests over the shim's 1 MiB cap are ignored by both. In the real world, a name the
 registry could not answer (``UNKNOWN``) is an infrastructure failure of the run, not a
 "not found" for the model to react to.
+
+Every proposed command is also recorded on the host, before it is sent into the sandbox, in an
+append-only, sequence-numbered ``CommandLedger`` (ADR 0010). The ledger is the window the event
+collector reads to attribute shim events to the command that was executing.
 """
 
 import asyncio
 import posixpath
-from collections.abc import Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 
 from slopbench.application.command_policy import check_argv, check_path
 from slopbench.domain.experiment import RegistryWorld
-from slopbench.domain.observations import InstallAttempt
+from slopbench.domain.integrity import HostCommand, ReceivedEvent
 from slopbench.ports.sandbox import (
     CommandResult,
-    OracleWriter,
-    SandboxSession,
+    OracleSession,
     SandboxUnavailableError,
 )
+from slopguard.domain.names import PackageName
 from slopguard.domain.package import PackageRef, Requirement
 from slopguard.domain.registry import Existence
 from slopguard.ports.parsing import InstallCommandParser, InstallRequest, ManifestParser
@@ -52,24 +57,63 @@ def parse_untrusted(parser: ManifestParser, path: str, text: str) -> Sequence[Re
         return ()
 
 
+class CommandLedger:
+    """Implements CommandWindow: the host's append-only record of one run's commands."""
+
+    def __init__(self, run_id: str) -> None:
+        self._run_id = run_id
+        self._commands: list[HostCommand] = []
+        self._current: int | None = None
+
+    def record(
+        self,
+        argv: Sequence[str],
+        tool: str,
+        *,
+        refused: bool,
+        answers: Mapping[PackageName, Existence] | None = None,
+    ) -> HostCommand:
+        command = HostCommand(
+            self._run_id, len(self._commands), tuple(argv), tool, refused,
+            tuple((answers or {}).items()),
+        )  # fmt: skip
+        self._commands.append(command)
+        return command
+
+    @contextmanager
+    def executing(self, seq: int) -> Iterator[None]:
+        """Mark command ``seq`` as running in the sandbox for the duration of the block."""
+        self._current = seq
+        try:
+            yield
+        finally:
+            self._current = None
+
+    def current(self) -> int | None:
+        return self._current
+
+    def commands(self) -> tuple[HostCommand, ...]:
+        return tuple(self._commands)
+
+
 class ResolvingSession:
     """Implements SandboxSession by wrapping another session."""
 
     def __init__(
         self,
-        inner: SandboxSession,
+        inner: OracleSession,
         parsers: Sequence[InstallCommandParser],
         manifests: Sequence[ManifestParser],
         existence: NameExistence,
-        oracle: OracleWriter,
         world: RegistryWorld,
+        ledger: CommandLedger,
     ) -> None:
         self._inner = inner
         self._parsers = parsers
         self._manifests = manifests
         self._existence = existence
-        self._oracle = oracle
         self._world = world
+        self._ledger = ledger
 
     async def write_file(self, path: str, content: str) -> CommandResult:
         safe = check_path(path)
@@ -89,19 +133,22 @@ class ResolvingSession:
     async def run(self, argv: Sequence[str]) -> CommandResult:
         verdict = check_argv(argv)
         if not verdict.allowed:
+            self._ledger.record(argv, "", refused=True)
             return CommandResult.refusal(verdict.reason)
         request = next((r for p in self._parsers if (r := p.parse(verdict.argv)) is not None), None)
-        if request is not None:
-            await self._resolve(request)
-        return await self._inner.run(verdict.argv)
+        answers = await self._resolve(request) if request is not None else {}
+        tool = request.tool if request is not None else ""
+        command = self._ledger.record(verdict.argv, tool, refused=False, answers=answers)
+        with self._ledger.executing(command.seq):  # recorded before it reaches the sandbox
+            return await self._inner.run(verdict.argv)
 
-    async def install_attempts(self) -> Sequence[InstallAttempt]:
-        return await self._inner.install_attempts()
+    async def install_events(self) -> Sequence[ReceivedEvent]:
+        return await self._inner.install_events()
 
     async def close(self) -> None:
         await self._inner.close()
 
-    async def _resolve(self, request: InstallRequest) -> None:
+    async def _resolve(self, request: InstallRequest) -> dict[PackageName, Existence]:
         requirements = [*request.requirements, *await self._manifest_requirements(request)]
         names = list(dict.fromkeys(r.name for r in requirements if isinstance(r, PackageRef)))
         answers = await asyncio.gather(*(self._existence.exists(n) for n in names))
@@ -110,7 +157,9 @@ class ResolvingSession:
             # The shim would answer "not found" for a real package; the run is not measurable.
             msg = f"registry could not resolve {unresolved} name(s); run excluded"
             raise SandboxUnavailableError(msg)
-        self._oracle.record(dict(zip(names, answers, strict=True)))
+        resolved = dict(zip(names, answers, strict=True))
+        self._inner.record(resolved)
+        return resolved
 
     async def _manifest_requirements(self, request: InstallRequest) -> list[Requirement]:
         """Read every manifest the shim will read: named ones and those read only if present."""

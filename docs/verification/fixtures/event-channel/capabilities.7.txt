@@ -1,0 +1,54 @@
+Source: https://man7.org/linux/man-pages/man7/capabilities.7.html
+Fetched: 2026-12-17
+
+[DESCRIPTION]
+DESCRIPTION          top
+       For the purpose of performing permission checks, traditional UNIX
+       implementations distinguish two categories of processes:
+       privileged processes (whose effective user ID is 0, referred to as
+       superuser or root), and unprivileged processes (whose effective
+       UID is nonzero).  Privileged processes bypass all kernel
+       permission checks, while unprivileged processes are subject to
+       full permission checking based on the process's credentials
+       (usually: effective UID, effective GID, and supplementary group
+
+[Capabilities list]
+       CAP_DAC_OVERRIDE
+              Bypass file read, write, and execute permission checks.
+              (DAC is an abbreviation of "discretionary access control".)
+
+Source: https://github.com/torvalds/linux/blob/master/fs/namei.c (master HEAD db76e4b3b62c3466ba829ce49da26324be6ae1f2)
+--- generic_permission(), lines 521-543 and 553-561: capabilities are consulted only after the DAC check returned -EACCES ---
+int generic_permission(const struct mnt_idmap *idmap, struct inode *inode,
+		       int mask)
+{
+	int ret;
+
+	/*
+	 * Do the basic permission checks.
+	 */
+	ret = acl_permission_check(idmap, inode, mask);
+	if (ret != -EACCES)
+		return ret;
+
+	if (S_ISDIR(inode->i_mode)) {
+		/* DACs are overridable for directories */
+		if (!(mask & MAY_WRITE))
+			if (capable_wrt_inode_uidgid(idmap, inode,
+						     CAP_DAC_READ_SEARCH))
+				return 0;
+		if (capable_wrt_inode_uidgid(idmap, inode,
+					     CAP_DAC_OVERRIDE))
+			return 0;
+		return -EACCES;
+	}
+	...
+	/*
+	 * Read/write DACs are always overridable.
+	 * Executable DACs are overridable when there is
+	 * at least one exec bit set.
+	 */
+	if (!(mask & MAY_EXEC) || (inode->i_mode & S_IXUGO))
+		if (capable_wrt_inode_uidgid(idmap, inode,
+					     CAP_DAC_OVERRIDE))
+			return 0;

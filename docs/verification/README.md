@@ -2,7 +2,7 @@
 
 Checked on 2026-12-17 with live probes (curl, `User-Agent: slopguard-verification/0.1`) against official docs and endpoints. Each topic file lists its sources, raw observations (status codes, headers, field names) and the fixtures saved under `fixtures/<topic>/`.
 
-This table covers the files `pypi.md`, `npm.md`, `osv.md`, `popularity.md` and `installers.md`: 86 claims, 68 VERIFIED, 18 UNVERIFIED.
+This table covers the files `pypi.md`, `npm.md`, `osv.md`, `popularity.md`, `installers.md` and `event-channel.md`: 99 claims, 78 VERIFIED, 21 UNVERIFIED.
 
 Topic files outside this table: `prior-work.md`, `ollama.md`, `container-image.md`, `github-actions.md`, `tool-versions.md`, `disclosure.md` and `release.md` (release workflow, trusted publishing, SBOM, attestations and Marketplace; R7 and R8 are UNVERIFIED).
 
@@ -96,6 +96,19 @@ UNVERIFIED means one of three things: the claim was tested and found false, it c
 | I21 | pnpm add / install syntax, `i` alias, `-D/-O/-E/-g`, `npm:`/`jsr:`/`workspace:` | **VERIFIED** | docs | [installers.md](installers.md) |
 | I22 | pnpm can add PyPI and Cargo packages (`pypi:`, `crate:`, `pkg:pypi/...` purls) | **VERIFIED** | docs; not run | [installers.md](installers.md) |
 | I23 | yarn / pnpm not-found error strings and exit codes | **UNVERIFIED** | not run; not researched | [installers.md](installers.md) |
+| E1 | `--network none` does not isolate pathname AF_UNIX sockets (only the abstract namespace) | **VERIFIED** | man pages + `net/unix/af_unix.c` | [event-channel.md](event-channel.md) |
+| E2 | Connecting needs write permission on the socket and search permission on its directories | **VERIFIED** | unix(7), connect(2) | [event-channel.md](event-channel.md) |
+| E3 | `connect()` works on a socket on a read-only bind mount | **VERIFIED** | kernel source; no Docker doc | [event-channel.md](event-channel.md) |
+| E4 | No capability is needed to connect when permissions allow it | **VERIFIED** | kernel source; LSMs not checked | [event-channel.md](event-channel.md) |
+| E5 | `--mount ...,readonly` makes the bind mount read-only | **VERIFIED** | docs.docker.com | [event-channel.md](event-channel.md) |
+| E6 | `kill(-1, SIGKILL)` skips PID 1 (of the namespace) and the caller | **VERIFIED** | kill(2) + `kernel/signal.c` | [event-channel.md](event-channel.md) |
+| E7 | `PYTHONSAFEPATH` stops `python -m pip` finding a cwd `pip/`, and also stops `python script.py` seeing sibling modules | **VERIFIED** | Python 3.12 docs; so it is set only for `python -m pip` | [event-channel.md](event-channel.md) |
+| E8 | CPython 3.12 on Windows has no `socket.AF_UNIX` and no asyncio unix server | **VERIFIED** | Python docs + CPython source | [event-channel.md](event-channel.md) |
+| E9 | A container can connect to a host-created socket in a bind-mounted directory (native Linux engine) | **VERIFIED** | follows from E1-E5 | [event-channel.md](event-channel.md) |
+| E10 | Same with Docker Engine inside WSL2 | **UNVERIFIED** | nothing authoritative; inference | [event-channel.md](event-channel.md) |
+| E11 | Same with Docker Desktop for Mac | **UNVERIFIED** | likely not by default: version, backend and feature flag dependent | [event-channel.md](event-channel.md) |
+| E12 | PID 1 ignoring SIGCHLD leaves no zombies from reaped orphans | **VERIFIED** | wait(2); live effect not tested | [event-channel.md](event-channel.md) |
+| E13 | The Docker e2e test of the event channel passes | **UNVERIFIED** | not run (DEFERRED D2) | [event-channel.md](event-channel.md) |
 
 ## UNVERIFIED items at a glance
 
@@ -117,6 +130,9 @@ UNVERIFIED means one of three things: the claim was tested and found false, it c
 - **I17** (installers.md): npm < 10 prefix `npm ERR!`. not re-checked
 - **I19** (installers.md): uv not-found error text / exit code. not tested
 - **I23** (installers.md): yarn / pnpm not-found error strings and exit codes. not run; not researched
+- **E10** (event-channel.md): the event socket works with Docker Engine inside WSL2. nothing authoritative found
+- **E11** (event-channel.md): the event socket works with Docker Desktop for Mac. likely not by default
+- **E13** (event-channel.md): the Docker e2e test of the event channel passes. not run (DEFERRED D2)
 
 ## Fixtures produced for these files
 
@@ -124,6 +140,7 @@ UNVERIFIED means one of three things: the claim was tested and found false, it c
 - `fixtures/npm/`: `packument_full_left-pad.json`, `packument_abbrev_left-pad.json`, `packument_full_scoped.json`, `notfound.json`, `downloads_point.json`, `downloads_bulk.json`
 - `fixtures/osv/`: `vuln_pypi_mal.json`, `vuln_npm_mal.json`, `querybatch_request.json`, `querybatch_response.json`
 - `fixtures/popularity/`: `top_pypi_head.json`
+- `fixtures/event-channel/`: verbatim excerpts of man pages, kernel source, Docker and Python docs and Docker issues (one file per source, `wait.2.txt` included)
 
 Trimmed fixtures carry a `_slopguard_note` object that records what was cut. Code under test should ignore that key. Maintainer and author emails in the PyPI and npm fixtures were replaced with `<redacted-by-slopguard-verification>`.
 

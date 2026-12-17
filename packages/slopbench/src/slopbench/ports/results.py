@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from slopbench.domain.experiment import RunKey
+from slopbench.domain.integrity import HostCommand, IntegrityReport, ReceivedEvent
 from slopbench.domain.observations import AgentRun, InstallAttempt, Mention
 from slopguard.domain.names import PackageName
 from slopguard.domain.verdict import HallucinationVerdict
@@ -15,7 +16,9 @@ class RunRecord:
     key: RunKey
     run: AgentRun
     mentions: tuple[Mention, ...]
-    attempts: tuple[InstallAttempt, ...]
+    attempts: tuple[InstallAttempt, ...]  # derived on the host from ``events``
+    commands: tuple[HostCommand, ...] = ()  # the host command record (ADR 0010)
+    events: tuple[ReceivedEvent, ...] = ()  # shim events as the host collector stamped them
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,3 +73,13 @@ class ResultsStore(Protocol):
     def verdicts(self) -> Mapping[tuple[str, PackageName], HallucinationVerdict]:
         """Return verdicts keyed by (model tag, name)."""
         ...
+
+    def host_commands(self) -> Sequence[HostCommand]: ...
+
+    def received_events(self) -> Sequence[ReceivedEvent]: ...
+
+    def save_integrity(self, reports: Sequence[IntegrityReport]) -> None:
+        """Store the cross-check of each run, replacing an earlier one for the same run."""
+        ...
+
+    def integrity(self) -> Sequence[IntegrityReport]: ...

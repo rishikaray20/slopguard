@@ -8,6 +8,7 @@ import math
 
 from slopbench.application.evaluation import GuardResult, MeasurementResult
 from slopbench.application.guard_metrics import GuardRow, Latency
+from slopbench.application.integrity import IntegritySummary
 from slopbench.application.measurement import CellMetrics, Comparison, Persistence
 from slopbench.application.statistics import Estimate
 from slopbench.ports.report import (
@@ -16,6 +17,7 @@ from slopbench.ports.report import (
     EstimateDoc,
     GuardDoc,
     GuardRowDoc,
+    IntegrityDoc,
     LatencyDoc,
     MeasurementDoc,
     MetaDoc,
@@ -24,7 +26,7 @@ from slopbench.ports.report import (
     ReportDoc,
 )
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: measurement.integrity (ADR 0010)
 
 
 def number(value: float) -> float | None:
@@ -81,6 +83,13 @@ def _latency(t: Latency) -> LatencyDoc:
     )  # fmt: skip
 
 
+def _integrity(i: IntegritySummary) -> IntegrityDoc:
+    return IntegrityDoc(
+        runs_checked=i.runs_checked, runs_with_mismatch=i.runs_with_mismatch, missing=i.missing,
+        extra=i.extra, malformed=i.malformed, mismatched=i.mismatched, indirect=i.indirect,
+    )  # fmt: skip
+
+
 def _measurement(m: MeasurementResult) -> MeasurementDoc:
     r = m.registration
     return MeasurementDoc(
@@ -93,6 +102,7 @@ def _measurement(m: MeasurementResult) -> MeasurementDoc:
             registered_after_release=r.registered_after_release, known_malicious=r.known_malicious,
         ),
         comparisons=[_comparison(c) for c in m.comparisons],
+        integrity=_integrity(m.integrity),
     )  # fmt: skip
 
 

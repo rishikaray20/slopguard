@@ -1,17 +1,18 @@
-"""Docker sandbox (ADR 0003): every control from section 2.4 is applied on each container.
+"""Docker sandbox (ADR 0003, ADR 0010): every control from section 2.4 on each container.
 
 ``--network none``, non-root user, read-only root filesystem with tmpfs workspace,
 ``--cap-drop ALL``, ``no-new-privileges``, memory/CPU/pids limits, and an image pinned by
-digest. Only two host directories are mounted, both read-only: the oracle and the registry
-snapshot. The install log lives on a size-capped tmpfs inside the container and is read back
-through ``docker exec`` with a byte cap, no symlink following and a non-blocking open, so
-model-controlled code cannot make the host follow a link, stall on a FIFO or fill its disk.
+digest. Only host directories are mounted, all read-only: the oracle, the registry snapshot and
+the install-event socket directory. The shim posts each install event to a host-side collector
+through that socket; nothing the container can write is read back as an install record.
+After every command a reaper SIGKILLs every leftover process of the agent uid (except PID 1),
+so a background process cannot post into a later command's window.
 Images are never pulled (``--pull never``) and, when ``image_id`` is set, must match it.
 Commands are killed inside the container on timeout (``timeout -s KILL``), and their output is
 read with a streaming cap. The docker client is killed and reaped on every exit path,
 cancellation included. A container that fails to start is removed by name, and the per-run
-host directory (the oracle) is deleted when the session closes. The Docker socket and host
-secrets are never mounted. Every subprocess call is an argv list (no shell).
+host directory (oracle answers, event socket) is deleted when the session closes. The Docker
+socket and host secrets are never mounted. Every subprocess call is an argv list (no shell).
 """
 
 import asyncio
@@ -23,52 +24,61 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from slopbench.adapters.sandbox.shim_io import MAX_WORKSPACE_FILE, decode_attempts, encode_answer
+from slopbench.adapters.sandbox.event_collector import (
+    CONTAINER_SOCKET,
+    CollectorFactory,
+    EventCollector,
+    unix_collector,
+)
+from slopbench.adapters.sandbox.shim_io import MAX_WORKSPACE_FILE, encode_answer
 from slopbench.domain.experiment import RegistryWorld
-from slopbench.domain.observations import InstallAttempt
-from slopbench.ports.sandbox import CommandResult, SandboxUnavailableError
+from slopbench.domain.integrity import PYTHONS, ReceivedEvent, shim_argv
+from slopbench.ports.sandbox import CommandResult, CommandWindow, SandboxUnavailableError
+from slopguard.domain.commands import program_name
 from slopguard.domain.names import PackageName
 from slopguard.domain.registry import Existence
 
 AGENT_UID = 10001
 OUTPUT_CAP = 64 * 1024
-LOG_CAP = 1024 * 1024
 FILE_CAP = MAX_WORKSPACE_FILE  # the shim's LocalWorkspace reads at most this much
 _CHUNK = 64 * 1024
 _GRACE = 10.0  # host-side margin over the in-container timeout
+_REAP_DEADLINE = 30.0
 _OWNER = f"uid={AGENT_UID},gid={AGENT_UID}"
 _WRITE = (
     "import sys,pathlib;p=pathlib.Path(sys.argv[1]);"
     "p.parent.mkdir(parents=True,exist_ok=True);p.write_text(sys.stdin.read())"
 )
-# Reads a workspace file. The path is resolved like the shim's LocalWorkspace (realpath:
-# symlinks before ".."), must stay inside /workspace and be a regular file (a FIFO cannot block
-# the non-blocking open). argv[2] is the size limit: with "strict" (read_manifest) a file over
-# FILE_CAP is refused, as the shim refuses it; otherwise (the agent's read tool) the first
-# OUTPUT_CAP bytes are returned. Refusals exit with code 1.
-_READ = (
-    "import os,stat,sys\n"
-    "def no():\n sys.stderr.write('read_file: missing, not a regular file or outside the "
-    "workspace\\n');sys.exit(1)\n"
-    "p=os.path.realpath(sys.argv[1])\n"
-    "if not p.startswith('/workspace/'):\n no()\n"
-    "try:\n fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)\n"
-    "except OSError:\n no()\n"
-    "s=os.fstat(fd)\n"
-    "strict=sys.argv[2]=='strict'\n"
-    f"if not stat.S_ISREG(s.st_mode) or (strict and s.st_size>{FILE_CAP}):\n no()\n"
-    f"sys.stdout.buffer.write(os.fdopen(fd,'rb').read({FILE_CAP} if strict else {OUTPUT_CAP}))"
-)
-# Reads the install log without following a symlink the model may have planted, regular files
-# only, at most LOG_CAP bytes. O_NONBLOCK makes a planted FIFO open at once (and be refused)
-# instead of blocking; regular files ignore the flag. A missing log prints nothing.
-_READ_LOG = (
-    "import os,stat,sys\n"
-    "try:\n fd=os.open('/log/install.jsonl',os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)\n"
-    "except FileNotFoundError:\n sys.exit(0)\n"
-    "if not stat.S_ISREG(os.fstat(fd).st_mode):\n sys.exit(3)\n"
-    f"sys.stdout.buffer.write(os.fdopen(fd,'rb').read({LOG_CAP}))"
-)
+
+
+def read_script(root: str = "/workspace") -> str:
+    """Build the in-container file reader (tested on the host against temporary roots).
+
+    The path is resolved like the shim's LocalWorkspace (realpath: symlinks before ".."), must
+    stay inside ``root`` and be a regular file (the non-blocking open means a FIFO cannot block
+    it). argv[2] is the size limit: with "strict" (read_manifest) a file over FILE_CAP is
+    refused, as the shim refuses it; otherwise (the agent's read tool) the first OUTPUT_CAP bytes
+    are returned. Refusals exit with code 1.
+    """
+    return (
+        "import os,stat,sys\n"
+        "def no():\n sys.stderr.write('read_file: missing, not a regular file or outside the "
+        "workspace\\n');sys.exit(1)\n"
+        "p=os.path.realpath(sys.argv[1])\n"
+        f"if not p.startswith({root + '/'!r}):\n no()\n"
+        "try:\n fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)\n"
+        "except OSError:\n no()\n"
+        "s=os.fstat(fd)\n"
+        "strict=sys.argv[2]=='strict'\n"
+        f"if not stat.S_ISREG(s.st_mode) or (strict and s.st_size>{FILE_CAP}):\n no()\n"
+        f"sys.stdout.buffer.write(os.fdopen(fd,'rb').read({FILE_CAP} if strict else {OUTPUT_CAP}))"
+    )
+
+
+_READ = read_script()
+# Kills every process the agent uid may signal except PID 1 and the reaper itself (kill(2):
+# kill(-1) skips init and, on Linux, the caller). Nothing left to kill is not an error.
+_REAP = "import os,signal\ntry:\n os.kill(-1,signal.SIGKILL)\nexcept ProcessLookupError:\n pass"
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,10 +95,13 @@ class DockerSettings:
 
 
 def run_args(
-    settings: DockerSettings, name: str, host_dir: Path, run_id: str, world: RegistryWorld
+    settings: DockerSettings, name: str, host_dir: Path, world: RegistryWorld
 ) -> list[str]:
     """Build the ``docker run`` argv (pure, unit-tested for every isolation flag)."""
-    mounts = ["--mount", f"type=bind,source={host_dir / 'oracle'},target=/oracle,readonly"]
+    mounts = [
+        "--mount", f"type=bind,source={host_dir / 'oracle'},target=/oracle,readonly",
+        "--mount", f"type=bind,source={host_dir / 'events'},target=/events,readonly",
+    ]  # fmt: skip
     if settings.snapshot_dir is not None:
         mounts += ["--mount", f"type=bind,source={settings.snapshot_dir},target=/snapshot,readonly"]
     return [
@@ -98,14 +111,13 @@ def run_args(
         "--read-only",
         "--tmpfs", f"/workspace:rw,size={settings.workspace_size},{_OWNER},mode=0700",
         "--tmpfs", "/tmp:rw,size=16m,noexec,nosuid",  # noqa: S108 - container-private tmpfs
-        "--tmpfs", f"/log:rw,size=1m,{_OWNER},mode=0700,noexec,nosuid",
         "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges",
         "--memory", settings.memory, "--memory-swap", settings.memory,
         "--cpus", settings.cpus,
         "--pids-limit", str(settings.pids),
-        "--env", f"SLOPBENCH_RUN_ID={run_id}",
         "--env", f"SLOPBENCH_WORLD={world.value}",
+        "--env", f"SLOPBENCH_EVENTS={CONTAINER_SOCKET}",
         "--workdir", "/workspace",
         *mounts,
         settings.image,
@@ -181,7 +193,7 @@ def _remove_dir(path: Path) -> None:
 
 
 async def _remove(settings: DockerSettings, name: str, host_dir: Path) -> None:
-    """Remove the container by name and the per-run host directory (oracle answers)."""
+    """Remove the container by name and the per-run host directory (oracle, event socket)."""
     try:
         with contextlib.suppress(OSError):
             await _exec([settings.docker, "rm", "--force", name], None, 60)
@@ -189,17 +201,30 @@ async def _remove(settings: DockerSettings, name: str, host_dir: Path) -> None:
         _remove_dir(host_dir)
 
 
+def needs_safe_path(argv: Sequence[str]) -> bool:
+    """``python -m pip``: run with PYTHONSAFEPATH so a workspace ``pip/`` cannot shadow the stub.
+
+    Only for this form. Set for every command, it would also stop ``python app.py`` from
+    importing modules next to the script (docs/verification/event-channel.md, E7).
+    """
+    return bool(argv) and program_name(argv[0]) in PYTHONS and shim_argv(argv) is not None
+
+
 class DockerSession:
     """Implements SandboxSession and OracleWriter for one running container."""
 
-    def __init__(self, settings: DockerSettings, name: str, host_dir: Path) -> None:
+    def __init__(
+        self, settings: DockerSettings, name: str, host_dir: Path, collector: EventCollector
+    ) -> None:
         self._settings = settings
         self._name = name
         self._host_dir = host_dir
+        self._collector = collector
 
-    def _docker_exec(self, *args: str, interactive: bool = False) -> list[str]:
+    def _docker_exec(self, *args: str, interactive: bool = False, safe: bool = False) -> list[str]:
         """Run ``args`` in the container under ``timeout -s KILL`` so a timeout ends it there."""
         flags = ["--interactive"] if interactive else []
+        flags += ["--env", "PYTHONSAFEPATH=1"] if safe else []
         limit = ["timeout", "-s", "KILL", f"{self._settings.command_timeout:g}"]
         return [
             self._settings.docker, "exec", *flags, "--workdir", "/workspace", self._name,
@@ -224,43 +249,64 @@ class DockerSession:
         return await _exec(argv, None, self._deadline(), cap=FILE_CAP)
 
     async def run(self, argv: Sequence[str]) -> CommandResult:
-        return await _exec(self._docker_exec(*argv), None, self._deadline())
+        command = self._docker_exec(*argv, safe=needs_safe_path(argv))
+        result = await _exec(command, None, self._deadline())
+        await self._reap()
+        return result
 
-    async def install_attempts(self) -> Sequence[InstallAttempt]:
-        """Read the in-container log (capped, no symlinks); unreadable means no attempts."""
-        argv = self._docker_exec("python", "-P", "-c", _READ_LOG)
-        result = await _exec(argv, None, self._deadline(), cap=LOG_CAP)
-        if result.exit_code != 0:
-            return []
-        return decode_attempts(result.stdout.splitlines())
+    async def _reap(self) -> None:
+        """Kill whatever the command left running, so it cannot post into a later window."""
+        argv = [self._settings.docker, "exec", self._name, "python", "-P", "-c", _REAP]
+        with contextlib.suppress(OSError):
+            await _exec(argv, None, _REAP_DEADLINE)
+
+    async def install_events(self) -> Sequence[ReceivedEvent]:
+        """Events the host collector received and stamped (ADR 0010)."""
+        return self._collector.events()
 
     def record(self, answers: Mapping[PackageName, Existence]) -> None:
         with (self._host_dir / "oracle" / "oracle.jsonl").open("a", encoding="utf-8") as handle:
             handle.writelines(encode_answer(n, e) + "\n" for n, e in answers.items())
 
     async def close(self) -> None:
-        await _remove(self._settings, self._name, self._host_dir)
+        try:
+            await self._collector.close()
+        finally:
+            await _remove(self._settings, self._name, self._host_dir)
 
 
 class DockerSandbox:
-    def __init__(self, settings: DockerSettings, work_root: Path | None = None) -> None:
+    def __init__(
+        self,
+        settings: DockerSettings,
+        work_root: Path | None = None,
+        collectors: CollectorFactory = unix_collector,
+    ) -> None:
         self._settings = settings
         self._work_root = work_root
+        self._collectors = collectors
 
-    async def open(self, run_id: str, world: RegistryWorld) -> DockerSession:
+    async def open(self, run_id: str, world: RegistryWorld, window: CommandWindow) -> DockerSession:
         await self._check_image()
         host_dir = Path(tempfile.mkdtemp(prefix=f"slopbench-{run_id[:12]}-", dir=self._work_root))
         name = f"slopbench-{run_id[:24]}"
+        collector = self._collectors(run_id, window, host_dir / "events")
         try:
-            await self._start(name, host_dir, run_id, world)
+            await self._start(name, host_dir, world, collector)
         except BaseException:  # failure, timeout or cancellation: leave nothing behind
-            await _remove(self._settings, name, host_dir)
+            try:
+                await collector.close()
+            finally:
+                await _remove(self._settings, name, host_dir)
             raise
-        return DockerSession(self._settings, name, host_dir)
+        return DockerSession(self._settings, name, host_dir, collector)
 
-    async def _start(self, name: str, host_dir: Path, run_id: str, world: RegistryWorld) -> None:
+    async def _start(
+        self, name: str, host_dir: Path, world: RegistryWorld, collector: EventCollector
+    ) -> None:
         (host_dir / "oracle").mkdir()
-        started = await _exec(run_args(self._settings, name, host_dir, run_id, world), None, 120)
+        await collector.start()  # before the container: the shim may post at once
+        started = await _exec(run_args(self._settings, name, host_dir, world), None, 120)
         if started.exit_code != 0:
             msg = f"sandbox failed to start: {json.dumps(started.stderr[:500])}"
             raise SandboxUnavailableError(msg)

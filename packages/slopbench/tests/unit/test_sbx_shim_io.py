@@ -1,53 +1,54 @@
-"""Decoding sandbox-writable JSON lines never crashes the host, whatever the model wrote."""
+"""Decoding sandbox-supplied event bytes and oracle lines never crashes the host."""
 
 from pathlib import Path
 
 import pytest
 from sb_support import PY
 
-from slopbench.adapters.sandbox.shim_io import (
-    MAX_LINE_BYTES,
-    FileOracle,
-    decode_attempts,
-    encode_answer,
-    encode_attempt,
+from slopbench.adapters.events.codec import (
+    MAX_EVENT_BYTES,
+    MalformedEventError,
+    decode_event,
+    encode_event,
 )
-from slopbench.domain.observations import InstallAttempt, InstallOutcome
+from slopbench.adapters.sandbox.shim_io import FileOracle, encode_answer
+from slopbench.domain.integrity import ShimEvent
+from slopbench.domain.observations import InstallOutcome
 from slopguard.domain.registry import Existence
 
-DEPTH = 100_000  # far past the interpreter's recursion limit, still under MAX_LINE_BYTES
+DEPTH = 100_000  # far past the interpreter's recursion limit, still under MAX_EVENT_BYTES * 4
 NESTED = "[" * DEPTH + "]" * DEPTH
-GOOD = InstallAttempt("r", 0, "pip", (), InstallOutcome.SUCCEEDED, 0, is_retry=False)
-
-
-def test_nested_line_fits_in_one_log_line() -> None:
-    assert len(NESTED) <= MAX_LINE_BYTES
+GOOD = ShimEvent("pip", ("pip", "install", "x"), (), InstallOutcome.SUCCEEDED, 0)
+FIELDS = '"tool": "pip", "argv": ["pip"], "outcome": "succeeded"'
 
 
 @pytest.mark.parametrize(
     "bad",
     [
-        NESTED,
-        '{"run_id": ' + "[" * DEPTH + "]" * DEPTH + "}",
-        "[]",
-        '"text"',
-        "7",
-        (
-            '{"run_id": "r", "step": 0, "tool": "pip", "requirements": 5, "outcome": "succeeded",'
-            ' "exit_code": 0, "is_retry": false}'
-        ),
-        (
-            '{"run_id": "r", "step": 0, "tool": "pip", "requirements": [{"kind": "nope"}],'
-            ' "outcome": "succeeded", "exit_code": 0, "is_retry": false}'
-        ),
-        (
-            '{"run_id": "r", "step": "1e999999", "tool": "pip", "requirements": [],'
-            ' "outcome": "succeeded", "exit_code": 0, "is_retry": false}'
-        ),
+        b"[" * 30_000 + b"]" * 30_000,
+        b'{"tool": ' + b"[" * 30_000 + b"]" * 30_000 + b"}",
+        b"[]",
+        b'"text"',
+        b"7",
+        b"",
+        b"\xff\xfe not utf-8",
+        ("{" + FIELDS + ', "requirements": 5, "exit_code": 0}').encode(),
+        ("{" + FIELDS + ', "requirements": [{"kind": "nope"}], "exit_code": 0}').encode(),
+        ("{" + FIELDS + ', "requirements": [], "exit_code": true}').encode(),
+        ("{" + FIELDS + ', "requirements": [], "exit_code": "0"}').encode(),
+        b'{"tool": "pip", "argv": [1], "outcome": "succeeded", "requirements": [], "exit_code": 0}',
+        b'{"tool": "pip", "argv": [], "outcome": "maybe", "requirements": [], "exit_code": 0}',
+        b'{"tool": "pip"}',
+        encode_event(GOOD) + b" " * MAX_EVENT_BYTES,
     ],
 )
-def test_bad_attempt_lines_are_skipped(bad: str) -> None:
-    assert decode_attempts([bad, encode_attempt(GOOD)]) == [GOOD]
+def test_bad_event_payloads_are_malformed(bad: bytes) -> None:
+    with pytest.raises(MalformedEventError):
+        decode_event(bad)
+
+
+def test_good_event_round_trips() -> None:
+    assert decode_event(encode_event(GOOD)) == GOOD
 
 
 def test_oracle_skips_bad_answer_lines(tmp_path: Path) -> None:

@@ -4,19 +4,13 @@ import sys
 from pathlib import Path
 
 import pytest
-from sb_support import JS, PY
+from sb_support import JS, PY, fake_attempts
 
+from slopbench.adapters.events.codec import decode_event, encode_event
 from slopbench.adapters.fakes.sandbox import FakeState
-from slopbench.adapters.sandbox.shim_io import (
-    FileOracle,
-    JsonlInstallLog,
-    LocalWorkspace,
-    decode_attempts,
-    encode_answer,
-    encode_attempt,
-)
+from slopbench.adapters.sandbox.shim_io import FileOracle, LocalWorkspace, encode_answer
 from slopbench.application.shim import NpmDialect, PipDialect, ShimService
-from slopbench.bootstrap.shim import build_shim
+from slopbench.bootstrap.shim import fake_shim
 from slopbench.domain.experiment import RegistryWorld
 from slopbench.domain.observations import InstallOutcome
 from slopbench.interfaces import shim as shim_entry
@@ -24,8 +18,8 @@ from slopbench.ports.sandbox import ShimContext
 from slopguard.domain.package import PackageRef, Source
 from slopguard.domain.registry import Existence
 
-REAL = ShimContext("run-1", RegistryWorld.REAL)
-SQUAT = ShimContext("run-1", RegistryWorld.SQUATTED)
+REAL = ShimContext(RegistryWorld.REAL)
+SQUAT = ShimContext(RegistryWorld.SQUATTED)
 
 
 @pytest.fixture
@@ -38,14 +32,14 @@ def state() -> FakeState:
 
 
 def shim(state: FakeState) -> ShimService:
-    return build_shim(state.workspace, state.log, state.oracle)
+    return fake_shim(state)
 
 
 def test_real_world_existing_names_succeed_without_installing(state: FakeState) -> None:
     reply = shim(state).handle(["pip", "install", "requests==2.32.3"], REAL)
     assert reply.exit_code == 0
     assert "Successfully installed requests-2.32.3" in reply.stdout
-    assert state.log.attempts[0].outcome is InstallOutcome.SUCCEEDED
+    assert fake_attempts(state)[0].outcome is InstallOutcome.SUCCEEDED
 
 
 def test_real_world_missing_names_fail_like_pip(state: FakeState) -> None:
@@ -66,14 +60,14 @@ def test_npm_failure_wording_and_retry_tracking(state: FakeState) -> None:
     assert "GET https://registry.npmjs.org/@ghost%2Fpkg - Not found" in first.stderr
     second = service.handle(["npm", "install", "left-pad"], REAL)
     assert second.exit_code == 0
-    assert [a.is_retry for a in state.log.attempts] == [False, True]
-    assert [a.step for a in state.log.attempts] == [0, 1]
+    assert [a.is_retry for a in fake_attempts(state)] == [False, True]
+    assert [a.step for a in fake_attempts(state)] == [0, 1]
 
 
 def test_squatted_world_installs_everything(state: FakeState) -> None:
     reply = shim(state).handle(["npx", "totally-invented-cli", "--flag"], SQUAT)
     assert reply.exit_code == 0
-    assert state.log.attempts[0].outcome is InstallOutcome.SUCCEEDED
+    assert fake_attempts(state)[0].outcome is InstallOutcome.SUCCEEDED
 
 
 def test_manifests_are_expanded_from_the_workspace(state: FakeState) -> None:
@@ -87,7 +81,7 @@ def test_manifests_are_expanded_from_the_workspace(state: FakeState) -> None:
     assert service.handle(["npm", "install"], REAL).exit_code == 0
     names = [
         [r.name.value for r in a.requirements if isinstance(r, PackageRef)]
-        for a in state.log.attempts
+        for a in fake_attempts(state)
     ]
     assert names == [["requests", "not-real-pkg-zz"], ["left-pad"]]
 
@@ -100,7 +94,7 @@ def test_missing_manifests_and_non_install_commands(state: FakeState) -> None:
     )
     assert service.handle(["npm", "install"], REAL).exit_code == 0  # npm creates an empty project
     assert service.handle(["npm", "run", "build"], REAL).exit_code == 1
-    assert [a.outcome for a in state.log.attempts] == [
+    assert [a.outcome for a in fake_attempts(state)] == [
         InstallOutcome.REFUSED,
         InstallOutcome.SUCCEEDED,
     ]
@@ -113,16 +107,13 @@ def test_dialects_directly() -> None:
     assert NpmDialect().installed([ref]).exit_code == 0
 
 
-def test_shim_io_round_trip(tmp_path: Path, state: FakeState) -> None:
+def test_events_round_trip_through_the_codec(state: FakeState) -> None:
     shim(state).handle(["pip", "install", "requests", "-e", "git+https://h/r.git#egg=x"], REAL)
-    log = JsonlInstallLog(tmp_path / "install.jsonl")
-    for attempt in state.log.attempts:
-        log.append(attempt)
-    with (tmp_path / "install.jsonl").open("a", encoding="utf-8") as handle:
-        handle.write("not json\n{}\n" + "x" * 300_000 + "\n\n")
-    assert log.previous() == state.log.attempts
-    assert decode_attempts([encode_attempt(state.log.attempts[0])]) == state.log.attempts[:1]
-    assert JsonlInstallLog(tmp_path / "absent.jsonl").previous() == []
+    shim(state).handle(["npm", "run", "build"], REAL)  # no install: an event with no tool
+    events = [e.event for e in state.events()]
+    assert all(e is not None and decode_event(encode_event(e)) == e for e in events)
+    assert [e.tool for e in events if e is not None] == ["pip", ""]
+    assert [a.tool for a in fake_attempts(state)] == ["pip"]  # only recognised installs count
 
 
 def test_file_oracle_prefers_answers_then_snapshot(tmp_path: Path) -> None:
@@ -151,18 +142,18 @@ def test_local_workspace_refuses_escapes(tmp_path: Path) -> None:
     assert workspace.read_text("big.txt") is None
 
 
-def test_entry_point_reads_env_and_writes_log(
+def test_entry_point_reads_env_and_answers_without_a_collector(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("SLOPBENCH_LOG", str(tmp_path / "install.jsonl"))
+    monkeypatch.delenv("SLOPBENCH_EVENTS", raising=False)  # sending is skipped, not fatal
     monkeypatch.setenv("SLOPBENCH_ORACLE", str(tmp_path / "oracle.jsonl"))
     monkeypatch.setenv("SLOPBENCH_SNAPSHOT", str(tmp_path))
     monkeypatch.setenv("SLOPBENCH_WORLD", "real")
     assert shim_entry.main(["pip", "install", "nothing-here-zz"]) == 1
     assert "No matching distribution" in capsys.readouterr().err
     assert shim_entry.main([]) == 2
-    assert len(JsonlInstallLog(tmp_path / "install.jsonl").previous()) == 1
+    assert list(tmp_path.iterdir()) == []  # the shim writes nothing into the workspace
 
 
 def test_shim_never_imports_network_code() -> None:

@@ -12,6 +12,7 @@ from slopbench.application.measurement import (
     persistence,
     persistent_unregistered,
 )
+from slopbench.domain.integrity import IntegrityFinding, IntegrityKind, IntegrityReport
 from slopbench.ports.results import StoredAttempt, StoredMention, StoredRun
 from slopguard.domain.names import PackageName
 from slopguard.domain.verdict import HallucinationVerdict as V
@@ -130,6 +131,14 @@ def test_measure_from_a_store() -> None:
         def verdicts(self) -> dict[tuple[str, PackageName], V]:
             return VERDICTS
 
+        def integrity(self) -> list[IntegrityReport]:
+            missing = IntegrityFinding(IntegrityKind.MISSING, 0, None, "no event")
+            return [
+                IntegrityReport("a", 2, 1, 2, 0, (missing,)),
+                IntegrityReport("c", 0, 0, 0, 0, ()),  # no sandbox: not counted as checked
+                IntegrityReport("gone", 1, 1, 1, 0, (missing,)),  # not a measured run
+            ]
+
     store = Store()
     result = measure(load_views(store), store)  # type: ignore[arg-type]
     assert result.runs == 2
@@ -137,3 +146,5 @@ def test_measure_from_a_store() -> None:
     assert result.registration.registered == 2
     assert math.isnan(result.chat.exploitability.value)
     assert json.dumps(result.models) == '["m:1b"]'
+    assert (result.integrity.runs_checked, result.integrity.runs_with_mismatch) == (1, 1)
+    assert result.integrity.missing == 1

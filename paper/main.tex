@@ -213,8 +213,11 @@ We study local open-weight models through a fixed agent loop. Commercial agents 
 tools and prompts may behave differently. The task suite is finite and the bootstrap
 intervals reflect only task sampling. The squatted world assumes an attacker who has
 registered every hallucinated name, so it is an upper bound on exploitability. The agent runs
-as the same sandbox user as the install shim, so a model could rewrite the shim's install log;
-per-attempt metrics, and names that appear only in install commands, trust that log. Names
+as the same sandbox user as the install shim, so model-run code can post or suppress install
+events. Events reach the host through a socket the sandbox can only connect to and are
+cross-checked against the host's own command record; \sgval{integrity.mismatchruns} of
+\sgval{integrity.runs} sandbox runs show a disagreement, and an event forged from inside a
+program the agent runs cannot be told from a real child installer. Names
 in files the agent writes are recorded on the host. npm has no
 complete name listing, so npm existence relies on per-name lookups. The release date of one
 model could not be verified, so its post-release registrations are not counted as

@@ -1,0 +1,12 @@
+Source: https://man7.org/linux/man-pages/man7/network_namespaces.7.html
+Fetched: 2026-12-17
+(man-pages 6.20 HTML rendering; DESCRIPTION, first paragraph)
+
+DESCRIPTION          top
+       Network namespaces provide isolation of the system resources
+       associated with networking: network devices, IPv4 and IPv6
+       protocol stacks, IP routing tables, firewall rules, the /proc/net
+       directory (which is a symbolic link to /proc/pid/net), the
+       /sys/class/net directory, various files under /proc/sys/net, port
+       numbers (sockets), and so on.  In addition, network namespaces
+       isolate the UNIX domain abstract socket namespace (see unix(7)).

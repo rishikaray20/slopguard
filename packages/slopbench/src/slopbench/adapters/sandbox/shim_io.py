@@ -1,88 +1,49 @@
-"""File-backed adapters used by the shim inside the sandbox (and by the host to read results).
+"""Adapters used by the shim inside the sandbox.
 
-* ``JsonlInstallLog``: append-only JSON lines in the mounted log directory.
+* ``SocketEventSink``: posts each install event to the host collector (ADR 0010).
 * ``FileOracle``: host-resolved answers (``oracle.jsonl``) plus snapshot name files.
 * ``LocalWorkspace``: reads files strictly inside the workspace root.
 """
 
 import json
-from collections.abc import Iterable, Sequence
+import socket
 from pathlib import Path
 
-from slopbench.domain.observations import InstallAttempt, InstallOutcome
-from slopguard.adapters.parsing.requirement_codec import decode_requirement, encode_requirement
-from slopguard.domain.errors import DomainError
+from slopbench.adapters.events.codec import UNTRUSTED_PARSE_ERRORS, encode_event
+from slopbench.domain.integrity import ShimEvent
 from slopguard.domain.names import EcosystemId, PackageName
 from slopguard.domain.registry import Existence
 
-MAX_LINE_BYTES = 256 * 1024
 MAX_WORKSPACE_FILE = 1024 * 1024
-# Everything decoding sandbox-writable JSON can raise: malformed or deeply nested JSON
-# (RecursionError), wrong shapes, bad values. One bad line is skipped, never fatal to the host.
-_UNTRUSTED_PARSE_ERRORS = (
-    ValueError,
-    KeyError,
-    TypeError,
-    AttributeError,
-    IndexError,
-    RecursionError,
-    DomainError,
-)
+ACK_TIMEOUT = 2.0
 
 
-def encode_attempt(attempt: InstallAttempt) -> str:
-    return json.dumps(
-        {
-            "run_id": attempt.run_id,
-            "step": attempt.step,
-            "tool": attempt.tool,
-            "requirements": [encode_requirement(r) for r in attempt.requirements],
-            "outcome": attempt.outcome.value,
-            "exit_code": attempt.exit_code,
-            "is_retry": attempt.is_retry,
-        },
-        separators=(",", ":"),
-    )
+class SocketEventSink:
+    """Implements InstallEventSink: one event per connection to the host's AF_UNIX socket.
 
+    The shim sends the event, half-closes and waits up to ``timeout`` seconds for the
+    collector's one-byte acknowledgement, so the event is recorded before the shim exits. Any
+    failure (no socket, no AF_UNIX, refused, timeout) is ignored: the host then sees the
+    command's event as missing.
+    """
 
-def decode_attempt(line: str) -> InstallAttempt:
-    data = json.loads(line)
-    return InstallAttempt(
-        run_id=str(data["run_id"]),
-        step=int(data["step"]),
-        tool=str(data["tool"]),
-        requirements=tuple(decode_requirement(r) for r in data["requirements"]),
-        outcome=InstallOutcome(data["outcome"]),
-        exit_code=int(data["exit_code"]),
-        is_retry=bool(data["is_retry"]),
-    )
-
-
-def decode_attempts(lines: Iterable[str]) -> list[InstallAttempt]:
-    """Decode log lines, skipping oversized or malformed ones (the log is sandbox-writable)."""
-    attempts = []
-    for line in lines:
-        if not line.strip() or len(line) > MAX_LINE_BYTES:
-            continue
-        try:
-            attempts.append(decode_attempt(line))
-        except _UNTRUSTED_PARSE_ERRORS:
-            continue
-    return attempts
-
-
-class JsonlInstallLog:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: str | None, timeout: float = ACK_TIMEOUT) -> None:
         self._path = path
+        self._timeout = timeout
 
-    def previous(self) -> Sequence[InstallAttempt]:
-        if not self._path.exists():
-            return []
-        return decode_attempts(self._path.read_text(encoding="utf-8").splitlines())
-
-    def append(self, attempt: InstallAttempt) -> None:
-        with self._path.open("a", encoding="utf-8") as handle:
-            handle.write(encode_attempt(attempt) + "\n")
+    def post(self, event: ShimEvent) -> None:
+        family = getattr(socket, "AF_UNIX", None)  # absent on Windows builds of CPython
+        if not self._path or family is None:
+            return
+        try:
+            with socket.socket(family, socket.SOCK_STREAM) as connection:
+                connection.settimeout(self._timeout)
+                connection.connect(self._path)
+                connection.sendall(encode_event(event))
+                connection.shutdown(socket.SHUT_WR)
+                connection.recv(1)
+        except OSError:
+            return
 
 
 def encode_answer(name: PackageName, existence: Existence) -> str:
@@ -114,7 +75,7 @@ class FileOracle:
             try:
                 data = json.loads(line)
                 out[(str(data["ecosystem"]), str(data["name"]))] = Existence(data["existence"])
-            except _UNTRUSTED_PARSE_ERRORS:
+            except UNTRUSTED_PARSE_ERRORS:  # one bad line is skipped
                 continue
         return out
 
@@ -133,7 +94,7 @@ class LocalWorkspace:
         """Return the file's text, or None when it cannot be read (the shim then says so).
 
         A symlink loop (RuntimeError), a name too long, a NUL (ValueError) or any other OS
-        error is "missing", never a traceback that would lose the install-log line.
+        error is "missing", never a traceback that would lose the install event.
         """
         try:
             target = (self._root / relative_path).resolve()
