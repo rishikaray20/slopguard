@@ -348,14 +348,15 @@ def _refuse(reason: str) -> int:
 
 
 def run_real_installer(argv: Sequence[str]) -> int:
-    """Hand over to the real installer (exec on POSIX; a child process elsewhere)."""
-    program = shutil.which(argv[0])
-    if program is None:
-        sys.stderr.write(f"slopguard: {argv[0]} not found on PATH\n")
-        return ERROR
+    """Hand over to the real installer: exec on POSIX, else a child process (never cmd.exe)."""
+    from slopguard.adapters.commands.handover import handover  # noqa: PLC0415
+
+    plan = handover(argv, shutil.which, windows=os.name == "nt")
+    if plan.refusal:
+        return _refuse(plan.refusal)
     if os.name == "posix":  # pragma: no cover - replaces the process
-        os.execv(program, [program, *argv[1:]])  # noqa: S606 - the user's own install command
-    return subprocess.run([program, *argv[1:]], check=False).returncode  # noqa: S603
+        os.execv(plan.argv[0], plan.argv)  # noqa: S606 - the user's own install command
+    return subprocess.run(plan.argv, check=False).returncode  # noqa: S603
 
 
 def _refresh(command: str) -> int:
