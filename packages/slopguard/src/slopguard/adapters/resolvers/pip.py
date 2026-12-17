@@ -9,7 +9,8 @@ Direct references are never resolved: pip would build them even with ``--only-bi
 RS8). A non-default index, proxy or CA bundle in pip's own configuration (``pip config list``,
 RS16) skips resolution, because wheels from other indexes may carry direct-URL dependencies
 that pip would build (RS9); a setting that makes pip read or build more than the command shows
-stops the install.
+stops the install. Every step runs the pip program of the real command, and the environment it
+installs into is then inspected (installed.py, bypass review R2-r2-3).
 """
 
 import json
@@ -31,6 +32,7 @@ from slopguard.adapters.resolvers.common import (
     split,
     unresolved_all,
 )
+from slopguard.adapters.resolvers.installed import PipEnvironment, program_argv
 from slopguard.domain.ecosystem import Ecosystem
 from slopguard.domain.names import EcosystemId
 from slopguard.domain.package import PackageRef, Requirement
@@ -77,30 +79,36 @@ _NETWORK = re.compile(
 class PipResolver:
     """Implements DependencyResolver for pip (Python packages only)."""
 
-    def __init__(self, runner: ProcessRunner, pypi: Ecosystem) -> None:
+    def __init__(self, runner: ProcessRunner, pypi: Ecosystem, project: Path | None = None) -> None:
         self._runner = runner
         self._pypi = pypi
+        self._project = project  # where the real command runs (default: the current directory)
 
     @property
     def tools(self) -> frozenset[str]:
         return frozenset({"pip", "pip3"})
 
     def resolve(self, request: InstallRequest, requirements: Sequence[Requirement]) -> Resolution:
-        program = self._runner.which(request.tool)
+        program = program_argv(self._runner, request)
         if program is None:
-            return skipped(request.tool, f"{request.tool} is not on PATH")
+            typed = request.program[0] if request.program else request.tool
+            return skipped(request.tool, f"{typed} is not on PATH")
         configured = self._configured(program)
         if configured:
             return skipped(request.tool, "pip's configuration sets a package source", configured)
         refs, direct = split(requirements, self._pypi.id)
         options = forwarded(request, "--constraint")
         with tempfile.TemporaryDirectory(prefix="slopguard-pip-") as work:
-            step = _PipStep(self._runner, self._pypi, program, Path(work), options)
-            return attempts(step, refs, direct)
+            step = _PipStep(self._runner, self._pypi, tuple(program), Path(work), options)
+            resolution = attempts(step, refs, direct)
+        if not request.follows_installed:
+            return resolution
+        target = PipEnvironment(self._runner, self._pypi, program, self._project or Path.cwd())
+        return target.extend(resolution, refs)
 
-    def _configured(self, program: str) -> list[ParseIssue]:
+    def _configured(self, program: Sequence[str]) -> list[ParseIssue]:
         with tempfile.TemporaryDirectory(prefix="slopguard-pip-") as work:
-            result = self._runner.run([program, "config", "list"], Path(work))
+            result = self._runner.run([*program, "config", "list"], Path(work))
         keys = {m["key"] for m in _CONFIG_LINE.finditer(result.stdout)}
         sources = [source_issue(f"pip configuration sets {k}") for k in sorted(keys & _SOURCE_KEYS)]
         unchecked = [
@@ -116,7 +124,7 @@ class _PipStep:
 
     runner: ProcessRunner
     pypi: Ecosystem
-    program: str
+    program: tuple[str, ...]
     work: Path
     options: tuple[str, ...] = ()
     tool: str = "pip"
@@ -127,7 +135,7 @@ class _PipStep:
         return self.pypi.id
 
     def run(self, refs: Sequence[PackageRef]) -> ProcessResult:
-        argv = [self.program, *FLAGS, *self.options, "--", *python_specs(refs)]
+        argv = [*self.program, *FLAGS, *self.options, "--", *python_specs(refs)]
         return self.runner.run(argv, self.work)
 
     def offline(self, result: ProcessResult) -> bool:

@@ -13,7 +13,7 @@ import pytest
 from check_world import fake_open_check_service
 from hypothesis import given
 from hypothesis import strategies as st
-from resolver_support import FakeRunner, failed, ok
+from resolver_support import FakeRunner, failed, inspected, ok, would_install
 
 import slopguard.bootstrap.cli as composition
 from slopguard.adapters.commands.index_config import index_overrides
@@ -66,13 +66,13 @@ def _use(monkeypatch: pytest.MonkeyPatch, resolver: DependencyResolver) -> None:
 
 
 def _pip(monkeypatch: pytest.MonkeyPatch, *replies: str) -> FakeRunner:
-    runner = FakeRunner([ok(), *(ok(r) for r in replies)], PIP)
+    runner = FakeRunner([ok(), *(ok(r) for r in replies), inspected()], PIP)
     _use(monkeypatch, PipResolver(runner, PY))
     return runner
 
 
 def _uv(monkeypatch: pytest.MonkeyPatch, stdout: str) -> FakeRunner:
-    runner = FakeRunner([ok(stdout)], UV)
+    runner = FakeRunner([ok(stdout), would_install()], UV)
     _use(monkeypatch, UvResolver(runner, PY))
     return runner
 

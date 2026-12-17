@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 from check_world import fake_open_check_service
-from resolver_support import FakeRunner, failed, ok
+from resolver_support import FakeRunner, failed, inspected, ok, would_install
 
 import slopguard.bootstrap.cli as composition
 from slopguard.adapters.commands.npm_command import NpmCommandParser
@@ -60,6 +60,9 @@ EXPRESS = "https://registry.npmjs.org/express/-/express-4.21.2.tgz"
 LOCK = {"node_modules/express": {"version": "4.21.2", "resolved": EXPRESS}}
 EVIL = "https://registry.npmjs.org/zz-unknown-transitive/-/zz-unknown-transitive-1.0.0.tgz"
 WITH_EVIL = LOCK | {"node_modules/zz-unknown-transitive": {"version": "1.0.0", "resolved": EVIL}}
+
+
+DRY_RUN = would_install("requests==2.32.3", "evil-pkg==1.0")
 
 
 def _write(path: Path, text: str) -> Path:
@@ -142,11 +145,13 @@ def _use(monkeypatch: pytest.MonkeyPatch, resolver: DependencyResolver) -> None:
 def test_r2_r2_1_a_successful_resolve_with_a_network_word_in_a_warning_is_not_skipped(
     tmp_path: Path,
 ) -> None:
-    pip = FakeRunner([ok(), ok(_report("requests", "evil-pkg"), PIP_EXTRA_WARNING)], PIP)
+    pip = FakeRunner(
+        [ok(), ok(_report("requests", "evil-pkg"), PIP_EXTRA_WARNING), inspected()], PIP
+    )
     resolution = _python(PipResolver(pip, PY), "pip", _ref(PY, "requests"))
     assert resolution.status is ResolutionStatus.RESOLVED
     assert _names(resolution) == ["evil-pkg", "requests"]
-    uv = FakeRunner([ok("requests==2.32.3\nevil-pkg==1.0\n", UV_EXTRA_WARNING)], UV)
+    uv = FakeRunner([ok("requests==2.32.3\nevil-pkg==1.0\n", UV_EXTRA_WARNING), DRY_RUN], UV)
     resolution = _python(UvResolver(uv, PY), "uv", _ref(PY, "requests"))
     assert resolution.status is ResolutionStatus.RESOLVED
     assert _names(resolution) == ["evil-pkg", "requests"]
@@ -186,7 +191,8 @@ def test_r2_r2_1_a_failed_run_whose_only_network_word_is_echoed_text_is_not_offl
     first = ProcessResult(1, "", stderr)
     retry = ok(_report("requests")) if tool == "pip" else ok("requests==2.32.3\n")
     preamble = [ok()] if tool == "pip" else []
-    runner = FakeRunner([*preamble, first, retry], programs)
+    extra = inspected() if tool == "pip" else would_install("requests==2.32.3")
+    runner = FakeRunner([*preamble, first, retry, extra], programs)
     resolver = PipResolver(runner, PY) if tool == "pip" else UvResolver(runner, PY)
     resolution = _python(resolver, tool, _ref(PY, "requests"), _ref(PY, "sdist-only"))
     assert resolution.status is ResolutionStatus.RESOLVED
@@ -207,10 +213,12 @@ def test_r2_r2_1_npm_trusts_its_json_error_code_over_echoed_words(tmp_path: Path
 def test_r2_r2_1_cli_pip_and_uv_extra_named_after_a_network_error_is_checked(
     strict: list[str], wrapper: list[list[str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    pip = FakeRunner([ok(), ok(_report("requests", "evil-pkg"), PIP_EXTRA_WARNING)], PIP)
+    pip = FakeRunner(
+        [ok(), ok(_report("requests", "evil-pkg"), PIP_EXTRA_WARNING), inspected()], PIP
+    )
     _use(monkeypatch, PipResolver(pip, PY))
     assert cli.main([*strict, "pip", "install", "requests[getaddrinfo]"]) == cli.BLOCK
-    uv = FakeRunner([ok("requests==2.32.3\nevil-pkg==1.0\n", UV_EXTRA_WARNING)], UV)
+    uv = FakeRunner([ok("requests==2.32.3\nevil-pkg==1.0\n", UV_EXTRA_WARNING), DRY_RUN], UV)
     _use(monkeypatch, UvResolver(uv, PY))
     assert cli.main([*strict, "uv", "pip", "install", "requests[enotfound]"]) == cli.BLOCK
     assert wrapper == []

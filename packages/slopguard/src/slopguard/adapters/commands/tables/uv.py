@@ -15,9 +15,9 @@ GLOBAL = specs(
     """
     -n --no-cache             : flag
     --cache-dir               : value
-    --managed-python          : flag
-    --no-managed-python       : flag
-    --no-python-downloads     : flag
+    --managed-python          : flag environment
+    --no-managed-python       : flag environment
+    --no-python-downloads     : flag environment
     -q --quiet                : flag
     -v --verbose              : flag
     --color                   : value
@@ -88,11 +88,11 @@ PIP_INSTALL_ONLY = specs(
     --no-deps                 : flag
     --require-hashes          : flag
     --no-verify-hashes        : flag
-    --system                  : target-flag
-    --break-system-packages   : flag
-    --no-break-system-packages : flag
-    -t --target               : target
-    --prefix                  : target
+    --system                  : target-flag environment
+    --break-system-packages   : flag environment
+    --no-break-system-packages : flag environment
+    -t --target               : target environment
+    --prefix                  : target environment
     --no-binary               : value source-build
     --only-binary             : value
     --python-version          : value resolution
@@ -103,8 +103,8 @@ PIP_INSTALL_ONLY = specs(
     --check                   : flag
     --output-format           : value
     --torch-backend           : source    # PyTorch's own index for the torch packages
-    --user                    : target-flag
-    -p --python               : target    # the environment packages go into
+    --user                    : target-flag environment
+    -p --python               : target environment  # the environment packages go into
     """
 )
 
@@ -147,9 +147,11 @@ ADD_ONLY = specs(
 # Hidden in ``--help`` (clap ``hide = true``); none changes the package source or target.
 HIDDEN = specs(
     """
-    --python-preference --python-fetch --preview-features --preview-feature : value
+    --python-preference       : value environment  # which interpreter --python finds
+    --python-fetch --preview-features --preview-feature : value
     --variants-target         : value
-    --allow-python-downloads --no-color --native-tls --no-native-tls : flag
+    --allow-python-downloads  : flag environment
+    --no-color --native-tls --no-native-tls : flag
     --no-system-certs --no-offline --preview --no-preview --isolated : flag
     --show-settings --no-installer-metadata : flag
     """
@@ -164,7 +166,8 @@ SHARED_HIDDEN = specs(
 PIP_HIDDEN = specs(
     """
     --no-all-extras --deps --no-require-hashes --verify-hashes : flag
-    --no-require-build-hashes --no-system --build --inexact --no-exact : flag
+    --no-system               : flag environment
+    --no-require-build-hashes --build --inexact --no-exact : flag
     --no-strict --disable-pip-version-check : flag
     """
 )

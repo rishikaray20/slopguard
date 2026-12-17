@@ -452,3 +452,45 @@ npm ran `--offline` with a fresh cache. Nothing was installed. Regressions:
   would then read attacker-written metadata anyway. The lockfile test is stricter than npm (only
   a JSON object counts, as UTF-8). A loaded lockfile is trusted to make npm ignore the installed
   manifests (BN27).
+
+## Bypass review round 2 (pip and uv, 2026-12-17)
+
+Facts behind the fix for finding R2-r2-3 (dependencies taken from an installed distribution's
+METADATA). Probes ran offline in a scratch project with a `uv venv --offline` environment,
+fake installed `*.dist-info` folders (METADATA, INSTALLER, empty RECORD, no code) and the
+metadata-only `zz-slopguard-probe-*` wheels of the review's verifier, via `--offline --no-index
+--find-links`. pip facts are from the installed pip 26.3.1 source
+(`.venv/Lib/site-packages/pip/_internal/`) and `python -m pip --python <probe venv>`; uv facts
+from uv 0.13.16. Regressions: `tests/unit/test_bypass_round2_pip.py`.
+
+| ID | Claim | Verdict | Notes |
+|---|---|---|---|
+| RS50 | `uv pip install` keeps an installed distribution that satisfies a requirement and follows the Requires-Dist of its installed METADATA: with `zz-slopguard-probe-a` planted in the project's `.venv` requiring `zz-slopguard-probe-planted`, `uv pip install --dry-run zz-slopguard-probe-a` prints `+ zz-slopguard-probe-planted==1.0`, while `uv pip compile` in an empty directory gives `a` and `hidden` (registry metadata) | **VERIFIED** | review verifier (`R2-verify/venvp`), re-run here, also with `--target` (a planted `tgt/` is followed the same way) |
+| RS51 | `uv lock` (and so `uv add`, which locks and then syncs from the lockfile) ignores installed metadata: with the same planted `.venv`, `uv lock` writes `a` and `hidden`, never `planted` | **VERIFIED** | offline probe, `uv lock --offline --no-index --find-links` on a pyproject depending on `zz-slopguard-probe-a` |
+| RS52 | pip follows installed metadata the same way, including extras and direct URLs: `pip install --dry-run --report -` without `--ignore-installed` installs `planted` for `a[socks]` when the installed `a` declares `planted; extra == "socks"`, and tries to fetch `file:///C:/nonexistent-zz/...tar.gz` when it declares `hidden @ <that URL>` (so a real URL would be downloaded and, being an sdist, built) | **VERIFIED** | `resolution/resolvelib/factory.py` (`_installed_dists`, `_get_installed_candidate`), `metadata/importlib/_dists.py` `iter_dependencies` (extras as marker contexts) |
+| RS53 | `pip show` and `uv pip show` print only the names of a distribution's requirements (`Requires:`), with markers evaluated for `extra == ""`: extras, version specifiers and direct URLs are not shown. A name that is not installed is reported on stderr (`WARNING: Package(s) not found: x` / `warning: Package(s) not found for: x`); the exit code is 1 only when no name was found. pip prints through its logger, so a `quiet` setting in a pip config file empties the output | **VERIFIED** | `commands/show.py` (`search_packages_info`, `print_results`); uv probe. Why the fix does not use `show` |
+| RS54 | `pip inspect` (report version `1`) lists every installed distribution with its raw `requires_dist`, from `iter_installed_distributions(local_only=False, skip=stdlib_pkgs)`, the set the resolver's factory uses, plus `environment` (the interpreter's `default_environment()` marker values). It reads only, needs no network and writes with `print_json`, unaffected by `quiet`; `FORCE_COLOR=1` adds no escape codes through a pipe | **VERIFIED** | `commands/inspect.py`, `metadata/_json.py`; probe |
+| RS55 | `uv pip install --dry-run --no-build` refuses a direct URL in a dependency's metadata ("URL dependencies must be expressed as direct requirements or constraints") and builds nothing. It prints on stderr `Would install N package(s)` followed by ` + name==version` lines (` - name==version` for removals), or `Would make no changes`; `-q` hides all of it. Without any environment it fails (`No virtual environment found`, exit 2), as the real install does. It creates the empty `.venv/.lock` that every install takes | **VERIFIED** | offline probes |
+| RS56 | `uv pip show` and `uv pip install` read `[pip] target`, `prefix` and `system` from `uv.toml`, so the environment depends on the project's configuration; `require-hashes = true` there refuses names without hashes unless `--no-require-hashes` is given | **VERIFIED** | offline probes (`uv.toml` in the probe project) |
+| RS57 | Before this fix the pip resolver ran `which("pip")` for `pip3` and `python -m pip` commands, while the wrapper hands over to `which(argv[0])` (`adapters/commands/handover.py`); the two can be different interpreters, with different installed packages and site `pip.ini` | **VERIFIED** | `adapters/resolvers/pip.py` before this change |
+
+Decisions taken in code (ADR 0008 amendment 4):
+
+- After a successful resolve, each Python resolver looks at the environment the real command
+  installs into, with the same program (`pip3`, `python -m pip`, a path), in the directory
+  where the real command runs.
+- uv: `uv pip install --dry-run --no-build --no-require-hashes` with the same requirements,
+  resolution options, constraint files and environment options (`--python`, `--system`,
+  `--target`, `--prefix`, `--user`, `--break-system-packages`, interpreter discovery flags), and
+  without `--no-config` (RS56). Every `+` line is checked like a resolved package. Lines of
+  another shape, a count that disagrees, or no summary fail closed; a failure leaves every
+  requirement unresolved; a network failure skips resolution with the usual notice. `uv add`
+  does not run it (RS51).
+- pip: not a second dry run (it would build a planted direct URL, RS52) and not `pip show`
+  (RS53), but `pip inspect` (RS54) and a walk of the installed requirements reachable from the
+  resolved packages, with pip's rules: markers for the reported environment, the extras asked
+  for, an installed version kept when the specifier contains it (and then followed). Installed
+  packages kept that way are checked. A requirement with a direct URL, one that only a version
+  the resolve did not choose satisfies, extras on a package that is not kept, or an unreadable
+  requirement is unresolved (and its name is checked too). A failed, unreadable, truncated or
+  timed-out `pip inspect`, or a walk over 4096 visits, leaves every requirement unresolved.

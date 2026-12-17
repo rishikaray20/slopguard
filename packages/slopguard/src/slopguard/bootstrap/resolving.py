@@ -17,5 +17,9 @@ def install_resolution(project: Path) -> InstallResolution:
     runner = SubprocessRunner()
     pypi, npm = ecosystems.get(PYPI), ecosystems.get(NPM)
     return InstallResolution(
-        [PipResolver(runner, pypi), UvResolver(runner, pypi), NpmResolver(runner, npm, project)]
+        [
+            PipResolver(runner, pypi, project),
+            UvResolver(runner, pypi, project),
+            NpmResolver(runner, npm, project),
+        ]
     )

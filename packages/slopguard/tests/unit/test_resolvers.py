@@ -7,7 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from resolver_support import FakeRunner, Reply, failed, ok
+from resolver_support import FakeRunner, Reply, failed, inspected, ok, would_install
 
 from slopguard.adapters.resolvers.common import DIRECT, NEEDS_BUILD, origin
 from slopguard.adapters.resolvers.npm import NpmResolver
@@ -82,14 +82,15 @@ def pip_resolve(runner: FakeRunner, *requirements: Requirement) -> Resolution:
 
 
 def test_pip_resolves_names_only_with_wheels_and_a_report() -> None:
-    runner = FakeRunner([ok(), ok(PIP_REPORT)], PIP)
+    runner = FakeRunner([ok(), ok(PIP_REPORT), inspected()], PIP)
     resolution = pip_resolve(runner, ref(PY, "idna", ">=3"))
     assert resolution.status is ResolutionStatus.RESOLVED
     assert names(resolution) == ["idna"]
     assert resolution.packages[0].ref.spec == VersionSpec("==3.22")
     assert resolution.packages[0].origin == "files.pythonhosted.org"
-    config, resolve = runner.calls
+    config, resolve, inspect = runner.calls
     assert config[0] == ["/bin/pip", "config", "list"]
+    assert inspect[0][:2] == ["/bin/pip", "inspect"]
     assert resolve[0] == ["/bin/pip", *PIP_FLAGS, "--", "idna>=3"]
     assert {"--only-binary", ":all:", "--dry-run", "--ignore-installed"} <= set(resolve[0])
 
@@ -106,7 +107,7 @@ def test_pip_never_resolves_direct_references_and_retries_without_missing_names(
     direct = DirectReference(
         PY.id, DirectKind.VCS, "git+https://example.invalid/x.git", Source.MANIFEST
     )
-    runner = FakeRunner([ok(), failed(PIP_MISSING), ok(PIP_REPORT)], PIP)
+    runner = FakeRunner([ok(), failed(PIP_MISSING), ok(PIP_REPORT), inspected()], PIP)
     resolution = pip_resolve(runner, ref(PY, "zz-slopguard-probe-404"), ref(PY, "idna"), direct)
     assert names(resolution) == ["idna"]
     assert unresolved(resolution) == [("?", DIRECT), ("zz-slopguard-probe-404", NEEDS_BUILD)]
@@ -139,7 +140,8 @@ def test_pip_rejects_direct_urls_in_the_report_and_flags_other_hosts() -> None:
     assert direct.packages == ()
     report["install"][0]["is_direct"] = False
     report["install"][0]["download_info"]["url"] = "https://mirror.example.invalid/idna.whl?sig=x"
-    mirrored = pip_resolve(FakeRunner([ok(), ok(json.dumps(report))], PIP), ref(PY, "idna"))
+    replies: list[Reply] = [ok(), ok(json.dumps(report)), inspected()]
+    mirrored = pip_resolve(FakeRunner(replies, PIP), ref(PY, "idna"))
     assert [i.message for i in mirrored.issues] == [
         "pip would download from mirror.example.invalid"
     ]
@@ -186,7 +188,11 @@ UV = {"uv": "/bin/uv"}
 
 def test_uv_compiles_names_on_stdin_without_builds_or_configuration() -> None:
     runner = FakeRunner(
-        [ok("anyio==4.16.0\nidna==3.22\ntyping-extensions==4.16.0 ; python_version < '3.13'\n")], UV
+        [
+            ok("anyio==4.16.0\nidna==3.22\ntyping-extensions==4.16.0 ; python_version < '3.13'\n"),
+            would_install(),
+        ],
+        UV,
     )
     requirements = (ref(PY, "anyio", ">=4"),)
     resolution = UvResolver(runner, PY).resolve(request("uv", *requirements), requirements)
@@ -205,7 +211,7 @@ def test_uv_compiles_names_on_stdin_without_builds_or_configuration() -> None:
 
 
 def test_uv_retries_without_missing_names_and_fails_closed_on_odd_output() -> None:
-    runner = FakeRunner([failed(UV_MISSING), ok("idna==3.22\n")], UV)
+    runner = FakeRunner([failed(UV_MISSING), ok("idna==3.22\n"), would_install()], UV)
     requirements = (ref(PY, "zz-slopguard-probe-404"), ref(PY, "idna"))
     resolution = UvResolver(runner, PY).resolve(request("uv", *requirements), requirements)
     assert names(resolution) == ["idna"]
