@@ -73,7 +73,7 @@ def _drop(scan: _Scan, index: int, key: str, *, has_value: bool) -> int:
     """Drop a removed option, and the word after it when npx took that as its value."""
     scan.issues.append(ParseIssue("argv", f"{REMOVED}: --{key[:60]}", IssueKind.FORBIDDEN_OPTION))
     del scan.args[index]
-    if not has_value and _steps_over(key, scan.args[index] if index < len(scan.args) else None):
+    if not has_value and index < len(scan.args) and _steps_over(key, scan.args[index]):
         del scan.args[index]
     return index
 

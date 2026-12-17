@@ -355,3 +355,21 @@ Tests: `tests/unit/test_integrity_conformance.py`.
 
 **How the rounds ended:** the spec's stopping rule (a round with no new confirmed bypass, or three rounds) was not reached. Round 2 still found new confirmed bypasses. A third round was not run because the owner asked to wrap up for publication; the open variants above are recorded instead.
 
+**R1 conformance check** (ADR 0008 amendment 5; 615a1d7..f4306ee, merge 2896303). Eight disagreements between the option tables and the tools were all confirmed from the tools' sources and offline probes, and all fixed:
+1. npx's removed options (`-n`, `--npm`, `--node-arg`) are forbidden. npx's own pre-scan is modelled step for step (`adapters/commands/npx.py`).
+2. Every npm `--key`/`--no-key` takes exactly the words nopt gives it.
+3. String-typed options leave a dashed word alone, and `--tag=--registry=URL` is a source.
+4. `--tag` and `--before` reach the npm resolver; with `package-lock` off, the resolver drops the lockfiles from its copy.
+5. `uv add --extra` applies the extra to the named packages.
+6. pip `--use-deprecated` is forwarded to the dry run.
+7. Options before the npm verb are read with the table's own syntax.
+8. pip's `--only-dependencies` alias is known.
+
+**Regression from the merge, and its fix.** The independent re-check of this branch found one regression, fixed after the merge: an option before the npm verb could take the first package after the verb (`npm --no-loglevel i warn`), which then went unchecked. The wrapper now refuses such a command (exit 3), as before the change. It also found a crash, which already failed closed: a removed npx option as the last word. Both are covered by tests in `test_r1_conformance.py`.
+
+**Still open (D22, both older than this work):**
+- nopt reads `-q`/`-s`/`-d`/`--quiet`/`--silent`/`--verbose` as `--loglevel X`, so they take no word. slopguard lets them take `true`/`false`, so `npm install -q true` installs `true` unchecked.
+- A String-typed flag can take the `--` that npm or npx inserts, so options after it are still read (`npm install --browser -- --tag=--registry=URL x`).
+
+**R1 in bypass round 2:** the hunter was stopped by the safety filter. This conformance check is the one retry that completed.
+

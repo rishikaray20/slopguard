@@ -167,7 +167,21 @@ def _family_command(program: str, rest: list[str]) -> _Command | None:
     if found is None:
         return None
     kind, table = found
-    return _Command(program, kind, parse_options([*rest[:index], *rest[index + 1 :]], table))
+    parsed = parse_options([*rest[:index], *rest[index + 1 :]], table)
+    if _swallowed(rest[:index], rest[index + 1 :], parsed, table):
+        return None  # an option before the verb took a word after it: refused, not guessed
+    return _Command(program, kind, parsed)
+
+
+def _swallowed(before: list[str], after: list[str], joined: ParsedArgs, table: OptionTable) -> bool:
+    """Whether reading both sides as one list gave a word after the verb to an earlier option.
+
+    npm reads its options before the verb on their own; joining the two sides would let an
+    option there (``--no-loglevel``, ``--save``) take the first package after the verb, which
+    would then go unchecked (R1 conformance re-check).
+    """
+    alone = [*parse_options(before, table).positionals, *parse_options(after, table).positionals]
+    return list(joined.positionals) != alone
 
 
 def _command(argv: Sequence[str]) -> _Command | None:

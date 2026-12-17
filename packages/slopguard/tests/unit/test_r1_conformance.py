@@ -240,3 +240,33 @@ def test_pip_only_dependencies_alias() -> None:
 )
 def test_npx_argv_is_what_npm_exec_receives(argv: list[str], expected: list[str]) -> None:
     assert npx_argv(argv) == (expected, [])
+
+
+# Re-check of the R1 conformance fixes: an option before the verb must not take the first
+# word after it (npm reads the two sides apart), and a removed npx option at the end is refused.
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["npm", "--no-loglevel", "i", "warn"],
+        ["npm", "--no-access", "install", "public"],
+        ["npm", "--no-depth", "install", "3"],
+        ["npm", "--no-yes", "i", "null"],
+        ["npm", "--save", "install", "true"],
+    ],
+)
+def test_an_option_before_the_verb_never_takes_a_package_after_it(argv: list[str]) -> None:
+    assert NpmCommandParser(NpmEcosystem(), PyPIEcosystem()).parse(argv) is None
+
+
+def test_ordinary_options_before_the_verb_still_parse() -> None:
+    parser = NpmCommandParser(NpmEcosystem(), PyPIEcosystem())
+    for argv in (["npm", "--color", "always", "install", "x"], ["npm", "-g", "install", "x"]):
+        request = parser.parse(argv)
+        assert request is not None
+        assert [str(r.name) for r in request.requirements] == ["npm:x"]
+
+
+@pytest.mark.parametrize("argv", [["npx", "-n"], ["npx", "-y", "--npm"], ["npx", "--prefix", "-n"]])
+def test_a_removed_npx_option_at_the_end_is_refused(argv: list[str]) -> None:
+    request = NpmCommandParser(NpmEcosystem(), PyPIEcosystem()).parse(argv)
+    assert request is None or any(i.kind is IssueKind.FORBIDDEN_OPTION for i in request.issues)
