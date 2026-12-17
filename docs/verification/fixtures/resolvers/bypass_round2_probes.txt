@@ -52,3 +52,31 @@ npm error code ECONNREFUSED
 npm error syscall connect
 npm error errno ECONNREFUSED
 npm error FetchError: request to http://127.0.0.1:9/zz-slopguard-probe-a failed, reason: connect ECONNREFUSED 127.0.0.1:9
+
+## N5. npm 11.9.0: does npm read a planted node_modules/<dep>/package.json? (R2-r2-2)
+# Each case: package.json depends on zz-slopguard-probe-foo@^1.0.0; unless noted,
+# node_modules/zz-slopguard-probe-foo/package.json is version 1.0.0 and depends on
+# zz-slopguard-probe-evil@^1.0.0. Run offline with a fresh cache:
+#   npm install --dry-run --offline --ignore-scripts --no-audit --no-fund --json --cache=<fresh>
+#   npm install --package-lock-only --offline --ignore-scripts --no-audit --no-fund --json --cache=<fresh>
+# "requested" is the registry name the run failed on (ENOTCACHED): -evil means npm kept the
+# planted package and wanted the dependency its on-disk package.json declares.
+case                         lockfile                                   dry-run           lock-only
+no-lock                      none                                       exit 1, -evil     exit 1, -evil
+valid-lock                   v3, node_modules/-foo 1.0.0 (no deps)      exit 0, nothing   exit 0, nothing
+empty-lock-file              package-lock.json is ""                    exit 1, -evil     exit 1, -evil
+unparseable-lock             package-lock.json is "{"                   exit 1, -evil     exit 1, -evil
+lock-null                    package-lock.json is "null"                exit 1, -evil     exit 1, -evil
+lock-array                   package-lock.json is "[]"                  exit 1, -foo      exit 1, -foo
+lock-number                  package-lock.json is "1"                   exit 1, -foo      exit 1, -foo
+lock-empty-object            package-lock.json is "{}"                  exit 1, -foo      exit 1, -foo
+bad-shrinkwrap-good-lock     npm-shrinkwrap.json "{" + the valid lock   exit 1, -evil (run without a hidden lockfile)
+hidden-only-empty-nm         node_modules/.package-lock.json only,      exit 1, -foo      exit 1, -foo
+                             packages {}, no package folder
+hidden-only-lists-foo        hidden lockfile lists -foo (with the evil  exit 1, -foo      exit 1, -foo
+                             dependency), no package folder
+only-dot-and-bin             node_modules holds .bin, .cache, .zz only  exit 1, -foo      exit 1, -foo
+# Side note: the two runs on a valid lock (both exit 0) left node_modules/.package-lock.json
+# behind; with it present and newest, loadActual read -foo's dependencies from it instead of
+# from -foo/package.json (bad-shrinkwrap-good-lock before the hidden lockfile was removed:
+# exit 0, nothing requested).

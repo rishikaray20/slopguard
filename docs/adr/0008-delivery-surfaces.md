@@ -346,6 +346,56 @@ decisions (facts BN21-BN22 in resolvers.md, BR15-BR17 in option-tables.md; regre
   globally now has to unset them for wrapped installs.
 - **System uv config.** `$XDG_CONFIG_DIRS/uv/uv.toml` (default `/etc/xdg`) is scanned too.
 
+### Amendment 4 (bypass review round 2): resolver fallback and npm's installed tree
+
+Round 2 found two ways to make the resolver check less than the install fetches. Decisions
+(facts RS47-RS49 and BN23-BN27 in docs/verification/resolvers.md, probes in
+`fixtures/resolvers/bypass_round2_probes.txt`; regressions:
+`tests/unit/test_bypass_round2_npm.py`):
+
+- **R2-r2-1, a network word in a warning.** pip and uv repeat a requested extra's name in a
+  warning, and npm repeats unknown `.npmrc` keys, on runs that succeed. A word such as
+  `getaddrinfo` there used to turn a complete resolution into "no network". Three changes:
+  - A run counts as offline only if it timed out or failed. A run that exited 0 with its whole
+    output is always read.
+  - The network test reads only the tool's own failure lines, anchored at the start of a line:
+    - pip: urllib3's retry warning, or the OSError of a failed download;
+    - uv: the `error:` / `cause:` transport lines;
+    - npm: the `--json` error code, or failing that the `npm error code X` line.
+    Echoed requirement text never starts a line. An HTTP 5xx from the index, and pip with
+    `retries = 0`, now fail closed instead of falling back.
+  - Under `--strict`, a resolution skipped for any reason other than `--offline` or
+    `--parse-only` is an UNCHECKED issue, and the install stops (exit 3). The reasons include no
+    network, a timeout, a missing tool and no resolver for yarn or pnpm. A skip caused by a
+    package source still blocks with exit 1. Without `--strict` the fallback and its notice
+    stay. This is in `application/install.py` (`strict`), called from `interfaces/cli.py`
+    (`_resolve`) only when `--strict` is given.
+- **R2-r2-2, npm and node_modules.** Without a lockfile it loads, npm builds on the installed
+  node_modules tree and fetches the dependencies declared there. The resolver's throwaway copy
+  never holds that tree. So when the install reads the project, npm would not build from a
+  lockfile, and a node_modules folder npm reads holds a package, the resolver runs nothing and
+  leaves everything unresolved (blocked by default). The reason given is "npm would build on
+  the installed node_modules tree, which slopguard does not read; add a lockfile or remove
+  node_modules".
+  - "Would not build from a lockfile" means one of three things. There is no lockfile. The one
+    npm reads (npm-shrinkwrap.json, else package-lock.json) does not parse as a JSON object.
+    Or `package-lock` / `shrinkwrap` is off in npm's configuration or on the command line.
+    `--package-lock`, `--no-package-lock`, `--shrinkwrap` and `--no-shrinkwrap` now have the
+    role `resolution` in the npm option table, so the resolver sees them.
+  - The node_modules folders checked are the root's, each workspace member's and each copied
+    local folder's. An entry whose name starts with a dot (`.bin`, `.cache`, the hidden
+    lockfile) does not count. The hidden lockfile alone changes nothing (BN25).
+  - A loaded lockfile makes npm ignore the installed manifests (BN27), so it is trusted.
+- **Known limits.**
+  - A resolver timeout still falls back to the named packages without `--strict`. An install
+    whose resolution is made slow on purpose is checked only by name.
+  - `npm ci` with `package-lock=false` in npm's configuration and a non-empty node_modules now
+    fails closed, although `npm ci` always reads the lockfile and deletes node_modules (a false
+    positive). Global installs (`-g`) and `npx` do not copy the project, and are not checked
+    against their installed trees.
+  - With `package-lock=false` and no node_modules, the real install ignores the lockfile while
+    the resolver (`--package-lock-only`) reads it, so the two can pick different versions.
+
 ## Consequences
 
 - A blocked install leaves nothing installed and explains why on stderr.
