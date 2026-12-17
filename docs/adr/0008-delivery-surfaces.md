@@ -268,6 +268,39 @@ RS41-RS43; regressions: `tests/unit/test_bypass_round1_pip.py`):
   still runs with `--no-config`, so `[tool.uv]` settings such as `override-dependencies`,
   `constraint-dependencies` or `no-binary` in a project are not seen by it.
 
+### Amendment 3, re-check (bypass review round 1): pip and uv
+
+An independent re-check of the fixes above found four variants still open. Decisions (facts:
+option-tables.md BR9-BR14, resolvers.md RS44-RS46; regressions:
+`tests/unit/test_bypass_round1b_pip.py`):
+
+- **`-r x.pyw`.** uv reads `.pyw`, like `.py`, in any case, as a PEP 723 script; such a file is
+  unchecked (exit 3) for uv and still a requirements file for pip. Every other suffix probed
+  (`.pyi`, `.pyz`, `.ipynb`, `.cfg`, `.yaml`) is a requirements file for uv too.
+- **uv configuration.** The resolver keeps `--no-config`; instead the config scan refuses
+  (UNCHECKED, exit 3) every `uv.toml` / `[tool.uv]` setting, top level or `[pip]`, that changes
+  what uv resolves, builds or fetches: forced builds, constraint, override, exclude and
+  build-constraint lists, extra build dependencies, dependency metadata, `git`/`url`/`path`
+  sources, the pre-release, resolution, exclude-newer, fork and index strategies, and `[pip]`
+  `python-version`, `python-platform`, `group`. A value equal to uv's default is allowed.
+  Proxies, `proxy-index`, `allow-insecure-host` and `torch-backend` are sources. Forwarding was
+  rejected: it would have to copy uv's precedence between config files, and some settings have
+  no safe resolver form. This lifts the `--no-config` limit noted above.
+- **`UV_NO_BINARY`, `UV_NO_BINARY_PACKAGE`.** Unchecked, like `PIP_NO_BINARY`. The resolution
+  variables `uv pip compile` reads itself (`UV_PRERELEASE`, `UV_RESOLUTION`, `UV_EXCLUDE_NEWER`...)
+  reach the resolver through the inherited environment and stay allowed.
+- **Direct references when resolution is skipped.** In resolver mode a direct reference is
+  unresolved (blocked by default through `on_unresolved`) whether or not the resolver ran:
+  a package source, `--offline`, no network, a missing tool or no resolver for the tool all
+  leave it unresolved. `--parse-only` keeps it a warning (blocked with `--strict`). This applies
+  to npm, pnpm and yarn too: the logic is in the application layer.
+- **Known limits.** A `[tool.uv.sources]` entry with `workspace = true` stays allowed (the
+  member is the project's own code), but the dependencies of workspace members are not read.
+  uv reads only the nearest project configuration, while the scan reads every `uv.toml` and
+  `pyproject.toml` up to the root, so a setting in an outer project can stop the install
+  (fail-closed). `HTTP_PROXY`, `HTTPS_PROXY`, `SSL_CERT_FILE` and `UV_OFFLINE` / `offline`
+  are not treated as sources for pip or uv.
+
 ## Consequences
 
 - A blocked install leaves nothing installed and explains why on stderr.

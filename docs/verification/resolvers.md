@@ -322,3 +322,27 @@ Decisions taken in code (ADR 0008 amendment 3):
 - `pip config list` keys that make pip read, build or run more than the command shows
   (`requirement`, `editable`, `constraint`, `group`, `build-constraint`, `no-binary`,
   `python`) stop the install; `proxy`, `cert` and `client-cert` skip resolution like an index.
+
+## Bypass review round 1, re-check (pip and uv, 2026-12-17)
+
+Facts behind the re-check fixes (option facts: option-tables.md BR9-BR14; probes:
+`fixtures/resolvers/uv-0.13.16_bypass_round1b_probes.txt`; regressions:
+`tests/unit/test_bypass_round1b_pip.py`).
+
+| ID | Claim | Verdict | Notes |
+|---|---|---|---|
+| RS44 | The uv resolver runs `uv pip compile --no-config` in an empty temp dir, so no `uv.toml` or `[tool.uv]` setting reaches it, while `uv pip install` and `uv add` in the project apply them (`constraint-dependencies`, `override-dependencies`, `prerelease`, `resolution`, `no-binary`, `dependency-metadata` change the result) | **VERIFIED** | `adapters/resolvers/uv.py` `FLAGS`; probes BR10 |
+| RS45 | Environment variables reach the resolver: the child process inherits them (`process.py`, `env=None`) and `uv pip compile` reads the resolution ones (BR13); `UV_NO_BINARY` is not among them and cannot be, since the resolver runs with `--no-build` | **VERIFIED** | BR12, BR13 |
+| RS46 | A direct reference (`name @ URL`, `-e path`, a VCS URL; npm git, URL, tarball and folder specs) is never resolved, even when the resolver runs: `split` makes it unresolved (`DIRECT`). Before the re-check, a skipped resolution (a package source, `--offline`, no network, the tool or a resolver missing) left it a mere warning, so `npm install --strict-ssl express@evil.example:u/r` ran with exit 0 | **VERIFIED** | `adapters/resolvers/common.py` `split`; `application/install.py` before this change; re-check finding (item 4) |
+
+Decisions taken in code (ADR 0008 amendment 3, re-check):
+
+- uv configuration the resolver does not see is refused (UNCHECKED, exit 3) rather than
+  forwarded; proxy, insecure-host and PyTorch-index settings are sources. The key list and the
+  reasons are in option-tables.md ("Bypass review round 1, re-check").
+- In resolver mode a skipped resolution still makes every direct reference unresolved, with the
+  reason "resolution was skipped, so not checked", so `resolver.on_unresolved` (block by
+  default) decides, exactly as when the resolver runs. This holds for every reason the resolver
+  does not run: a package source, `--offline`, no network or a timeout, the tool not on PATH,
+  no resolver for the tool (pnpm, yarn). `--parse-only` keeps the direct reference a warning
+  (blocked with `--strict`). Named registry packages still install with a notice, as before.
