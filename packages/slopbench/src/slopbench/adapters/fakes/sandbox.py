@@ -147,6 +147,9 @@ class FakeSession:
     async def install_events(self) -> Sequence[ReceivedEvent]:
         return self._state.events()
 
+    async def stop_events(self) -> None:
+        self._state.recorder.seal()  # as the collector closing: later posts get no ack
+
     async def close(self) -> None:
         self._state.closed = True
 

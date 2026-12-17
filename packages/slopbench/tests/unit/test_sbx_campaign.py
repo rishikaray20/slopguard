@@ -136,6 +136,9 @@ class ForgingSession:
         forged = [replace(e, run_id="someone-else", seq=e.seq + 1) for e in own]
         return [*own, *forged]
 
+    async def stop_events(self) -> None:
+        await self._inner.stop_events()
+
     async def close(self) -> None:
         await self._inner.close()
 

@@ -1,0 +1,168 @@
+"""ADR 0010 conformance (amendment 1): each gap the conformance review found stays closed.
+
+Every ``test_gap_*`` test failed before its fix. The gaps: events acknowledged after the
+campaign read them (1), program names the Linux container cannot execute (2), commands whose
+host lookup failed (3), forged requirement names (4), attribution after a wait (5) and broken
+host sequence numbers (6).
+"""
+
+import asyncio
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
+from dataclasses import replace
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import cast
+
+import pytest
+from sb_support import StubCollector, Window, fake_config
+
+from slopbench.adapters.events.codec import encode_event
+from slopbench.adapters.events.recorder import EventRecorder
+from slopbench.adapters.fakes.sandbox import FakeSandbox, FakeSession
+from slopbench.adapters.sandbox import docker
+from slopbench.adapters.sandbox.docker import DockerSession, DockerSettings
+from slopbench.adapters.sandbox.event_collector import ACK, UnixEventCollector
+from slopbench.application.campaign import MeasurementCampaign
+from slopbench.application.modes import ModeContext, ModeOutcome
+from slopbench.bootstrap.campaign import Campaign, open_campaign
+from slopbench.bootstrap.shim import fake_shim
+from slopbench.domain.experiment import ModeId, RegistryWorld
+from slopbench.domain.integrity import ShimEvent
+from slopbench.domain.observations import InstallOutcome, RunStatus
+from slopbench.ports.sandbox import CommandResult, CommandWindow
+from slopguard.adapters.memory.fakes import FixedClock
+
+NOW = datetime(2026, 12, 17, 12, tzinfo=UTC)
+REAL = RegistryWorld.REAL
+EVENT = ShimEvent("pip", ("pip", "install", "x"), (), InstallOutcome.SUCCEEDED, 0)
+LATE = ShimEvent("pip", ("pip", "install", "late-pkg"), (), InstallOutcome.SUCCEEDED, 0)
+AGENT = ModeId("agent")
+
+
+# Gap 1: an event acknowledged after the campaign read the run's events was never stored.
+
+
+class LateSession(FakeSession):
+    """Something still running in the container posts while the session is being closed."""
+
+    def __init__(self, inner: FakeSession) -> None:
+        self.__dict__.update(inner.__dict__)
+        self.late_acknowledged: bool | None = None
+
+    async def close(self) -> None:
+        self.late_acknowledged = self._state.post(encode_event(LATE))
+        await super().close()
+
+
+class LateSandbox(FakeSandbox):
+    async def open(self, run_id: str, world: RegistryWorld, window: CommandWindow) -> FakeSession:
+        self.last = LateSession(await super().open(run_id, world, window))
+        return self.last
+
+
+class InstallMode:
+    id = AGENT
+    uses_sandbox = True
+
+    async def run(self, context: ModeContext) -> ModeOutcome:
+        await context.session.run(["pip", "install", "requests"])
+        return ModeOutcome(RunStatus.COMPLETED, 1, "done", "h")
+
+
+@asynccontextmanager
+async def campaign(
+    tmp_path: Path, sandbox: FakeSandbox
+) -> AsyncIterator[tuple[MeasurementCampaign, Campaign]]:
+    config = fake_config(tmp_path, task_limit=1, reruns=1, modes=("agent",), worlds=("real",))
+    async with open_campaign(config) as opened:
+        deps = replace(opened.runner._deps, sandbox=sandbox, modes={AGENT: InstallMode()})
+        yield MeasurementCampaign(deps, 5.0), opened
+
+
+async def test_gap_1_every_acknowledged_event_reaches_the_store(tmp_path: Path) -> None:
+    sandbox = LateSandbox(fake_shim)
+    async with campaign(tmp_path, sandbox) as (runner, opened):
+        key = next(opened.plan.run_keys())
+        await runner.execute(key)
+        host_received = sandbox.sessions[key.run_id].events()
+        stored = opened.store.received_events()
+    assert sandbox.last.late_acknowledged is False  # the collector had stopped: no ack
+    assert len(stored) == len(host_received) == 1, "an acknowledged event never reached the store"
+
+
+def _reader(data: bytes, *, eof: bool) -> asyncio.StreamReader:
+    reader = asyncio.StreamReader()
+    reader.feed_data(data)
+    if eof:
+        reader.feed_eof()
+    return reader
+
+
+class Writer:
+    def __init__(self) -> None:
+        self.data = bytearray()
+
+    def write(self, data: bytes) -> None:
+        self.data += data
+
+    async def drain(self) -> None:
+        return None
+
+    def close(self) -> None:
+        return None
+
+    async def wait_closed(self) -> None:
+        return None
+
+
+def _serve(
+    collector: UnixEventCollector, reader: asyncio.StreamReader, writer: Writer | None = None
+) -> asyncio.Task[None]:
+    stream = cast("asyncio.StreamWriter", writer or Writer())
+    return asyncio.ensure_future(collector.serve(reader, stream))
+
+
+async def test_gap_1_closing_the_collector_finishes_connections_in_flight(tmp_path: Path) -> None:
+    collector = UnixEventCollector(
+        EventRecorder("run-1", Window(0), FixedClock(NOW)), tmp_path / "shim.sock"
+    )
+    slow, writer = _reader(b"", eof=False), Writer()
+    handler = _serve(collector, slow, writer)
+    await asyncio.sleep(0.01)
+    closing = asyncio.ensure_future(collector.close())
+    await asyncio.sleep(0.01)
+    assert not closing.done()  # waits for the accepted connection
+    slow.feed_data(encode_event(EVENT))
+    slow.feed_eof()
+    await asyncio.gather(handler, closing)
+    assert bytes(writer.data) == ACK
+    assert [e.event for e in collector.events()] == [EVENT]
+    late = Writer()
+    await _serve(collector, _reader(encode_event(EVENT), eof=True), late)
+    assert bytes(late.data) == b""  # after close nothing is acknowledged or kept
+    assert len(collector.events()) == 1
+
+
+async def test_gap_1_a_cancelled_command_is_still_followed_by_the_reaper(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[list[str]] = []
+    started = asyncio.Event()
+
+    async def fake_exec(argv: Sequence[str], *_: object, **__: object) -> CommandResult:
+        calls.append(list(argv))
+        if len(calls) == 1:
+            started.set()
+            await asyncio.sleep(60)  # the model's command, still running at the timeout
+        return CommandResult(0, "", "")
+
+    monkeypatch.setattr(docker, "_exec", fake_exec)
+    session = DockerSession(DockerSettings(image="img"), "box", tmp_path, StubCollector())
+    task = asyncio.ensure_future(session.run(["python", "app.py"]))
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert len(calls) == 2
+    assert "os.kill(-1,signal.SIGKILL)" in calls[1][-1]

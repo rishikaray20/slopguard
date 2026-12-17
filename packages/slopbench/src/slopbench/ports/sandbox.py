@@ -69,6 +69,14 @@ class SandboxSession(Protocol):
         """Shim events the host-side collector received for this run (ADR 0010)."""
         ...
 
+    async def stop_events(self) -> None:
+        """Stop accepting shim events and let those being received finish (ADR 0010, A1).
+
+        Afterwards ``install_events`` is final: nothing more is acknowledged, so every event a
+        sender saw acknowledged is in it. Read the events after this, before ``close``.
+        """
+        ...
+
     async def close(self) -> None: ...
 
 

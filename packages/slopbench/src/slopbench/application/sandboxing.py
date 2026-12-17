@@ -145,6 +145,9 @@ class ResolvingSession:
     async def install_events(self) -> Sequence[ReceivedEvent]:
         return await self._inner.install_events()
 
+    async def stop_events(self) -> None:
+        await self._inner.stop_events()
+
     async def close(self) -> None:
         await self._inner.close()
 
