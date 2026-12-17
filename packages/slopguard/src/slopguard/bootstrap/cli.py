@@ -119,6 +119,11 @@ def _registries(offline: bool) -> LiveRegistries:  # noqa: FBT001 - internal hel
     return live_registries(data_dir() / "registry.sqlite", settings, SystemClock(), offline=offline)
 
 
+def _snapshot() -> SqliteNameSnapshot | None:
+    path = data_dir() / "snapshot.sqlite"
+    return SqliteNameSnapshot(connect(path)) if path.exists() else None
+
+
 @asynccontextmanager
 async def open_check_service(
     options: CliOptions, project_files: Sequence[str], repo: Path
@@ -128,8 +133,7 @@ async def open_check_service(
     live = _registries(options.offline)
     clock = SystemClock()
     popularity = SqlitePopularityStore(connect(data_dir() / "popularity.sqlite")).load()
-    snapshot_path = data_dir() / "snapshot.sqlite"
-    snapshot = SqliteNameSnapshot(connect(snapshot_path)) if snapshot_path.exists() else None
+    snapshot = _snapshot()
     sources = GuardSources(
         existence=live.router(),
         histories=live.router(),
