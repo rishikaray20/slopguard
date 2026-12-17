@@ -346,6 +346,54 @@ decisions (facts BN21-BN22 in resolvers.md, BR15-BR17 in option-tables.md; regre
   globally now has to unset them for wrapped installs.
 - **System uv config.** `$XDG_CONFIG_DIRS/uv/uv.toml` (default `/etc/xdg`) is scanned too.
 
+### Amendment 4 (bypass review round 2): pip and uv, the installed environment
+
+pip and `uv pip install` keep an installed distribution that satisfies a requirement and follow
+the Requires-Dist of its installed METADATA. The resolvers resolved from registry metadata
+only (pip `--ignore-installed`, `uv pip compile` in an empty directory), so a dependency
+planted in a dist-info of the project's `.venv` was installed unchecked (finding R2-r2-3).
+Decisions (facts RS47-RS54 in docs/verification/resolvers.md; regressions:
+`tests/unit/test_bypass_round2_pip.py`):
+
+- **Same program, same place.** Every resolver step runs the program the real command runs
+  (`pip3`, `python -m pip` or a path, found with `which` as the wrapper finds it), not
+  whatever `pip` is first on PATH. After a successful resolve, each Python resolver looks at
+  the environment that program installs into, in the directory where the command runs.
+- **uv.** The same requirements, resolution options and constraint files go to
+  `uv pip install --dry-run --no-build --no-require-hashes`, with the command's environment
+  options (`--python`, `--system`, `--target`, `--prefix`, `--user`,
+  `--break-system-packages`, interpreter discovery) and the project's uv configuration, which
+  can also pick the environment. uv refuses a direct URL in a dependency's metadata and builds
+  nothing. Every package it would install is checked; output that uv's own count does not
+  confirm fails closed. `uv add` is unchanged: `uv lock` ignores installed metadata.
+- **pip.** `pip show` was the first choice but prints only requirement names: it hides extras,
+  version pins and direct URLs, and a `quiet` setting empties it. A second dry run without
+  `--ignore-installed` would build a direct URL named in installed metadata. So the resolver
+  reads `pip inspect` (read-only, offline: every installed distribution with its raw
+  requirements and the environment's marker values) and walks the installed requirements
+  reachable from the resolved packages with pip's rules: markers, extras, and an installed
+  version kept when the specifier contains it. Installed packages kept that way are checked.
+  A direct URL, a requirement only a version the resolve did not choose satisfies, extras on a
+  package that is not kept, or an unreadable requirement is unresolved, so `on_unresolved`
+  (block by default) decides; the name is checked as well.
+- **Fail closed.** A failed, timed-out, truncated or unreadable `pip inspect` or uv dry run,
+  or a walk over 4096 steps, leaves every requirement unresolved. A network failure during
+  the uv dry run skips resolution with the usual notice.
+- **Known limits.**
+  - The pip walk follows pip's rules, but it is not pip's resolver. It assumes pip keeps every
+    installed version that satisfies a requirement, and that pip picks the resolved version
+    when that one satisfies. Both choices check more, not less.
+  - Latency: uv now resolves twice and pip starts a third time for `pip inspect` (measured: uv
+    81 to 152 ms, pip 2.6 to 4.6 s, docs/performance.md). `uv pip install` without any
+    environment is blocked as unresolved, where uv itself would fail with "No virtual
+    environment found". The dry run creates uv's empty `.venv/.lock`.
+  - `pip inspect` starts the target interpreter, so `.pth` files in that environment run, as
+    they do for the real command and the earlier resolver steps. With `python -m pip` the
+    command's directory is on `sys.path`, so pip counts a dist-info there as installed; the
+    inspection runs there for that reason.
+  - Resolution skipped (`--offline`, no network, a package source) still checks only the
+    named packages, as before (amendment 2).
+
 ## Consequences
 
 - A blocked install leaves nothing installed and explains why on stderr.

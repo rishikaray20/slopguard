@@ -14,12 +14,13 @@ Host: AMD Ryzen 7 7840HS, Windows 11, CPython 3.12.16 (ENVIRONMENT.md). Numbers 
 Resolver mode runs the real package manager, so it is measured separately and has no gate
 budget: it is network-bound and only the install wrappers use it (`check` stays offline-first
 and is unchanged). `uv run python tools/bench_resolvers.py 5` on 2026-12-17, same host, warm
-tool caches, empty temporary project:
+tool caches, empty temporary project (pip and uv rows re-measured after bypass review round 2;
+the same run of the code before it gave 2,576 ms and 81 ms):
 
 | Command | Dependencies found | Median | Max | What runs |
 |---|---|---|---|---|
-| `pip install requests` | 4 | 2,569 ms | 2,805 ms | `pip config list`, then `pip install --dry-run --report -` (pip 26.3.1 from the repo venv; most of the time is two pip start-ups and the index round trips) |
-| `uv pip install anyio` | 2 | 72 ms | 80 ms | `uv pip compile --no-build` on stdin |
+| `pip install requests` | 4 | 4,590 ms | 4,770 ms | `pip config list`, `pip install --dry-run --report -`, then `pip inspect` of the target environment (pip 26.3.1 from the repo venv; most of the time is three pip start-ups and the index round trips; `pip inspect` of the repo venv's ~90 distributions adds about 2 s, ADR 0008 amendment 4) |
+| `uv pip install anyio` | 2 | 152 ms | 169 ms | `uv pip compile --no-build` on stdin, then `uv pip install --dry-run --no-build` in the target environment (amendment 4) |
 | `npm install express@4` | 66 | 2,794 ms | 3,029 ms | `npm config ls --json`, then `npm install --package-lock-only` in a throwaway copy |
 
 These times are on top of the parse-and-check path, and every dependency found is then checked
