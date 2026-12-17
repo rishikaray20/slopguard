@@ -257,7 +257,7 @@ Spec: PLAN.md "Refinement pass 1". R1 and R2 were built in the main session; R3/
   - Verification E7 showed that container-wide it would also break sibling-module imports in `python app.py`, which would change model behaviour. This deviates from the brief on purpose and is recorded in ADR 0010.
 - **Cross-check.**
   - `application/integrity.py` runs in `slopbench classify`. It reports missing, extra, malformed and mismatched events, and counts indirect ones.
-  - Results are stored per run in DuckDB (`host_commands`, `shim_events`, `run_integrity`; `CREATE TABLE IF NOT EXISTS`).
+  - Results are stored per run in DuckDB (`host_commands`, `shim_events`, `run_integrity`), keyed by `(run_id, seq)`; older stores are migrated explicitly when opened (ADR 0010 amendments 1 and 2).
   - They are reported in `metrics.json` (schema_version 2, `measurement.integrity`), `report.md` and the `integrity.*` LaTeX macros. Goldens were updated.
   - `slopbench classify` now prints `{"verdicts": ..., "integrity": ...}`.
 - **Fakes.**
@@ -277,3 +277,64 @@ Spec: PLAN.md "Refinement pass 1". R1 and R2 were built in the main session; R3/
 **Not verified here:**
 - The POSIX-only unit tests (13 skipped on this Windows host) run in CI (ubuntu-latest).
 - The live Docker checks are in DEFERRED D2, which now requires a POSIX host.
+
+### Bypass review (refinement pass 1, section 4)
+
+Independent bypass-hunting rounds by subagents that had not seen the build's reasoning. Each finding was reproduced by a separate skeptical verifier; fixes were made in worktrees and re-checked by a further independent agent before merging.
+
+**Round 1** (R1, R2): 13 findings, all CONFIRMED.
+- npm group, fixed in 4314fa7..0205c91 (merge 93ed90b):
+  - specs follow npm-package-arg, deny by default (R1-r1-1);
+  - `.npmrc` and `npm_config_*` are read as ini and @npmcli/config read them, against one shared list of source keys, including proxies, TLS trust, cache and offline (R1-r1-4, the npm half of R1-r1-5, R2-r1-7);
+  - lockfile tarball identity is checked (R2-r1-3);
+  - the resolver works from npm's own project root, copies the workspace manifests, uses a fresh cache with `--prefer-online` and treats ENOTCACHED as a failure (R2-r1-2, R2-r1-4);
+  - local dependencies are unresolved (R2-r1-5).
+- pip/uv group, fixed in b33a25f..1727da3 (merge dd055a0):
+  - every `-r` file is a requirements file (R1-r1-2);
+  - `pip --python` is forbidden (R1-r1-3);
+  - pip proxy and cert options, env and config are sources (the pip half of R1-r1-5);
+  - build-constraint files are read like `-c` (R1-r1-6);
+  - the resolver gets requirements as written (R2-r1-1), and resolution options and `-c` files (R2-r1-6);
+  - `--no-binary` is unchecked.
+- **Re-check 1:** an independent agent re-ran every PoC plus close variants. Two findings were fully closed and the rest partial, with 14 variants still open. Fixed in 931270e..741cae8 (npm, merge 8793367) and 5d275c1..02775f5 (pip/uv, merge 1bf1246):
+  - off-registry lockfile entries are direct references;
+  - `Package.json` and dot-folder workspace members are found;
+  - config files over the 256 KiB read cap are unchecked;
+  - nested workspace roots are named by `npm prefix`, or everything fails closed;
+  - no manifest walk without workspaces (a regression fix);
+  - `overrides` are read;
+  - `--strict-ssl` true is not a source, and `--flag=value` is split as nopt splits it (a new bypass found while fixing);
+  - uv `-r *.pyw` is unchecked;
+  - uv settings that change resolution, builds or fetches are unchecked;
+  - `UV_NO_BINARY*` is unchecked;
+  - direct references stay unresolved when resolution is skipped.
+- **Re-check 2:** a second independent re-check found 5 variants still open, fixed in 0af4fa5:
+  - a lockfile `version` that is a path or git spec with no `resolved`;
+  - a `[.]` workspace glob (a regression of re-check 1);
+  - `UV_WORKING_DIR`, `UV_PROJECT`, `UV_CONFIG_FILE` and `--config-file`;
+  - `$XDG_CONFIG_DIRS/uv/uv.toml`.
+- **Found by the main session, not by a round:** on Windows the wrapper handed `npm.cmd` and other batch installers to cmd.exe, which ran a second command from an argument such as `--cache=x&cmd` (c67370a). npm/npx now run through node and `npm-cli.js`; other batch files are refused when an argument holds a cmd metacharacter (docs/verification/windows-handover.md).
+- Tests: `test_bypass_round1_npm.py`, `test_bypass_round1_pip.py`, `test_bypass_round1b_npm.py`, `test_bypass_round1b_pip.py`, `test_bypass_round1c.py`, `test_handover.py`. ADR 0008 amendment 3 (with re-check sections). Facts: BN1–BN22 (resolvers.md); BR1–BR17 and BO1–BO2 (option-tables.md); RS41–RS46.
+
+**R3 in round 1:** the R3 bypass hunter was stopped by the model provider's safety filter (cyber classifier) before it reported. Its work was not done by hand. One retry, framed as a conformance review of the code against ADR 0010's stated guarantees, completed and found six gaps (see below).
+
+**R3 conformance review** (ADR 0010 amendment 1; commits 87c2440..f3ef3a5, merged after an independent re-check). It found six places where the code did not deliver what ADR 0010 states, each shown by a test that failed against the old code:
+1. **Lost events.** An event acknowledged after the campaign read the run's events was lost. Sessions now have `stop_events()`: the collector drains the connections it already accepted, then seals. The campaign stops the collector, reads the events, then removes the container. The reaper runs in a shielded `finally`, so a cancelled command is reaped too.
+2. **Unrunnable program names.** `PIP`, `pip.exe`, `npm.cmd` and the like were classed as direct, which produced false "missing" findings. `check_argv` now refuses any `argv[0]` that is not an exact allowed name, and the fake sandbox returns 127 for them, as the container would.
+3. **Commands missing from the record.** A command whose host lookup failed was not recorded. It is now recorded as refused before the error is raised.
+4. **Forged names.** An event's requirement names must equal the names the host resolved; otherwise the event is *mismatched*.
+5. **Wrong attribution.** The command window is read when a connection is accepted. If it changes before the read completes, the event is flagged as *extra* and is never re-attributed.
+6. **Broken numbering.** A new finding kind, *corrupt*, covers command or event numbers that are not exactly 0..n-1. `host_commands` and `shim_events` are keyed by (run_id, seq), with an explicit migration of older stores. metrics.json is now schema_version 3 (`integrity.corrupt`).
+
+Tests: `tests/unit/test_integrity_conformance.py`.
+
+**R3 conformance re-check** (ADR 0010 amendment 2; commits 4535b93..aed45f1). An independent re-check of amendment 1 found every gap closed but left these residuals, now also re-checked:
+- **Forged direct references.** The host records each command's direct references (URL, VCS, path) from its own parse (`HostCommand.references`, `host_commands.direct_refs`). An event for a direct command whose references differ is *mismatched*, so a forged reference no longer enters the attempts or mentions. Of 444 forged variants, every one was caught; 24 honest commands stayed consistent. Only a refusal naming nothing is exempt.
+- **Corrupt numbering.** Details now list out-of-range numbers too. Commands sharing a repeated number are left out of attribution, and their events count as *extra*, so the report no longer depends on row order.
+- **Migration.** Opening an older store refuses NULL keys as well as duplicates (`StoreMigrationError`), and all tables migrate in one transaction, so a failure leaves the store unchanged.
+- **Tests:** `tests/unit/test_integrity_residuals.py`.
+- **Known limits (D22):**
+  - Stores from before the amendment have no recorded references.
+  - A forged refusal that names nothing, and events from indirect commands, are not compared.
+  - A `PackageRef`'s source and version spec are not compared. A forged event can relabel manifest names as install-command mentions, but it cannot add a name.
+
