@@ -7,11 +7,17 @@ from pathlib import PurePath
 
 import yaml
 
+from slopguard.adapters.parsing.npm_lock import (
+    REGISTRY_HOSTS,
+    host,
+    locked_identity,
+    tarball_mismatch,
+)
 from slopguard.adapters.parsing.npm_spec import parse_npm_spec
 from slopguard.domain.ecosystem import Ecosystem
 from slopguard.domain.names import EcosystemId
 from slopguard.domain.package import PackageRef, Requirement, Source
-from slopguard.ports.parsing import ParsedRequirements, ParseIssue
+from slopguard.ports.parsing import IssueKind, ParsedRequirements, ParseIssue
 
 DEPENDENCY_KEYS = (
     "dependencies",
@@ -20,6 +26,7 @@ DEPENDENCY_KEYS = (
     "peerDependencies",
 )
 _YARN_ENTRY = re.compile(r'^"?(?P<name>@?[^@"\s,][^@"\s,]*)@')
+SWAPPED_TARBALL = "lockfile entry downloads a registry tarball other than the package it names"
 
 
 def _json(filename: str, text: str) -> dict[str, object] | ParseIssue:
@@ -75,8 +82,33 @@ class PackageJsonParser(_JsParser):
         )
 
 
+def _lock_entries(data: dict[str, object]) -> list[tuple[str, dict[str, object]]]:
+    """List v2/v3 ``packages`` (``node_modules/<name>`` keys), else the v1 ``dependencies``."""
+    packages = data.get("packages")
+    if isinstance(packages, dict):
+        found = {k: v for k, v in packages.items() if "node_modules/" in k}
+    else:
+        deps = data.get("dependencies")
+        found = deps if isinstance(deps, dict) else {}
+    return [(str(k), v if isinstance(v, dict) else {}) for k, v in found.items()]
+
+
+def _download_issue(filename: str, key: str, entry: dict[str, object]) -> ParseIssue | None:
+    """Flag a registry tarball of another package (UNCHECKED) or another host (SOURCE)."""
+    resolved = entry.get("resolved")
+    if tarball_mismatch(resolved, *locked_identity(key, entry)):
+        return ParseIssue(filename, SWAPPED_TARBALL)
+    where = host(resolved) if isinstance(resolved, str) else ""
+    if where in {"", "file", *REGISTRY_HOSTS} or entry.get("link") is True:
+        return None
+    return ParseIssue(filename, f"lockfile downloads from {where}", IssueKind.SOURCE)
+
+
 class PackageLockParser(_JsParser):
-    """lockfileVersion 2/3 ``packages`` keys (``node_modules/<name>``) and v1 ``dependencies``."""
+    """The packages a package-lock.json installs: an alias's real package, never the alias.
+
+    Each entry's ``resolved`` URL is checked too: npm downloads it as is (npm_lock).
+    """
 
     filenames = frozenset({"package-lock.json", "npm-shrinkwrap.json"})
 
@@ -84,13 +116,11 @@ class PackageLockParser(_JsParser):
         data = _json(filename, text)
         if isinstance(data, ParseIssue):
             return ParsedRequirements((), (data,))
-        packages = data.get("packages")
-        if isinstance(packages, dict):
-            names = [k.rsplit("node_modules/", 1)[1] for k in packages if "node_modules/" in k]
-        else:
-            deps = data.get("dependencies")
-            names = list(deps) if isinstance(deps, dict) else []
-        return self._locked(names, filename)
+        entries = _lock_entries(data)
+        names = [locked_identity(k, v)[0] for k, v in entries]
+        locked = self._locked([n if isinstance(n, str) else "" for n in names], filename)
+        issues = [i for k, v in entries if (i := _download_issue(filename, k, v)) is not None]
+        return ParsedRequirements(locked.requirements, (*locked.issues, *issues))
 
 
 class PnpmLockParser(_JsParser):

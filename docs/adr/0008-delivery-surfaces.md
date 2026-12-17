@@ -199,6 +199,33 @@ resolved name like a named one.
   - uv resolves for the default interpreter.
   - Latency (docs/performance.md) is 0.1 to 3 s per install command.
 
+### Amendment 3 (bypass review round 1): npm
+
+An adversarial review found npm inputs the wrapper read differently from npm. Each decision
+below follows npm's own source (facts BN1-BN14 in docs/verification/resolvers.md):
+
+- **Specs** are read as npm-package-arg reads them, deny by default: a registry package only for
+  a semver range or a plain tag; git, URL, tarball and folder specs (`x@host.tld:u/r`,
+  `x@vendor.tar`, `x@C:/dir`) are direct references; anything else is UNCHECKED (exit 3).
+  package.json dependencies use the same reader.
+- **Package sources** are one list shared by the `.npmrc` scan and the resolver's
+  `npm config ls --json` check: registries, proxies, `noproxy`, `strict-ssl=false`, `ca`,
+  `cafile`, `cert`, `key`, `userconfig`, `globalconfig`, `cache`, `offline`, `prefer-offline`
+  (and `prefix` in a project `.npmrc`, which moves the global config file). `.npmrc` is read as
+  ini 6 and @npmcli/config read it (CR-only lines, quoted keys, `${VAR}` in keys and values); a
+  key still holding `${` is a source. In the resolver a value that differs from npm's default
+  is a source.
+- **The project** is npm's local prefix (or the workspace root above a member); every
+  package.json below it is copied into the throwaway, whatever glob the workspaces use. npm
+  runs there with a fresh `--cache` and `--prefer-online`; a cache miss (ENOTCACHED) is a
+  failure, never "no network".
+- **Local dependencies** (`file:`, `link:`, paths, tarballs) are unresolved, like pip's direct
+  references, so `on_unresolved` blocks them by default; a lockfile link to a folder that was
+  not copied fails closed.
+- **Lockfile identity**: an entry whose registry tarball is not its own name and version is
+  refused (resolver: unresolved; fast parse: UNCHECKED); another download host is a SOURCE
+  finding in the fast parse too.
+
 ## Consequences
 
 - A blocked install leaves nothing installed and explains why on stderr.

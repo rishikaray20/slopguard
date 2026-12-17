@@ -1,38 +1,60 @@
 """npm resolver: ``npm install --package-lock-only`` in a throwaway copy (resolvers.md RS18-RS26).
 
-The project's manifests (package.json, the lockfile, .npmrc and workspace members'
-package.json) are copied into a temporary directory; npm writes only a lockfile there, never
-node_modules, and runs no scripts (``--ignore-scripts``; registry packages are not reified,
-RS23). ``--allow-git=none`` refuses git dependencies before any git runs (RS22). The user's tree
-is never modified. A registry other than the public one (``npm config ls --json``, RS25) skips
-resolution. On Windows npm is a ``.cmd`` file that cmd.exe would re-parse, so npm's own
-``npm-cli.js`` is run with node instead.
+npm's project is found the way npm finds it (its local prefix, or the workspace root above a
+member); its manifests (package.json, the lockfile, .npmrc and every package.json below) are
+copied into a temporary directory; npm writes only a lockfile there, never node_modules, and
+runs no scripts (``--ignore-scripts``; registry packages are not reified, RS23).
+``--allow-git=none`` refuses git dependencies before any git runs (RS22), and a fresh cache with
+``--prefer-online`` keeps a project-supplied cache out. The user's tree is never modified.
+Any package-source setting in ``npm config ls --json`` (a registry, proxy, TLS trust, cache,
+offline mode or config file other than npm's default, RS25) skips resolution. Dependencies on
+local folders or tarballs are unresolved, like pip's direct references; a lockfile entry that
+downloads another package's registry tarball, or links a folder outside the copy, fails closed.
+On Windows npm is a ``.cmd`` file that cmd.exe would re-parse, so npm's own ``npm-cli.js`` is
+run with node instead.
 """
 
 import json
 import os
 import re
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
+from slopguard.adapters.parsing.npm_config import default_paths, is_source_setting
+from slopguard.adapters.parsing.npm_lock import locked_identity, tarball_mismatch
 from slopguard.adapters.resolvers.common import (
+    DIRECT,
     attempts,
     every,
     foreign,
     network_down,
     package,
+    project,
     skipped,
     source_issue,
     split,
     unresolved_all,
 )
-from slopguard.adapters.resolvers.npm_project import copy_project
+from slopguard.adapters.resolvers.npm_project import (
+    copy_project,
+    local_dependencies,
+    local_prefix,
+    workspace_root,
+)
 from slopguard.domain.ecosystem import Ecosystem
+from slopguard.domain.errors import DomainError
 from slopguard.domain.names import EcosystemId
-from slopguard.domain.package import PackageRef, Requirement
+from slopguard.domain.package import (
+    DirectKind,
+    DirectReference,
+    PackageRef,
+    Requirement,
+    Source,
+    redact_url,
+)
 from slopguard.ports.parsing import InstallRequest, ParseIssue
 from slopguard.ports.resolving import (
     ProcessResult,
@@ -43,7 +65,6 @@ from slopguard.ports.resolving import (
     Unresolved,
 )
 
-PUBLIC_REGISTRY = "https://registry.npmjs.org/"
 PUBLIC_HOSTS = frozenset({"registry.npmjs.org", ""})
 FLAGS = (
     "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund",
@@ -51,18 +72,17 @@ FLAGS = (
 )  # fmt: skip
 QUIET_ENV = {"npm_config_update_notifier": "false", "npm_config_fund": "false"}
 _NOT_FOUND = re.compile(r"404 Not Found - GET https?://[^/\s]+/(\S+?) - ")
-_NETWORK_CODES = frozenset(
-    {"ENOTFOUND", "ECONNREFUSED", "ETIMEDOUT", "EAI_AGAIN", "ENOTCACHED", "ECONNRESET"}
-)
+_NETWORK_CODES = frozenset({"ENOTFOUND", "ECONNREFUSED", "ETIMEDOUT", "EAI_AGAIN", "ECONNRESET"})
+_CACHE_MISS = "ENOTCACHED"  # a cache miss is never "no network" (R2-r1-7)
 
 
 class NpmResolver:
-    """Implements DependencyResolver for npm and npx."""
+    """Implements DependencyResolver for npm and npx; ``cwd`` is where the user runs npm."""
 
-    def __init__(self, runner: ProcessRunner, npm: Ecosystem, project: Path) -> None:
+    def __init__(self, runner: ProcessRunner, npm: Ecosystem, cwd: Path) -> None:
         self._runner = runner
         self._npm = npm
-        self._project = project
+        self._cwd = cwd
 
     @property
     def tools(self) -> frozenset[str]:
@@ -70,28 +90,43 @@ class NpmResolver:
 
     def resolve(self, request: InstallRequest, requirements: Sequence[Requirement]) -> Resolution:
         del requirements  # npm reads the project's own files from the copy
-        command = self._prepare(request.tool)
-        if isinstance(command, Resolution):
-            return command
+        prepared = self._prepare(request.tool)
+        if isinstance(prepared, Resolution):
+            return prepared
+        command, root = prepared
         refs, direct = split(request.requirements, self._npm.id)
-        with tempfile.TemporaryDirectory(prefix="slopguard-npm-") as work:
-            if request.optional_manifests and not copy_project(self._project, Path(work)):
+        with tempfile.TemporaryDirectory(prefix="slopguard-npm-") as temp:
+            work, cache = Path(temp) / "project", Path(temp) / "cache"
+            work.mkdir()
+            local = self._copy(request, root, work)
+            if local is None:
                 reason = "npm: the project could not be copied"
                 return unresolved_all("npm", self._npm.id, refs, reason, direct)
-            step = _NpmStep(self._runner, self._npm, tuple(command), Path(work))
-            return attempts(step, refs, direct)
+            step = _NpmStep(self._runner, self._npm, tuple(command), work, cache)
+            return attempts(step, refs, [*direct, *local])
 
-    def _prepare(self, tool: str) -> list[str] | Resolution:
-        """Return the npm command line to use, or why resolution is skipped."""
+    def _copy(self, request: InstallRequest, root: Path, work: Path) -> list[Unresolved] | None:
+        """Copy the project when the install reads it; its local dependencies are unresolved."""
+        if not request.optional_manifests:
+            return []
+        manifests = copy_project(root, work)
+        if manifests is None:
+            return None
+        return [_local(self._npm, n, s) for n, s in local_dependencies(work, manifests)]
+
+    def _prepare(self, tool: str) -> tuple[list[str], Path] | Resolution:
+        """Return the npm command line and project root to use, or why resolution is skipped."""
         command = self._command()
         if command is None:
             return skipped(tool, "npm (or node) is not on PATH")
-        configured = self._configured_sources(command)
-        if configured is None:
+        found = self._configuration(command)
+        if found is None:
             return skipped(tool, "could not read npm's configuration")
-        if configured:
-            return skipped(tool, "npm's configuration sets a registry", configured)
-        return command
+        root, config = found
+        issues = _configured_sources(config)
+        if issues:
+            return skipped(tool, "npm's configuration sets a package source", issues)
+        return command, root
 
     def _command(self) -> list[str] | None:
         npm = self._runner.which("npm")
@@ -101,15 +136,41 @@ class NpmResolver:
         cli = Path(npm).parent / "node_modules" / "npm" / "bin" / "npm-cli.js"
         return [node, str(cli)] if node is not None and cli.is_file() else None
 
-    def _configured_sources(self, command: list[str]) -> list[ParseIssue] | None:
-        result = self._runner.run([*command, "config", "ls", "--json"], self._project, env=_env())
-        config = _json_object(result.stdout)
-        if config is None:
+    def _configuration(self, command: list[str]) -> tuple[Path, dict[str, object]] | None:
+        """Read npm's configuration where npm reads it; a workspace member defers to its root."""
+        root = local_prefix(self._cwd)
+        config = self._config_ls(command, root)
+        if _error(config) == "ENOWORKSPACES":
+            above = workspace_root(root)
+            if above is None:
+                return None
+            root, config = above, self._config_ls(command, above)
+        if config is None or "error" in config:
             return None
-        keys = [k for k in config if k.endswith(":registry")]
-        if str(config.get("registry", PUBLIC_REGISTRY)).rstrip("/") + "/" != PUBLIC_REGISTRY:
-            keys.append("registry")
-        return [source_issue(f"npm configuration sets {key}") for key in sorted(keys)]
+        return root, config
+
+    def _config_ls(self, command: list[str], cwd: Path) -> dict[str, object] | None:
+        result = self._runner.run([*command, "config", "ls", "--json"], cwd, env=_env())
+        return _json_object(result.stdout)
+
+
+def _configured_sources(config: dict[str, object]) -> list[ParseIssue]:
+    """Each package-source setting whose value is not npm's default (npm_config)."""
+    defaults = default_paths(config, os.environ)
+    keys = sorted(k for k, v in config.items() if is_source_setting(k, v, defaults))
+    return [source_issue(f"npm configuration sets {key}") for key in keys]
+
+
+def _local(npm: Ecosystem, name: str, spec: str) -> Unresolved:
+    """Leave a dependency on a local folder or tarball unresolved, like pip's direct ones."""
+    try:
+        target = redact_url(spec.strip())
+        reference = DirectReference(
+            npm.id, DirectKind.PATH, target, Source.MANIFEST, npm.name(name)
+        )
+    except DomainError:
+        reference = project(npm.id)
+    return Unresolved(reference, DIRECT)
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,6 +181,7 @@ class _NpmStep:
     npm: Ecosystem
     command: tuple[str, ...]
     work: Path
+    cache: Path  # fresh and empty: a cache named by the project is never read
     tool: str = "npm"
     without_names: bool = True  # a bare install resolves the copied project
 
@@ -129,10 +191,14 @@ class _NpmStep:
 
     def run(self, refs: Sequence[PackageRef]) -> ProcessResult:
         specs = ["--", *map(_spec, refs)] if refs else []
-        return self.runner.run([*self.command, *FLAGS, *specs], self.work, env=_env())
+        flags = [*FLAGS, "--prefer-online", f"--cache={self.cache}"]
+        return self.runner.run([*self.command, *flags, *specs], self.work, env=_env())
 
     def offline(self, result: ProcessResult) -> bool:
-        return _error_code(result.stdout) in _NETWORK_CODES or network_down(result.stderr)
+        code = _error(_json_object(result.stdout))
+        if code == _CACHE_MISS or _CACHE_MISS in result.stderr:
+            return False
+        return code in _NETWORK_CODES or network_down(result.stderr)
 
     def missing(self, result: ProcessResult, refs: Sequence[PackageRef]) -> list[PackageRef]:
         names = {unquote(n) for n in _NOT_FOUND.findall(result.stdout + result.stderr)}
@@ -142,7 +208,7 @@ class _NpmStep:
         self, result: ProcessResult, refs: Sequence[PackageRef], done: Sequence[Unresolved]
     ) -> Resolution:
         del result
-        entries = _lock_entries(self.work / "package-lock.json")
+        entries = _lock_entries(self.work)
         packages = every(self._entry(k, v) for k, v in entries.items()) if entries else None
         if packages is None:
             reason = "npm: unreadable package-lock.json"
@@ -151,23 +217,50 @@ class _NpmStep:
         return Resolution(ResolutionStatus.RESOLVED, "npm", packages, tuple(done), issues)
 
     def _entry(self, key: str, entry: object) -> ResolvedPackage | None:
-        """Read a lockfile entry; an alias (``npm:real@1``) keeps the real name in ``name``."""
+        """Read a lockfile entry; an alias (``npm:real@1``) keeps the real name in ``name``.
+
+        A registry tarball that is not the entry's own package voids the entry (npm_lock).
+        """
         if not isinstance(entry, dict):
             return None
-        name = entry.get("name", key.rsplit("node_modules/", 1)[-1])
-        return package(self.npm, name, entry.get("version"), entry.get("resolved", ""))
+        name, version = locked_identity(key, entry)
+        resolved = entry.get("resolved", "")
+        if tarball_mismatch(resolved, name, version):
+            return None
+        return package(self.npm, name, version, resolved)
 
 
-def _lock_entries(path: Path) -> dict[str, object] | None:
-    """Return the installed-package entries of a lockfile; None when it is unreadable."""
+def _lock_entries(work: Path) -> dict[str, object] | None:
+    """Return the installed-package entries of a lockfile; None when it is unreadable.
+
+    A link to a folder whose package.json is not in the copy is unreadable too: npm in the
+    copy could not see what the real install would take from that folder.
+    """
     try:
-        lock = _json_object(path.read_text(encoding="utf-8"))
+        lock = _json_object((work / "package-lock.json").read_text(encoding="utf-8"))
     except OSError:
         return None
     entries = lock.get("packages") if lock is not None else None
     if not isinstance(entries, dict):
         return None
+    if not _links_copied(work, entries.values()):
+        return None
     return {k: v for k, v in entries.items() if _is_package(k, v)}
+
+
+def _links_copied(work: Path, entries: Iterable[object]) -> bool:
+    links = [e for e in entries if isinstance(e, dict) and e.get("link") is True]
+    return all(_copied(work, link.get("resolved")) for link in links)
+
+
+def _copied(work: Path, target: object) -> bool:
+    """Whether a link target is a folder inside the copy that holds a copied package.json."""
+    if not isinstance(target, str) or not target or target.startswith(("/", "\\")):
+        return False
+    parts = target.replace("\\", "/").split("/")
+    if ".." in parts or ":" in target:
+        return False
+    return (work / target / "package.json").is_file()
 
 
 def _is_package(key: str, entry: object) -> bool:
@@ -198,8 +291,9 @@ def _spec(ref: PackageRef) -> str:
     return f"{ref.name.value}@{ref.spec.text}" if ref.spec else ref.name.value
 
 
-def _error_code(stdout: str) -> str:
-    error = (_json_object(stdout) or {}).get("error")
+def _error(output: Mapping[str, object] | None) -> str:
+    """Return the ``error.code`` of npm's ``--json`` output, or ''."""
+    error = (output or {}).get("error")
     code = error.get("code") if isinstance(error, Mapping) else None
     return code if isinstance(code, str) else ""
 

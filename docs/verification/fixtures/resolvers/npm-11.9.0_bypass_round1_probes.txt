@@ -1,0 +1,99 @@
+# npm 11.9.0 (node 24.14.0) offline probes for bypass review round 1, 2026-12-17.
+# Every probe ran in a new temp directory with only zz-slopguard-probe-* names and --offline.
+# Nothing was installed. The user name is replaced by <user>, temp paths by <tmp>.
+
+## P1. npm config ls --json in a plain project subfolder (npm defaults; selected keys)
+registry = "https://registry.npmjs.org/"
+proxy = null
+https-proxy = null
+http-proxy = "<absent>"
+noproxy = [""]
+strict-ssl = true
+ca = null
+cafile = null
+cert = null
+key = null
+userconfig = "C:\\Users\\<user>\\.npmrc"
+globalconfig = "C:\\Users\\<user>\\AppData\\Roaming\\npm\\etc\\npmrc"
+cache = "C:\\Users\\<user>\\AppData\\Local\\npm-cache"
+offline = true   (this probe passed --offline)
+prefer-offline = false
+prefer-online = false
+prefix = "C:\\Users\\<user>\\AppData\\Roaming\\npm"
+
+## P2. npm config ls --json inside a workspace member (root package.json has workspaces ["packages/*"])
+$ cd ws/packages/zz-slopguard-probe-m/sub && npm config ls --json --offline; echo exit=$?
+{
+  "error": {
+    "code": "ENOWORKSPACES",
+    "summary": "This command does not support workspaces.",
+    "detail": ""
+  }
+}
+exit=1
+$ npm prefix --offline
+<tmp>\ws
+$ cd ws && npm config ls --json --offline  (registry, workspace)
+registry = https://registry.npmjs.org/ | workspace = []
+
+## P3. project .npmrc 'prefix=./zz-p', zz-p/etc/npmrc 'registry=https://zz-slopguard-probe.invalid/'
+$ npm config get registry globalconfig prefix --offline
+npm error config prefix cannot be changed from project config: <tmp>\pfx\.npmrc.
+registry=https://zz-slopguard-probe.invalid/
+globalconfig=<tmp>\pfx\zz-p\etc\npmrc
+prefix=<tmp>\pfx\zz-p
+
+## P4. throwaway flags: project .npmrc 'cache=./zz-project-cache' and 'offline=true', dependency zz-slopguard-probe-dep
+$ npm install --package-lock-only --ignore-scripts --no-audit --no-fund --allow-git=none --json --prefer-online --cache=<tmp>/cache; echo exit
+{
+  "error": {
+    "code": "ENOTCACHED",
+    "summary": "request to https://registry.npmjs.org/zz-slopguard-probe-dep failed: cache mode is 'only-if-cached' but no cached response is available.",
+    "detail": ""
+  }
+}
+exit=1
+$ ls <tmp>  ->  cache project    (no zz-project-cache folder was created)
+$ ls <tmp>/project  ->  err.txt out.json package.json 
+$ npm config get cache offline --cache=<tmp>/cache
+cache=<tmp>\throwaway\cache
+offline=true
+
+## P5. npm run of a script printing npm_config_* (no .npmrc anywhere in the project; --offline)
+npm_config_cache=C:\Users\<user>\AppData\Local\npm-cache
+npm_config_global_prefix=C:\Users\<user>\AppData\Roaming\npm
+npm_config_globalconfig=C:\Users\<user>\AppData\Roaming\npm\etc\npmrc
+npm_config_init_module=C:\Users\<user>\.npm-init.js
+npm_config_local_prefix=<tmp>\envs
+npm_config_node_gyp=C:\Program Files\nodejs\node_modules\npm\node_modules\node-gyp\bin\node-gyp.js
+npm_config_noproxy=
+npm_config_npm_version=11.9.0
+npm_config_offline=true
+npm_config_prefix=C:\Users\<user>\AppData\Roaming\npm
+npm_config_user_agent=npm/11.9.0 node/v24.14.0 win32 x64 workspaces/false
+npm_config_userconfig=C:\Users\<user>\.npmrc
+
+## P6. npm-package-arg 13.0.2 (npm's bundled copy) on the specs of test_bypass_round1_npm.py, where = C:/zz
+$ node npa6.js   (require('<npm>/node_modules/npm-package-arg'); print type, name, alias target or error code)
+"react@evil.example:attacker/repo" -> git  
+"react@git@github.com:attacker/repo" -> git  
+"react@vendor.tar" -> file react 
+"react@C:/zz/evil" -> directory react 
+"react@sub/dir/evil" -> directory react 
+"react@..\\zz\\evil" -> directory react 
+"react@ssh:host/x" -> error EUNSUPPORTEDPROTOCOL
+"react@1:evil" -> error EINVALIDTAGNAME
+"react@1.0.0:evil" -> git  
+"react@%65vil" -> error EINVALIDTAGNAME
+"react@a#b" -> error EINVALIDTAGNAME
+"x@npm:./y" -> error aliases only work for registry deps
+"react@^18" -> range react 
+"react@latest" -> tag react 
+"react@>= 1.2.3 < 2" -> range react 
+"react@1.2 - 2.0.0" -> range react 
+"react@~1.2.3-beta.1+b || 2.x" -> range react 
+"alias@NPM:@s/real@next" -> alias alias alias of @s/real
+"@bad scope/x" -> directory  
+"~foo" -> range ~foo 
+"a b" -> error EINVALIDTAGNAME
+"react@link:../evil" -> error EUNSUPPORTEDPROTOCOL
