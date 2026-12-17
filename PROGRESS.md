@@ -308,12 +308,12 @@ Independent bypass-hunting rounds by subagents that had not seen the build's rea
   - uv settings that change resolution, builds or fetches are unchecked;
   - `UV_NO_BINARY*` is unchecked;
   - direct references stay unresolved when resolution is skipped.
-- **Re-check 2:** a second independent re-check found 5 variants still open, fixed in 0af4fa5:
+- **Re-check 2:** a second independent re-check found 5 variants still open, fixed in fd39e18:
   - a lockfile `version` that is a path or git spec with no `resolved`;
   - a `[.]` workspace glob (a regression of re-check 1);
   - `UV_WORKING_DIR`, `UV_PROJECT`, `UV_CONFIG_FILE` and `--config-file`;
   - `$XDG_CONFIG_DIRS/uv/uv.toml`.
-- **Found by the main session, not by a round:** on Windows the wrapper handed `npm.cmd` and other batch installers to cmd.exe, which ran a second command from an argument such as `--cache=x&cmd` (c67370a). npm/npx now run through node and `npm-cli.js`; other batch files are refused when an argument holds a cmd metacharacter (docs/verification/windows-handover.md).
+- **Found by the main session, not by a round:** on Windows the wrapper handed `npm.cmd` and other batch installers to cmd.exe, which ran a second command from an argument such as `--cache=x&cmd` (4070ae4). npm/npx now run through node and `npm-cli.js`; other batch files are refused when an argument holds a cmd metacharacter (docs/verification/windows-handover.md).
 - Tests: `test_bypass_round1_npm.py`, `test_bypass_round1_pip.py`, `test_bypass_round1b_npm.py`, `test_bypass_round1b_pip.py`, `test_bypass_round1c.py`, `test_handover.py`. ADR 0008 amendment 3 (with re-check sections). Facts: BN1–BN22 (resolvers.md); BR1–BR17 and BO1–BO2 (option-tables.md); RS41–RS46.
 
 **R3 in round 1:** the R3 bypass hunter was stopped by the model provider's safety filter (cyber classifier) before it reported. Its work was not done by hand. One retry, framed as a conformance review of the code against ADR 0010's stated guarantees, completed and found six gaps (see below).
