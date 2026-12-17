@@ -18,6 +18,7 @@ import tomllib
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 
+from slopguard.adapters.commands.uv_settings import uv_settings_kind
 from slopguard.adapters.parsing.npm_config import (
     default_paths,
     env_settings,
@@ -50,7 +51,8 @@ _UV_ENV = (
     "uv_index_url", "uv_extra_index_url", "uv_default_index", "uv_index", "uv_find_links",
     "uv_config_file", "uv_override", "uv_torch_backend", "uv_insecure_host",
 )  # fmt: skip
-_UV_EXTRA_ENV = ("uv_constraint", "uv_build_constraint")  # files the fast check does not read
+# Files the fast check does not read, and forced source builds (uv add --help; re-check item 3).
+_UV_EXTRA_ENV = ("uv_constraint", "uv_build_constraint", "uv_no_binary", "uv_no_binary_package")
 EXTRA_REQUIREMENTS = "adds requirements the command line does not show"
 NOT_FOLLOWED = "makes the tool read, build or run something the fast check does not follow"
 UNREADABLE_CONFIG = "config file the tool would read could not be read the same way"
@@ -197,14 +199,20 @@ def _urls(table: object) -> Iterator[str]:
 
 
 def _uv_redirects(path: Path, text: str) -> IssueKind | None:
-    """uv.toml settings are top level; pyproject.toml ones live under ``[tool.uv]``."""
+    """uv.toml settings are top level; pyproject.toml ones live under ``[tool.uv]``.
+
+    Settings the resolver does not see (adapters.commands.uv_settings) come first.
+    """
     try:
         data = tomllib.loads(text)
     except (tomllib.TOMLDecodeError, RecursionError):
         return IssueKind.UNCHECKED
     tool = data.get("tool")
     table = data if path.name == "uv.toml" else tool.get("uv") if isinstance(tool, dict) else None
-    return None if all(_is_default(url) for url in _urls(table)) else IssueKind.SOURCE
+    settings = uv_settings_kind(table)
+    if settings is IssueKind.UNCHECKED:
+        return settings
+    return settings if all(_is_default(url) for url in _urls(table)) else IssueKind.SOURCE
 
 
 _FILE_MESSAGES = {
