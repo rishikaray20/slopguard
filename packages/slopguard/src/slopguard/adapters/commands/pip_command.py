@@ -117,6 +117,12 @@ def _requirement_files(tool: str, paths: Sequence[str]) -> tuple[str, ...]:
     return tuple(p for p in paths if not _UV_OWN_FORMAT.search(PurePath(p).name))
 
 
+def _resolver_options(parsed: Sequence[ParsedArgs]) -> tuple[str, ...]:
+    """Options that change what the tool resolves, as ``--name`` or ``--name=value``."""
+    found = (o for p in parsed for o in p.occurrences if o.spec.role is Role.RESOLUTION)
+    return tuple(o.typed if o.value is None else f"{o.typed}={o.value}" for o in found)
+
+
 class PipCommandParser:
     """Implements InstallCommandParser for pip-compatible installers."""
 
@@ -161,6 +167,7 @@ class PipCommandParser:
             constraint_files=_values(every, Role.CONSTRAINTS),
             requirement_files=_requirement_files(tool, files),
             build_constraint_files=_values(every, Role.BUILD_CONSTRAINTS),
+            resolver_options=_resolver_options(every),
         )
 
 

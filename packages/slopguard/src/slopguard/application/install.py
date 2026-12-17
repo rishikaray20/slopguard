@@ -41,13 +41,21 @@ class InstallResolution:
         request: InstallRequest,
         requirements: Mapping[Requirement, Sequence[Location]],
         issues: Sequence[ParseIssue],
+        wanted: Sequence[Requirement] | None = None,
     ) -> ResolvedInstall:
+        """Resolve ``wanted`` (the requirements as written: pins, extras, markers).
+
+        ``requirements`` are the same, merged by package for assessment; they stand in for
+        ``wanted`` when it is not given. Conflicting specs make the tool fail, which leaves
+        them unresolved (fail closed).
+        """
         resolver = self._resolvers.get(request.tool)
         if resolver is None:
             return ResolvedInstall(requirements, notice=f"no resolver for {request.tool} yet")
         if any(i.kind is IssueKind.SOURCE for i in issues):
             return ResolvedInstall(requirements, notice=SOURCE_NOTICE)
-        return merge(requirements, resolver.resolve(request, list(requirements)))
+        asked = list(requirements) if wanted is None else list(wanted)
+        return merge(requirements, resolver.resolve(request, asked))
 
 
 def merge(

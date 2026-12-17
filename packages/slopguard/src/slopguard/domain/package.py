@@ -49,11 +49,23 @@ class VersionSpec:
 
 @dataclass(frozen=True, slots=True, order=True)
 class PackageRef:
-    """A registry package requested by name."""
+    """A registry package requested by name.
+
+    ``extras`` and ``marker`` keep the rest of a PEP 508 requirement as written, so a resolver
+    can be asked for exactly what the install asked for (``name[extra]>=1; marker``).
+    """
 
     name: PackageName
     spec: VersionSpec | None
     source: Source
+    extras: tuple[str, ...] = ()
+    marker: str | None = None
+
+    def __post_init__(self) -> None:
+        detail = [*self.extras, self.marker or ""]
+        if any(len(part) > MAX_SPEC_LENGTH or has_unsafe_characters(part) for part in detail):
+            msg = "extras and markers must be under 256 characters, without control characters"
+            raise DomainError(msg)
 
     @property
     def ecosystem(self) -> EcosystemId:

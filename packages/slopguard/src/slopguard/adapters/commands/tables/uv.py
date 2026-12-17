@@ -48,12 +48,12 @@ SHARED = specs(
     -U --upgrade              : flag
     -P --upgrade-package      : value
     --upgrade-group           : value
-    --resolution              : value
-    --prerelease              : value
-    --prerelease-package      : value
+    --resolution              : value resolution
+    --prerelease              : value resolution
+    --prerelease-package      : value resolution
     --fork-strategy           : value
-    --exclude-newer           : value
-    --exclude-newer-package   : value
+    --exclude-newer           : value resolution
+    --exclude-newer-package   : value resolution
     --no-sources              : flag
     --no-sources-package      : value
     --reinstall --force-reinstall : flag
@@ -95,8 +95,8 @@ PIP_INSTALL_ONLY = specs(
     --prefix                  : target
     --no-binary               : value source-build
     --only-binary             : value
-    --python-version          : value
-    --python-platform         : value
+    --python-version          : value resolution
+    --python-platform         : value resolution
     --exact                   : flag
     --strict                  : flag
     --dry-run                 : flag
@@ -156,7 +156,8 @@ HIDDEN = specs(
 )
 SHARED_HIDDEN = specs(
     """
-    --no-upgrade --no-reinstall --pre --build-isolation : flag
+    --no-upgrade --no-reinstall --build-isolation : flag
+    --pre                     : flag resolution
     --no-compile-bytecode --no-compile --no-refresh : flag
     """
 )

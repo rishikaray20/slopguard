@@ -62,7 +62,8 @@ class InstallRequest:
     every ``-r`` file that way); the others by their name. ``optional_manifests`` are read
     only if present (``package.json`` and the lockfile for a bare ``npm install``).
     ``constraint_files`` (``-c``) and ``build_constraint_files`` add no names but are read for
-    options they may carry.
+    options they may carry; constraint files and ``resolver_options`` (``--pre``,
+    ``--python-version``...) also change what the tool resolves, so resolver mode passes them on.
     """
 
     tool: str
@@ -74,6 +75,7 @@ class InstallRequest:
     constraint_files: tuple[str, ...] = field(default=())
     requirement_files: tuple[str, ...] = field(default=())
     build_constraint_files: tuple[str, ...] = field(default=())
+    resolver_options: tuple[str, ...] = field(default=())
 
 
 class InstallCommandParser(Protocol):

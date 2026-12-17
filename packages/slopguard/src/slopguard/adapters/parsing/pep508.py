@@ -53,7 +53,8 @@ def _from_pep508(parsed: Pep508, source: Source, ecosystem: Ecosystem) -> Requir
         kind = DirectKind.VCS if parsed.url.lower().startswith(VCS_PREFIXES) else DirectKind.URL
         return DirectReference(ecosystem.id, kind, redact_url(parsed.url), source, name)
     spec = VersionSpec(str(parsed.specifier)) if parsed.specifier else None
-    return PackageRef(name, spec, source)
+    marker = str(parsed.marker) if parsed.marker else None
+    return PackageRef(name, spec, source, tuple(sorted(parsed.extras)), marker)
 
 
 def parse_requirement(

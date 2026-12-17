@@ -1,12 +1,15 @@
 """pip resolver: ``pip install --dry-run --report -`` with wheels only (resolvers.md).
 
-Only registry names are passed (never the user's requirement files, which may re-enable
-sdists: RS13), with ``--only-binary :all:`` so no build backend runs for index packages (RS6)
-and ``--ignore-installed`` so the whole set is reported (RS1). Direct references are never
-resolved: pip would build them even with ``--only-binary`` (RS7, RS8). A non-default index,
-proxy or CA bundle in pip's own configuration (``pip config list``, RS16) skips resolution,
-because wheels from other indexes may carry direct-URL dependencies that pip would build (RS9);
-a setting that makes pip read or build more than the command shows stops the install.
+Only registry requirements are passed, as written (pins, extras, markers), never the user's
+requirement files, which may re-enable sdists (RS13); with ``--only-binary :all:`` so no build
+backend runs for index packages (RS6) and ``--ignore-installed`` so the whole set is reported
+(RS1). Options that change the resolution (``--pre``, ``--python-version``...) and ``-c``
+constraint files, already checked for option lines, are passed on (bypass review R2-r1-6).
+Direct references are never resolved: pip would build them even with ``--only-binary`` (RS7,
+RS8). A non-default index, proxy or CA bundle in pip's own configuration (``pip config list``,
+RS16) skips resolution, because wheels from other indexes may carry direct-URL dependencies
+that pip would build (RS9); a setting that makes pip read or build more than the command shows
+stops the install.
 """
 
 import json
@@ -20,9 +23,10 @@ from slopguard.adapters.resolvers.common import (
     attempts,
     every,
     foreign,
+    forwarded,
     network_down,
     package,
-    python_spec,
+    python_specs,
     skipped,
     source_issue,
     split,
@@ -81,8 +85,10 @@ class PipResolver:
         if configured:
             return skipped(request.tool, "pip's configuration sets a package source", configured)
         refs, direct = split(requirements, self._pypi.id)
+        options = forwarded(request, "--constraint")
         with tempfile.TemporaryDirectory(prefix="slopguard-pip-") as work:
-            return attempts(_PipStep(self._runner, self._pypi, program, Path(work)), refs, direct)
+            step = _PipStep(self._runner, self._pypi, program, Path(work), options)
+            return attempts(step, refs, direct)
 
     def _configured(self, program: str) -> list[ParseIssue]:
         with tempfile.TemporaryDirectory(prefix="slopguard-pip-") as work:
@@ -104,6 +110,7 @@ class _PipStep:
     pypi: Ecosystem
     program: str
     work: Path
+    options: tuple[str, ...] = ()
     tool: str = "pip"
     without_names: bool = False
 
@@ -112,7 +119,8 @@ class _PipStep:
         return self.pypi.id
 
     def run(self, refs: Sequence[PackageRef]) -> ProcessResult:
-        return self.runner.run([self.program, *FLAGS, "--", *map(python_spec, refs)], self.work)
+        argv = [self.program, *FLAGS, *self.options, "--", *python_specs(refs)]
+        return self.runner.run(argv, self.work)
 
     def offline(self, result: ProcessResult) -> bool:
         return network_down(result.stderr)

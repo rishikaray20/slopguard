@@ -1,4 +1,4 @@
-"""Bypass review round 1, pip and uv: R1-r1-2, R1-r1-3, R1-r1-5 (pip), R1-r1-6, R2-r1-6.
+"""Bypass review round 1, pip and uv: R1-r1-2, R1-r1-3, R1-r1-5 (pip), R1-r1-6, R2-r1-1/6.
 
 Each test reproduces a confirmed bypass from the review (exact input from the finding) and
 checks the fail-closed outcome decided for it (ADR 0008 amendment 3). Real resolvers run on a
@@ -11,21 +11,28 @@ from pathlib import Path
 
 import pytest
 from check_world import fake_open_check_service
-from resolver_support import FakeRunner, ok
+from hypothesis import given
+from hypothesis import strategies as st
+from resolver_support import FakeRunner, failed, ok
 
 import slopguard.bootstrap.cli as composition
 from slopguard.adapters.commands.index_config import index_overrides
 from slopguard.adapters.commands.pip_command import PipCommandParser
+from slopguard.adapters.parsing.pep508 import parse_requirement
+from slopguard.adapters.parsing.requirement_codec import decode_requirement, encode_requirement
+from slopguard.adapters.resolvers.common import python_spec
 from slopguard.adapters.resolvers.pip import PipResolver
+from slopguard.adapters.resolvers.uv import UvResolver
 from slopguard.application.install import InstallResolution
 from slopguard.bootstrap import resolving
 from slopguard.domain.ecosystem import PyPIEcosystem
+from slopguard.domain.package import PackageRef, Source
 from slopguard.interfaces import cli
 from slopguard.ports.parsing import InstallRequest, IssueKind
 from slopguard.ports.resolving import DependencyResolver
 
 PY = PyPIEcosystem()
-PIP = {"pip": "/bin/pip"}
+PIP, UV = {"pip": "/bin/pip"}, {"uv": "/bin/uv"}
 
 
 def _report(*names: str) -> str:
@@ -61,6 +68,12 @@ def _use(monkeypatch: pytest.MonkeyPatch, resolver: DependencyResolver) -> None:
 def _pip(monkeypatch: pytest.MonkeyPatch, *replies: str) -> FakeRunner:
     runner = FakeRunner([ok(), *(ok(r) for r in replies)], PIP)
     _use(monkeypatch, PipResolver(runner, PY))
+    return runner
+
+
+def _uv(monkeypatch: pytest.MonkeyPatch, stdout: str) -> FakeRunner:
+    runner = FakeRunner([ok(stdout)], UV)
+    _use(monkeypatch, UvResolver(runner, PY))
     return runner
 
 
@@ -267,7 +280,113 @@ def test_r1_r1_6_build_constraint_from_env_or_config_is_unchecked(tmp_path: Path
     assert [i.kind for i in by_uv] == [IssueKind.UNCHECKED]
 
 
-# R2-r1-6 (part): forced source builds are refused.
+# R2-r1-1: the resolver gets the requirements as written (pins, ranges, extras, markers).
+
+
+def test_r2_r1_1_a_pin_on_the_command_line_reaches_pip(
+    monkeypatch: pytest.MonkeyPatch, wrapper: list[list[str]]
+) -> None:
+    runner = _pip(monkeypatch, _report("requests"))
+    cli.main(["pip", "install", "requests==1.0"])
+    assert _dry_runs(runner)[0][-2:] == ["--", "requests==1.0"]
+    assert len(wrapper) == 1
+
+
+def test_r2_r1_1_pins_extras_and_markers_in_a_requirements_file_reach_pip(
+    monkeypatch: pytest.MonkeyPatch, wrapper: list[list[str]]
+) -> None:
+    Path("requirements.txt").write_text(
+        'requests[socks]>=2,<3 ; python_version >= "3.8"\nnumpy==2.0\n', encoding="utf-8"
+    )
+    runner = _pip(monkeypatch, _report("requests", "numpy"))
+    cli.main(["pip", "install", "-r", "requirements.txt"])
+    tail = _dry_runs(runner)[0]
+    assert tail[tail.index("--") + 1 :] == [
+        'requests[socks]<3,>=2; python_version >= "3.8"',
+        "numpy==2.0",
+    ]
+    assert len(wrapper) == 1
+
+
+def test_r2_r1_1_conflicting_specs_both_reach_pip_and_its_failure_blocks(
+    monkeypatch: pytest.MonkeyPatch, wrapper: list[list[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    Path("requirements.txt").write_text("requests==2.0\n", encoding="utf-8")
+    impossible = "ERROR: ResolutionImpossible: conflicting dependencies\n"
+    runner = FakeRunner([ok(), failed(impossible)], PIP)
+    _use(monkeypatch, PipResolver(runner, PY))
+    argv = ["pip", "install", "requests==1.0", "-r", "requirements.txt"]
+    assert cli.main(argv) == cli.BLOCK
+    tail = _dry_runs(runner)[0]
+    assert sorted(tail[tail.index("--") + 1 :]) == ["requests==1.0", "requests==2.0"]
+    assert "ResolutionImpossible" in capsys.readouterr().err
+    assert wrapper == []
+
+
+def test_r2_r1_1_a_pin_reaches_uv(
+    monkeypatch: pytest.MonkeyPatch, wrapper: list[list[str]]
+) -> None:
+    runner = _uv(monkeypatch, "requests==1.0\n")
+    cli.main(["uv", "pip", "install", "requests==1.0"])
+    assert runner.calls[0][2] == "requests==1.0\n"
+    assert len(wrapper) == 1
+
+
+names = st.from_regex(r"\A[A-Za-z0-9](?:[A-Za-z0-9._-]{0,30}[A-Za-z0-9])?\Z")
+extras = st.lists(st.sampled_from(["socks", "test", "dev-tools", "all"]), unique=True, max_size=3)
+markers = st.sampled_from(
+    ["", 'python_version >= "3.8"', 'sys_platform == "win32" and implementation_name != "pypy"']
+)
+specifiers = st.sampled_from(["", "==1.0", ">=2,<3", "~=1.4.2", "!=0.9"])
+
+
+@given(names, extras, specifiers, markers)
+def test_r2_r1_1_a_requirement_reaches_the_resolver_as_written(
+    name: str, wanted: list[str], spec: str, marker: str
+) -> None:
+    """Property: pins, extras and markers survive parsing, the resolver's text and the codec."""
+    text = name + (f"[{','.join(wanted)}]" if wanted else "") + spec
+    text += f"; {marker}" if marker else ""
+    parsed = parse_requirement(text, Source.MANIFEST, PY)
+    assert isinstance(parsed, PackageRef)
+    assert parse_requirement(python_spec(parsed), Source.MANIFEST, PY) == parsed
+    assert decode_requirement(encode_requirement(parsed)) == parsed
+    assert sorted(parsed.extras) == sorted(wanted)
+    assert (parsed.spec is not None) == bool(spec)
+    assert (parsed.marker is not None) == bool(marker)
+
+
+# R2-r1-6: resolution-affecting options reach the resolver; forced source builds are refused.
+
+
+def test_r2_r1_6_pre_reaches_pip(monkeypatch: pytest.MonkeyPatch, wrapper: list[list[str]]) -> None:
+    runner = _pip(monkeypatch, _report("requests"))
+    cli.main(["pip", "install", "--pre", "requests"])
+    argv = _dry_runs(runner)[0]
+    assert "--pre" in argv[: argv.index("--")]
+    assert len(wrapper) == 1
+
+
+def test_r2_r1_6_a_constraint_file_reaches_pip(
+    monkeypatch: pytest.MonkeyPatch, wrapper: list[list[str]], tmp_path: Path
+) -> None:
+    Path("c.txt").write_text("requests==1.0\n", encoding="utf-8")
+    runner = _pip(monkeypatch, _report("requests"))
+    cli.main(["pip", "install", "requests", "-c", "c.txt"])
+    argv = _dry_runs(runner)[0]
+    assert f"--constraint={tmp_path / 'c.txt'}" in argv[: argv.index("--")]
+    assert len(wrapper) == 1
+
+
+def test_r2_r1_6_prerelease_and_constraints_reach_uv(
+    monkeypatch: pytest.MonkeyPatch, wrapper: list[list[str]], tmp_path: Path
+) -> None:
+    Path("c.txt").write_text("requests==1.0\n", encoding="utf-8")
+    runner = _uv(monkeypatch, "requests==1.0\n")
+    cli.main(["uv", "pip", "install", "--prerelease", "allow", "-c", "c.txt", "requests"])
+    argv = runner.calls[0][0]
+    assert argv[-3:] == ["--prerelease=allow", f"--constraints={tmp_path / 'c.txt'}", "-"]
+    assert len(wrapper) == 1
 
 
 @pytest.mark.parametrize(

@@ -49,13 +49,15 @@ def line_of(text: str, needle: str) -> int:
 
 @dataclass
 class Collected:
-    """Requirements merged by package, with where each was found."""
+    """Requirements merged by package for assessment, and every one as written for a resolver."""
 
     by_requirement: dict[Requirement, list[Location]] = field(default_factory=dict)
     issues: list[ParseIssue] = field(default_factory=list)
+    originals: list[Requirement] = field(default_factory=list)
 
     def add(self, requirement: Requirement, location: Location) -> None:
         self.by_requirement.setdefault(key_of(requirement), []).append(location)
+        self.originals.append(requirement)
 
     def read(self, path: str, text: str, parser: ManifestParser) -> None:
         parsed = parser.parse(path, text)
@@ -63,6 +65,11 @@ class Collected:
         for requirement in parsed.requirements:
             needle = requirement.name.value if requirement.name else path
             self.add(requirement, Location(path, line_of(text, needle)))
+
+    @property
+    def wanted(self) -> tuple[Requirement, ...]:
+        """Every requirement with its spec, extras and marker, duplicates dropped (in order)."""
+        return tuple(dict.fromkeys(self.originals))
 
 
 def key_of(requirement: Requirement) -> Requirement:

@@ -11,8 +11,9 @@ union is safe for every listed version: a prefix unique in the union names the s
 that version or none at all (pip then errors), and a prefix ambiguous in the union is refused.
 The general options are accepted before and after the verb.
 
-Role ``source-build`` marks ``--no-binary``, which makes pip build sdists (and fetch their
-build backends) where resolver mode only resolves wheels.
+Role ``resolution`` marks options that change which versions pip picks: resolver mode passes
+them on to its own dry run. ``source-build`` marks ``--no-binary``, which makes pip build
+sdists (and fetch their build backends) where resolver mode only resolves wheels.
 """
 
 from slopguard.adapters.commands.options import (
@@ -63,14 +64,14 @@ INSTALL_ONLY = specs(
     -c --constraint           : value constraints
     --build-constraint        : value build-constraints  # read like -c (R1-r1-6)
     --no-deps --no-dependencies : flag
-    --pre                     : flag
+    --pre                     : flag resolution
     -e --editable             : value editable
     --dry-run                 : flag
     -t --target               : target
-    --platform                : value
-    --python-version          : value
-    --implementation          : value
-    --abi                     : value
+    --platform                : value resolution
+    --python-version          : value resolution
+    --implementation          : value resolution
+    --abi                     : value resolution
     --user                    : target-flag
     --root                    : target
     --prefix                  : target
@@ -79,7 +80,7 @@ INSTALL_ONLY = specs(
     --upgrade-strategy        : value
     --force-reinstall         : flag
     -I --ignore-installed     : flag
-    --ignore-requires-python  : flag
+    --ignore-requires-python  : flag resolution
     --no-build-isolation      : flag
     --check-build-dependencies : flag
     --break-system-packages   : flag
@@ -105,10 +106,10 @@ INSTALL_ONLY = specs(
     --requirements-from-script : value input  # PEP 723 inline metadata, not read here
     --only-deps               : flag
     --no-require-hashes       : flag
-    --all-releases            : value
-    --only-final              : value
+    --all-releases            : value resolution
+    --only-final              : value resolution
     --refresh-package         : value
-    --uploaded-prior-to       : value
+    --uploaded-prior-to       : value resolution
     """
 )
 

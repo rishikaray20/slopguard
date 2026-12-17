@@ -16,7 +16,7 @@ from slopguard.adapters.resolvers.npm import NpmResolver
 from slopguard.adapters.resolvers.pip import PipResolver
 from slopguard.adapters.resolvers.uv import UvResolver
 from slopguard.domain.ecosystem import NpmEcosystem, PyPIEcosystem
-from slopguard.domain.package import PackageRef, Source
+from slopguard.domain.package import PackageRef, Source, VersionSpec
 from slopguard.ports.parsing import InstallRequest
 from slopguard.ports.resolving import (
     DependencyResolver,
@@ -83,3 +83,21 @@ def test_a_missing_tool_skips_with_a_notice(tool: str, tmp_path: Path) -> None:
     resolution = resolver.resolve(request, request.requirements)
     assert resolution.status is ResolutionStatus.SKIPPED
     assert resolution.notice
+
+
+@pytest.mark.parametrize("tool", ["pip", "uv"])
+def test_python_resolvers_resolve_what_the_install_asks_for(tool: str, tmp_path: Path) -> None:
+    """Bypass review R2-r1-1/6: the spec as written, resolution options and -c files go on."""
+    runner = FakeRunner([*PREAMBLE[tool], failed("stop")], programs(tmp_path))
+    resolver, _ = BUILDS[tool](runner, tmp_path)
+    marker = 'os_name == "nt"'
+    ref = PackageRef(PY.name("idna"), VersionSpec("==1.0"), Source.MANIFEST, ("all",), marker)
+    request = InstallRequest(
+        tool, PY.id, (), constraint_files=("c.txt",), resolver_options=("--pre",)
+    )
+    resolution = resolver.resolve(request, [ref])
+    argv, _cwd, stdin = runner.calls[-1]
+    assert "--pre" in argv
+    assert any(a.endswith(str(Path("c.txt").absolute())) for a in argv)
+    assert 'idna[all]==1.0; os_name == "nt"' in [*argv, *stdin.splitlines()]
+    assert resolution.unresolved  # the tool failed: nothing is clean

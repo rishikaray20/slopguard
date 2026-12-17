@@ -305,7 +305,7 @@ def _check_install(
         *_constraint_issues(_constraint_files(request)),
         *index_overrides(request.tool),
     ]
-    resolved = _resolve(args, request, collected.by_requirement, issues)
+    resolved = _resolve(args, request, collected, issues)
     issues += resolved.issues
     found = check.Resolved(resolved.transitive, resolved.unresolved)
     return _run(_assess(args, files, resolved.requirements, issues, None, found)), issues
@@ -314,7 +314,7 @@ def _check_install(
 def _resolve(
     args: argparse.Namespace,
     request: "InstallRequest",
-    requirements: "Mapping[Requirement, Sequence[Location]]",
+    collected: "Collected",
     issues: "Sequence[ParseIssue]",
 ) -> "ResolvedInstall":
     """Ask the package manager what it would install (resolver mode), unless that is moot."""
@@ -323,12 +323,14 @@ def _resolve(
     from slopguard.domain.text import sanitize_line  # noqa: PLC0415
     from slopguard.ports.parsing import IssueKind  # noqa: PLC0415
 
+    requirements = collected.by_requirement
     if args.parse_only or any(i.kind is IssueKind.UNCHECKED for i in issues):
         return ResolvedInstall(requirements)  # asked for, or the install stops anyway
     if args.offline:
         resolved = ResolvedInstall(requirements, notice="--offline")
     else:
-        resolved = install_resolution(Path.cwd()).resolve(request, requirements, issues)
+        resolution = install_resolution(Path.cwd())
+        resolved = resolution.resolve(request, requirements, issues, collected.wanted)
     if resolved.notice:
         sys.stderr.write(
             f"slopguard: resolver mode skipped ({sanitize_line(resolved.notice, 160)}); "
