@@ -14,3 +14,15 @@
 | Node / npm | Node v24.14.0, npm 11.9.0 | jscpd can run locally via `npx`. The sandbox never uses the host npm. |
 | Ollama | **Not installed** | Live campaign deferred (DEFERRED.md D3–D5). All agent tests use `FakeAgent`. |
 | Network | pypi.org 200, registry.npmjs.org 200, api.npmjs.org 200, api.osv.dev reachable (405 on GET, POST-only as documented) | §3 verification probes run live and stored as fixtures. |
+
+## Re-check for refinement pass 1 (2026-12-17)
+
+| Item | Observed | Consequence |
+|---|---|---|
+| pip | 25.3 (system Python 3.14.3) | `pip install --help` captured as the option-table fixture (R1); read-only resolver probes (R2). |
+| npm | 11.9.0 (Node v24.14.0) | `npm <verb> --help` and the bundled `docs/content` captured as fixtures (R1); resolver probes in temporary directories only (R2). |
+| uv | 0.13.16, still only on PATH via `%APPDATA%\Python\Python314\Scripts` | Help captured as fixtures (R1). Putting it on PATH stays owner-side (DEFERRED D1). |
+| yarn, pnpm | **Not installed** | Option tables built from the official docs and marked UNVERIFIED; their resolver mode is not built (R2, DEFERRED). |
+| Docker | CLI 28.4.0; the daemon answers `docker info` now (server 28.4.0, linux) | Building the image and the live end-to-end test stay owner-side (DEFERRED D2) as the refinement brief requires; R7 checks the run arguments statically and runs the in-container scripts on the host. |
+| Ollama, TeX, gitleaks, hadolint | **Not installed** | Unchanged: DEFERRED D4, D5, D17, D9, D2b. |
+| Network | pypi.org 200, registry.npmjs.org 200, replicate.npmjs.com 200, api.github.com 200, api.osv.dev reachable | Live read-only probes for R2, R4, R5 and R6 are recorded under `docs/verification/`. |
