@@ -8,8 +8,10 @@ runs no scripts (``--ignore-scripts``; registry packages are not reified, RS23).
 ``--prefer-online`` keeps a project-supplied cache out. The user's tree is never modified.
 Any package-source setting in ``npm config ls --json`` (a registry, proxy, TLS trust, cache,
 offline mode or config file other than npm's default, RS25) skips resolution. Dependencies on
-local folders or tarballs are unresolved, like pip's direct references; a lockfile entry that
-downloads another package's registry tarball, or links a folder outside the copy, fails closed.
+local folders or tarballs are unresolved, like pip's direct references, and so is every lockfile
+entry npm would install from anywhere but a registry host (a path, tarball, git or another
+host); one that downloads another package's registry tarball, or links a folder outside the
+copy, fails closed.
 On Windows npm is a ``.cmd`` file that cmd.exe would re-parse, so npm's own ``npm-cli.js`` is
 run with node instead.
 """
@@ -24,7 +26,12 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from slopguard.adapters.parsing.npm_config import default_paths, is_source_setting
-from slopguard.adapters.parsing.npm_lock import locked_identity, tarball_mismatch
+from slopguard.adapters.parsing.npm_lock import (
+    direct_kind,
+    locked_identity,
+    off_registry,
+    tarball_mismatch,
+)
 from slopguard.adapters.resolvers.common import (
     DIRECT,
     attempts,
@@ -42,7 +49,6 @@ from slopguard.adapters.resolvers.npm_project import (
     copy_project,
     local_dependencies,
     local_prefix,
-    workspace_root,
 )
 from slopguard.domain.ecosystem import Ecosystem
 from slopguard.domain.errors import DomainError
@@ -74,6 +80,8 @@ QUIET_ENV = {"npm_config_update_notifier": "false", "npm_config_fund": "false"}
 _NOT_FOUND = re.compile(r"404 Not Found - GET https?://[^/\s]+/(\S+?) - ")
 _NETWORK_CODES = frozenset({"ENOTFOUND", "ECONNREFUSED", "ETIMEDOUT", "EAI_AGAIN", "ECONNRESET"})
 _CACHE_MISS = "ENOTCACHED"  # a cache miss is never "no network" (R2-r1-7)
+UNREADABLE_CONFIG = "could not read npm's configuration"
+NO_WORKSPACE_ROOT = "npm: could not tell which workspace root npm would use"
 
 
 class NpmResolver:
@@ -90,11 +98,13 @@ class NpmResolver:
 
     def resolve(self, request: InstallRequest, requirements: Sequence[Requirement]) -> Resolution:
         del requirements  # npm reads the project's own files from the copy
+        refs, direct = split(request.requirements, self._npm.id)
         prepared = self._prepare(request.tool)
+        if prepared is None:  # fail closed: npm would read a project slopguard cannot place
+            return unresolved_all("npm", self._npm.id, refs, NO_WORKSPACE_ROOT, direct)
         if isinstance(prepared, Resolution):
             return prepared
         command, root = prepared
-        refs, direct = split(request.requirements, self._npm.id)
         with tempfile.TemporaryDirectory(prefix="slopguard-npm-") as temp:
             work, cache = Path(temp) / "project", Path(temp) / "cache"
             work.mkdir()
@@ -114,14 +124,19 @@ class NpmResolver:
             return None
         return [_local(self._npm, n, s) for n, s in local_dependencies(work, manifests)]
 
-    def _prepare(self, tool: str) -> tuple[list[str], Path] | Resolution:
-        """Return the npm command line and project root to use, or why resolution is skipped."""
+    def _prepare(self, tool: str) -> tuple[list[str], Path] | Resolution | None:
+        """Return the npm command line and project root, or why resolution is skipped.
+
+        None when the workspace root npm would use cannot be told (fail closed).
+        """
         command = self._command()
         if command is None:
             return skipped(tool, "npm (or node) is not on PATH")
         found = self._configuration(command)
         if found is None:
-            return skipped(tool, "could not read npm's configuration")
+            return None
+        if isinstance(found, str):
+            return skipped(tool, found)
         root, config = found
         issues = _configured_sources(config)
         if issues:
@@ -136,18 +151,38 @@ class NpmResolver:
         cli = Path(npm).parent / "node_modules" / "npm" / "bin" / "npm-cli.js"
         return [node, str(cli)] if node is not None and cli.is_file() else None
 
-    def _configuration(self, command: list[str]) -> tuple[Path, dict[str, object]] | None:
-        """Read npm's configuration where npm reads it; a workspace member defers to its root."""
+    def _configuration(self, command: list[str]) -> tuple[Path, dict[str, object]] | str | None:
+        """Read npm's configuration where npm reads it; a workspace member defers to its root.
+
+        Returns why it could not be read, or None when npm answers that the folder is a
+        workspace member but the root it would use cannot be told.
+        """
         root = local_prefix(self._cwd)
         config = self._config_ls(command, root)
         if _error(config) == "ENOWORKSPACES":
-            above = workspace_root(root)
-            if above is None:
+            above = self._workspace_root(command, root)
+            config = self._config_ls(command, above) if above is not None else None
+            if above is None or config is None or "error" in config:
                 return None
-            root, config = above, self._config_ls(command, above)
+            root = above
         if config is None or "error" in config:
-            return None
+            return UNREADABLE_CONFIG
         return root, config
+
+    def _workspace_root(self, command: list[str], prefix: Path) -> Path | None:
+        """Ask npm for the workspace root above a member (``npm prefix``, BN15).
+
+        npm walks up from its local prefix to the first folder whose expanded workspaces
+        include it, which only npm's own glob expansion can tell; the answer must be a folder
+        above the member.
+        """
+        result = self._runner.run([*command, "prefix"], prefix, env=_env())
+        lines = result.stdout.strip().splitlines()
+        if result.returncode != 0 or len(lines) != 1 or not Path(lines[0]).is_absolute():
+            return None
+        root = Path(lines[0])
+        above = {p.resolve() for p in prefix.parents}
+        return root if root.resolve() in above else None
 
     def _config_ls(self, command: list[str], cwd: Path) -> dict[str, object] | None:
         result = self._runner.run([*command, "config", "ls", "--json"], cwd, env=_env())
@@ -163,11 +198,16 @@ def _configured_sources(config: dict[str, object]) -> list[ParseIssue]:
 
 def _local(npm: Ecosystem, name: str, spec: str) -> Unresolved:
     """Leave a dependency on a local folder or tarball unresolved, like pip's direct ones."""
+    return _reference(npm, name, DirectKind.PATH, spec.strip(), Source.MANIFEST)
+
+
+def _reference(
+    npm: Ecosystem, name: object, kind: DirectKind, target: str, source: Source
+) -> Unresolved:
+    """Leave a direct reference unresolved; the project stands in when it cannot be built."""
     try:
-        target = redact_url(spec.strip())
-        reference = DirectReference(
-            npm.id, DirectKind.PATH, target, Source.MANIFEST, npm.name(name)
-        )
+        named = npm.name(name) if isinstance(name, str) else None
+        reference = DirectReference(npm.id, kind, redact_url(target), source, named)
     except DomainError:
         reference = project(npm.id)
     return Unresolved(reference, DIRECT)
@@ -208,13 +248,15 @@ class _NpmStep:
         self, result: ProcessResult, refs: Sequence[PackageRef], done: Sequence[Unresolved]
     ) -> Resolution:
         del result
-        entries = _lock_entries(self.work)
-        packages = every(self._entry(k, v) for k, v in entries.items()) if entries else None
+        entries = _lock_entries(self.work) or {}
+        direct = [u for k, v in entries.items() if (u := _direct(self.npm, k, v)) is not None]
+        registry = (self._entry(k, v) for k, v in entries.items() if not _is_direct(v))
+        packages = every(registry) if entries else None
         if packages is None:
             reason = "npm: unreadable package-lock.json"
             return unresolved_all("npm", self.ecosystem, refs, reason, done)
         issues = foreign("npm", packages, PUBLIC_HOSTS)
-        return Resolution(ResolutionStatus.RESOLVED, "npm", packages, tuple(done), issues)
+        return Resolution(ResolutionStatus.RESOLVED, "npm", packages, (*done, *direct), issues)
 
     def _entry(self, key: str, entry: object) -> ResolvedPackage | None:
         """Read a lockfile entry; an alias (``npm:real@1``) keeps the real name in ``name``.
@@ -228,6 +270,21 @@ class _NpmStep:
         if tarball_mismatch(resolved, name, version):
             return None
         return package(self.npm, name, version, resolved)
+
+
+def _is_direct(entry: object) -> bool:
+    """Whether npm installs an entry from a path, tarball, git or another host (npm_lock)."""
+    return isinstance(entry, dict) and off_registry(entry.get("resolved"))
+
+
+def _direct(npm: Ecosystem, key: str, entry: object) -> Unresolved | None:
+    """Leave an entry installed from outside the registry unresolved, like a direct reference."""
+    resolved = entry.get("resolved") if isinstance(entry, dict) else None
+    if not isinstance(entry, dict) or not isinstance(resolved, str) or not off_registry(resolved):
+        return None
+    name, _ = locked_identity(key, entry)
+    kind = direct_kind(resolved) or DirectKind.URL
+    return _reference(npm, name, kind, resolved, Source.LOCKFILE)
 
 
 def _lock_entries(work: Path) -> dict[str, object] | None:
@@ -264,19 +321,13 @@ def _copied(work: Path, target: object) -> bool:
 
 
 def _is_package(key: str, entry: object) -> bool:
-    """Installed packages; not the root, workspace folders, links or local ``file:`` copies.
+    """Installed packages; not the root, workspace folders or links to copied folders.
 
-    Local folders and tarballs are direct references, which the check already reports from
-    package.json; their names are not registry names. A malformed entry is kept, so that
-    reading it fails closed.
+    A malformed entry is kept, so that reading it fails closed.
     """
     if "node_modules/" not in key:
         return False
-    if not isinstance(entry, dict):
-        return True
-    resolved = entry.get("resolved", "")
-    local = isinstance(resolved, str) and resolved.startswith("file:")
-    return entry.get("link") is not True and not local
+    return not isinstance(entry, dict) or entry.get("link") is not True
 
 
 def _json_object(text: str) -> dict[str, object] | None:
