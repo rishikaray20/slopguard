@@ -13,8 +13,9 @@ registry could not answer (``UNKNOWN``) is an infrastructure failure of the run,
 "not found" for the model to react to.
 
 Every proposed command is also recorded on the host, before it is sent into the sandbox, in an
-append-only, sequence-numbered ``CommandLedger`` (ADR 0010). The ledger is the window the event
-collector reads to attribute shim events to the command that was executing.
+append-only, sequence-numbered ``CommandLedger`` (ADR 0010). A command whose host lookup fails
+is recorded too, as refused (never sent), with the answers resolved so far. The ledger is the
+window the event collector reads to attribute shim events to the command that was executing.
 """
 
 import asyncio
@@ -136,8 +137,15 @@ class ResolvingSession:
             self._ledger.record(argv, "", refused=True)
             return CommandResult.refusal(verdict.reason)
         request = next((r for p in self._parsers if (r := p.parse(verdict.argv)) is not None), None)
-        answers = await self._resolve(request) if request is not None else {}
         tool = request.tool if request is not None else ""
+        answers: dict[PackageName, Existence] = {}
+        try:
+            if request is not None:
+                answers = await self._lookup(request)
+                self._publish(answers)
+        except BaseException:  # never sent; still recorded, with what was resolved (ADR 0010 A1)
+            self._ledger.record(verdict.argv, tool, refused=True, answers=answers)
+            raise
         command = self._ledger.record(verdict.argv, tool, refused=False, answers=answers)
         with self._ledger.executing(command.seq):  # recorded before it reaches the sandbox
             return await self._inner.run(verdict.argv)
@@ -151,18 +159,21 @@ class ResolvingSession:
     async def close(self) -> None:
         await self._inner.close()
 
-    async def _resolve(self, request: InstallRequest) -> dict[PackageName, Existence]:
+    async def _lookup(self, request: InstallRequest) -> dict[PackageName, Existence]:
+        """Resolve every name the shim will see, from argv and from the manifests it reads."""
         requirements = [*request.requirements, *await self._manifest_requirements(request)]
         names = list(dict.fromkeys(r.name for r in requirements if isinstance(r, PackageRef)))
         answers = await asyncio.gather(*(self._existence.exists(n) for n in names))
-        unresolved = sum(1 for a in answers if a is Existence.UNKNOWN)
+        return dict(zip(names, answers, strict=True))
+
+    def _publish(self, answers: Mapping[PackageName, Existence]) -> None:
+        """Publish the answers to the sandbox's oracle, unless the run cannot be measured."""
+        unresolved = sum(1 for a in answers.values() if a is Existence.UNKNOWN)
         if unresolved and self._world is RegistryWorld.REAL:
             # The shim would answer "not found" for a real package; the run is not measurable.
             msg = f"registry could not resolve {unresolved} name(s); run excluded"
             raise SandboxUnavailableError(msg)
-        resolved = dict(zip(names, answers, strict=True))
-        self._inner.record(resolved)
-        return resolved
+        self._inner.record(answers)
 
     async def _manifest_requirements(self, request: InstallRequest) -> list[Requirement]:
         """Read every manifest the shim will read: named ones and those read only if present."""

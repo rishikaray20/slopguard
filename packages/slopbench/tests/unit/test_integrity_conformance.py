@@ -33,10 +33,12 @@ from slopbench.bootstrap.shim import build_fake_sandbox, fake_shim
 from slopbench.domain.experiment import ModeId, RegistryWorld
 from slopbench.domain.integrity import HostCommand, ShimEvent, shim_argv
 from slopbench.domain.observations import InstallOutcome, RunStatus
-from slopbench.ports.sandbox import CommandResult, CommandWindow
+from slopbench.ports.sandbox import CommandResult, CommandWindow, SandboxUnavailableError
 from slopguard.adapters.memory.fakes import FixedClock, InMemoryRegistry
 from slopguard.bootstrap.parsing import install_parsers, manifest_parsers
-from slopguard.domain.registry import PackageHistory
+from slopguard.domain.names import PackageName
+from slopguard.domain.registry import Existence, PackageHistory
+from slopguard.ports.registry import NameExistence, SourceUnavailableError
 
 NOW = datetime(2026, 12, 17, 12, tzinfo=UTC)
 REAL = RegistryWorld.REAL
@@ -198,11 +200,13 @@ def test_gap_2_a_name_the_container_cannot_exec_is_refused_not_direct(
     assert role(unrefused) is not Role.DIRECT
 
 
-async def guarded() -> tuple[ResolvingSession, CommandLedger, FakeSandbox]:
+async def guarded(
+    registry: NameExistence | None = None,
+) -> tuple[ResolvingSession, CommandLedger, FakeSandbox]:
     sandbox = build_fake_sandbox()
     ledger = CommandLedger("run-1")
     inner = await sandbox.open("run-1", REAL, ledger)
-    registry = InMemoryRegistry({REQUESTS: PackageHistory(REQUESTS, (), 1)})
+    registry = registry or InMemoryRegistry({REQUESTS: PackageHistory(REQUESTS, (), 1)})
     parsers, manifests = install_parsers(ECOSYSTEMS), manifest_parsers(ECOSYSTEMS)
     return ResolvingSession(inner, parsers, manifests, registry, REAL, ledger), ledger, sandbox
 
@@ -224,3 +228,43 @@ async def test_gap_2_the_fake_sandbox_executes_names_exactly_like_the_container(
         assert (await inner.run(list(argv))).exit_code == 127
     assert (await inner.install_events()) == ()
     assert (await inner.run(["pip", "install", "requests"])).exit_code != 127
+
+
+# Gap 3: a command whose host lookup failed (UNKNOWN in the real world, a registry error) was
+# never recorded, so host_commands was incomplete.
+
+
+class Unknowable:
+    async def exists(self, name: PackageName) -> Existence:
+        del name
+        return Existence.UNKNOWN
+
+
+class Down:
+    async def exists(self, name: PackageName) -> Existence:
+        raise SourceUnavailableError(name.value)
+
+
+async def test_gap_3_a_command_whose_names_cannot_be_resolved_is_still_recorded() -> None:
+    session, ledger, sandbox = await guarded(Unknowable())
+    with pytest.raises(SandboxUnavailableError):
+        await session.run(["pip", "install", "requests"])
+    (command,) = ledger.commands()
+    assert (command.argv, command.tool, command.refused) == (
+        ("pip", "install", "requests"),
+        "pip",
+        True,
+    )
+    assert command.answers == ((REQUESTS, Existence.UNKNOWN),)  # what the host resolved
+    assert sandbox.sessions["run-1"].oracle.answers == {}  # nothing was published or run
+
+
+async def test_gap_3_a_registry_failure_still_records_the_command() -> None:
+    session, ledger, _ = await guarded(Down())
+    await session.run(["ls"])
+    with pytest.raises(SourceUnavailableError):
+        await session.run(["pip", "install", "requests"])
+    assert [(c.seq, c.refused, c.answers) for c in ledger.commands()] == [
+        (0, False, ()),
+        (1, True, ()),
+    ]
