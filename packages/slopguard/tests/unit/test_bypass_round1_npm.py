@@ -18,13 +18,13 @@ from resolver_support import FakeRunner, Reply, ok
 import slopguard.bootstrap.cli as composition
 from slopguard.adapters.commands.index_config import index_overrides
 from slopguard.adapters.commands.npm_command import NpmCommandParser
-from slopguard.adapters.manifests.javascript import PackageJsonParser
+from slopguard.adapters.manifests.javascript import PackageJsonParser, PackageLockParser
 from slopguard.adapters.parsing.npm_spec import parse_npm_spec
 from slopguard.adapters.resolvers.npm import NpmResolver
 from slopguard.domain.ecosystem import NpmEcosystem, PyPIEcosystem
 from slopguard.domain.package import DirectKind, DirectReference, PackageRef, Source
 from slopguard.interfaces import cli
-from slopguard.ports.parsing import InstallRequest, IssueKind
+from slopguard.ports.parsing import InstallRequest, IssueKind, ParseIssue
 from slopguard.ports.resolving import ProcessResult, Resolution
 
 JS, PY = NpmEcosystem(), PyPIEcosystem()
@@ -232,6 +232,64 @@ def test_r1_r1_5_and_r2_r1_7_npmrc_sources(tmp_path: Path, text: str) -> None:
     assert [i.kind for i in found] == [IssueKind.SOURCE]
 
 
+# R2-r1-3: a lockfile entry whose registry tarball is another package is not trusted.
+SWAPPED = {
+    "version": "4.21.2",
+    "resolved": "https://registry.npmjs.org/zz-slopguard-probe-evil/-/zz-slopguard-probe-evil-1.0.0.tgz",
+}
+
+
+def test_r2_r1_3_resolver_fails_closed_on_a_swapped_tarball(tmp_path: Path) -> None:
+    replies: list[Reply] = [ok(NPM_CONFIG), _lockfile({"node_modules/express": SWAPPED})]
+    resolution = _resolve(tmp_path, replies, tmp_path / "bin")
+    assert resolution.packages == ()
+    assert [u.reason for u in resolution.unresolved] == ["npm: unreadable package-lock.json"]
+
+
+@pytest.mark.parametrize(
+    "resolved",
+    [
+        "https://registry.npmjs.org/express/-/express-4.21.1.tgz",
+        "https://registry.npmjs.org/express/-/express-4.21.2.tgz?x=1",
+        "https://registry.npmjs.org/@evil/express/-/express-4.21.2.tgz",
+        "https://registry.npmjs.org/express/-/../../zz/-/zz-1.0.0.tgz",
+    ],
+)
+def test_r2_r1_3_fast_parse_flags_non_canonical_registry_tarballs(resolved: str) -> None:
+    lock = {"packages": {"node_modules/express": {"version": "4.21.2", "resolved": resolved}}}
+    parsed = PackageLockParser(JS, PY).parse("package-lock.json", json.dumps(lock))
+    assert [i.kind for i in parsed.issues] == [IssueKind.UNCHECKED]
+
+
+def test_r2_r1_3_fast_parse_accepts_canonical_and_alias_tarballs() -> None:
+    lock = {
+        "packages": {
+            "": {"name": "p"},
+            "node_modules/express": EXPRESS,
+            "node_modules/x": {
+                "name": "@s/real",
+                "version": "1.0.0",
+                "resolved": "https://registry.npmjs.org/@s/real/-/real-1.0.0.tgz",
+            },
+            "node_modules/linked": {"link": True, "resolved": "packages/linked"},
+        }
+    }
+    parsed = PackageLockParser(JS, PY).parse("package-lock.json", json.dumps(lock))
+    assert parsed.issues == ()
+    found = {r.name.value for r in parsed.requirements if isinstance(r, PackageRef)}
+    assert {"express", "@s/real"} <= found
+    assert "x" not in found  # the alias's real package is what npm installs
+
+
+def test_r2_r1_3_fast_parse_reports_other_hosts_as_sources() -> None:
+    entry = {"version": "1.0.0", "resolved": "https://evil.example/express-4.21.2.tgz"}
+    lock = {"dependencies": {"express": entry}}
+    parsed = PackageLockParser(JS, PY).parse("package-lock.json", json.dumps(lock))
+    assert parsed.issues == (
+        ParseIssue("package-lock.json", "lockfile downloads from evil.example", IssueKind.SOURCE),
+    )
+
+
 # Edges of the rules above: links, caps, workspace roots and the readers' corner cases.
 def _link(link: Path, target: Path) -> None:
     link.parent.mkdir(parents=True, exist_ok=True)
@@ -264,6 +322,27 @@ def test_npmrc_reader_follows_ini_and_npm_config() -> None:
     found = list(env_settings({"npm_config_//h/:_authToken": "t", "NPM_CONFIG_A_B": "1"}))
     assert found == [("npm_config_//h/:_authToken", "//h/:_authToken", "t"),
                      ("NPM_CONFIG_A_B", "a-b", "1")]  # fmt: skip
+
+
+def test_lock_identity_and_tarball_edges() -> None:
+    from slopguard.adapters.parsing.npm_lock import host, locked_identity  # noqa: PLC0415
+
+    v1: dict[str, object] = {"version": "npm:@s/real@1.0.0"}
+    assert locked_identity("alias", v1) == ("@s/real", "1.0.0")
+    assert host("http://[::1") == "?"
+    assert host("git+ssh://h/x") == "git+ssh"
+    assert host("C:/x/y.tgz") == ""
+
+
+def test_registry_tarball_edges() -> None:
+    from slopguard.adapters.parsing.npm_lock import tarball_mismatch  # noqa: PLC0415
+
+    good = "https://registry.npmjs.org/a/-/a-1.0.0.tgz"
+    assert not tarball_mismatch(good, "a", "1.0.0")
+    assert tarball_mismatch(good.replace(".org/", ".org:443/"), "a", "1.0.0")
+    assert tarball_mismatch(good, "a", None)
+    assert tarball_mismatch(5, "a", "1.0.0")
+    assert not tarball_mismatch(None, "a", "1.0.0")
 
 
 def test_an_invalid_bare_name_that_is_no_path_is_unchecked() -> None:

@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
+from slopguard.adapters.parsing.npm_lock import locked_identity, tarball_mismatch
 from slopguard.adapters.resolvers.common import (
     attempts,
     every,
@@ -151,11 +152,17 @@ class _NpmStep:
         return Resolution(ResolutionStatus.RESOLVED, "npm", packages, tuple(done), issues)
 
     def _entry(self, key: str, entry: object) -> ResolvedPackage | None:
-        """Read a lockfile entry; an alias (``npm:real@1``) keeps the real name in ``name``."""
+        """Read a lockfile entry; an alias (``npm:real@1``) keeps the real name in ``name``.
+
+        A registry tarball that is not the entry's own package voids the entry (npm_lock).
+        """
         if not isinstance(entry, dict):
             return None
-        name = entry.get("name", key.rsplit("node_modules/", 1)[-1])
-        return package(self.npm, name, entry.get("version"), entry.get("resolved", ""))
+        name, version = locked_identity(key, entry)
+        resolved = entry.get("resolved", "")
+        if tarball_mismatch(resolved, name, version):
+            return None
+        return package(self.npm, name, version, resolved)
 
 
 def _lock_entries(path: Path) -> dict[str, object] | None:
