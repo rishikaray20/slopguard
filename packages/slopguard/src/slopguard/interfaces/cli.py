@@ -18,6 +18,8 @@ from typing import TYPE_CHECKING, NoReturn
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from slopguard.application.check import Resolved
+    from slopguard.application.install import ResolvedInstall
     from slopguard.bootstrap.cli import CliOptions
     from slopguard.domain.names import PackageName
     from slopguard.domain.package import Requirement
@@ -31,6 +33,7 @@ KNOWN_MANIFESTS = (
 WRAPPED = ("pip", "pip3", "uv", "npm", "npx", "yarn", "pnpm")
 BLOCK, ERROR = 1, 3  # ExitCode values, without importing the report module at start-up
 ALLOW_UNKNOWN = "--slopguard-allow-unknown"
+PARSE_ONLY = "--parse-only"
 
 
 def _version() -> str:
@@ -71,12 +74,7 @@ def _parser() -> argparse.ArgumentParser:
         "--offline", action="store_true", help="use cached data only; never touch the network"
     )
     parser.add_argument("--strict", action="store_true", help="exit 2 when anything warns")
-    parser.add_argument(
-        ALLOW_UNKNOWN,
-        dest="allow_unknown",
-        action="store_true",
-        help="install wrappers: accept options slopguard does not know (logged)",
-    )
+    _add_wrapper_options(parser)
     commands = parser.add_subparsers(dest="command", required=True)
     _add_check(commands.add_parser("check", help="check manifest and lock files"))
     for tool in WRAPPED:
@@ -88,6 +86,22 @@ def _parser() -> argparse.ArgumentParser:
     export.add_argument("--ecosystem", choices=("pypi", "npm"), default="pypi")
     export.add_argument("--dest", type=Path, default=Path("snapshots"))
     return parser
+
+
+def _add_wrapper_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        ALLOW_UNKNOWN,
+        dest="allow_unknown",
+        action="store_true",
+        help="install wrappers: accept options slopguard does not know (logged)",
+    )
+    parser.add_argument(
+        PARSE_ONLY,
+        dest="parse_only",
+        action="store_true",
+        help="install wrappers: check the named packages only, without asking the package "
+        "manager to resolve their dependencies",
+    )
 
 
 def _add_check(check: argparse.ArgumentParser) -> None:
@@ -118,11 +132,12 @@ async def _assess(
     requirements: "Mapping[Requirement, Sequence[Location]]",
     issues: "Sequence[ParseIssue]",
     baseline: "frozenset[PackageName] | None" = None,
+    resolved: "Resolved | None" = None,
 ) -> "CheckReport":
     from slopguard.bootstrap.cli import open_check_service  # noqa: PLC0415
 
     async with open_check_service(_options(args), files, Path.cwd()) as service:
-        return await service.check(requirements, issues, baseline, tuple(files))
+        return await service.check(requirements, issues, baseline, tuple(files), resolved)
 
 
 def _check(args: argparse.Namespace) -> int:
@@ -259,7 +274,7 @@ def _check_install(
         implicit_files,
         local_project_files,
     )
-    from slopguard.application.check import collect  # noqa: PLC0415
+    from slopguard.application import check  # noqa: PLC0415
     from slopguard.bootstrap.cli import parsers  # noqa: PLC0415
     from slopguard.ports.parsing import IssueKind  # noqa: PLC0415
     from slopguard.ports.report import Location  # noqa: PLC0415
@@ -267,7 +282,7 @@ def _check_install(
     implicit = implicit_files(request.optional_manifests, Path.cwd())
     local = local_project_files(request.requirements, Path.cwd())
     manifests = list(dict.fromkeys([*request.manifest_files, *implicit.paths, *local.paths]))
-    collected = collect(_read(manifests), parsers().manifests)
+    collected = check.collect(_read(manifests), parsers().manifests)
     for requirement in request.requirements:
         collected.add(requirement, Location("command line"))
     issues = [
@@ -278,7 +293,36 @@ def _check_install(
         *_constraint_issues(request.constraint_files),
         *index_overrides(request.tool),
     ]
-    return _run(_assess(args, manifests, collected.by_requirement, issues)), issues
+    resolved = _resolve(args, request, collected.by_requirement, issues)
+    issues += resolved.issues
+    found = check.Resolved(resolved.transitive, resolved.unresolved)
+    return _run(_assess(args, manifests, resolved.requirements, issues, None, found)), issues
+
+
+def _resolve(
+    args: argparse.Namespace,
+    request: "InstallRequest",
+    requirements: "Mapping[Requirement, Sequence[Location]]",
+    issues: "Sequence[ParseIssue]",
+) -> "ResolvedInstall":
+    """Ask the package manager what it would install (resolver mode), unless that is moot."""
+    from slopguard.application.install import ResolvedInstall  # noqa: PLC0415
+    from slopguard.bootstrap.resolving import install_resolution  # noqa: PLC0415
+    from slopguard.domain.text import sanitize_line  # noqa: PLC0415
+    from slopguard.ports.parsing import IssueKind  # noqa: PLC0415
+
+    if args.parse_only or any(i.kind is IssueKind.UNCHECKED for i in issues):
+        return ResolvedInstall(requirements)  # asked for, or the install stops anyway
+    if args.offline:
+        resolved = ResolvedInstall(requirements, notice="--offline")
+    else:
+        resolved = install_resolution(Path.cwd()).resolve(request, requirements, issues)
+    if resolved.notice:
+        sys.stderr.write(
+            f"slopguard: resolver mode skipped ({sanitize_line(resolved.notice, 160)}); "
+            "only the named packages were checked.\n"
+        )
+    return resolved
 
 
 def _constraint_issues(paths: "Sequence[str]") -> "list[ParseIssue]":
@@ -356,7 +400,12 @@ def _split_wrapped(argv: Sequence[str]) -> tuple[list[str], list[str]] | None:
             return list(argv[: i + 1]), list(argv[i + 1 :])
         if arg == "--policy":
             i += 2
-        elif arg.startswith("--policy=") or arg in {"--offline", "--strict", ALLOW_UNKNOWN}:
+        elif arg.startswith("--policy=") or arg in {
+            "--offline",
+            "--strict",
+            ALLOW_UNKNOWN,
+            PARSE_ONLY,
+        }:
             i += 1
         else:
             return None

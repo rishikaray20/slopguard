@@ -25,6 +25,7 @@ class FindingKind(StrEnum):
     UNVERIFIED = "unverified"  # the registry could not be reached
     RISK = "risky-metadata"
     DIRECT = "direct-reference"
+    UNRESOLVED = "unresolved"  # resolver mode could not settle it without running package code
     OK = "ok"
 
 

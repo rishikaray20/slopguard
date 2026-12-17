@@ -20,12 +20,27 @@ class FailureModes:
 
 
 @dataclass(frozen=True, slots=True)
+class ResolverModes:
+    """Install wrappers' resolver mode (ADR 0008 amendment 2).
+
+    ``on_transitive`` is the strictest decision a package gets when only the resolver found it
+    (a dependency, not a name the user asked for): WARN turns its BLOCK into WARN.
+    ``on_unresolved`` is the decision for a requirement the resolver could not settle without
+    running package code (no wheel, a direct reference, a resolver failure).
+    """
+
+    on_transitive: Decision = Decision.BLOCK
+    on_unresolved: Decision = Decision.BLOCK
+
+
+@dataclass(frozen=True, slots=True)
 class Policy:
     weights: Mapping[SignalId, float]
     warn_threshold: float
     block_threshold: float
     allow_list: frozenset[PackageName] = frozenset()
     failure_modes: FailureModes = field(default_factory=FailureModes)
+    resolver: ResolverModes = field(default_factory=ResolverModes)
 
     def __post_init__(self) -> None:
         if any(w < 0 for w in self.weights.values()):

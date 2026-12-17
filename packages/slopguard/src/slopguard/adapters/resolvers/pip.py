@@ -1,0 +1,143 @@
+"""pip resolver: ``pip install --dry-run --report -`` with wheels only (resolvers.md).
+
+Only registry names are passed (never the user's requirement files, which may re-enable
+sdists: RS13), with ``--only-binary :all:`` so no build backend runs for index packages (RS6)
+and ``--ignore-installed`` so the whole set is reported (RS1). Direct references are never
+resolved: pip would build them even with ``--only-binary`` (RS7, RS8). A non-default index in
+pip's own configuration (``pip config list``, RS16) skips resolution, because wheels from other
+indexes may carry direct-URL dependencies that pip would build (RS9).
+"""
+
+import json
+import re
+import tempfile
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from slopguard.adapters.resolvers.common import (
+    attempts,
+    every,
+    foreign,
+    network_down,
+    package,
+    python_spec,
+    skipped,
+    source_issue,
+    split,
+    unresolved_all,
+)
+from slopguard.domain.ecosystem import Ecosystem
+from slopguard.domain.names import EcosystemId
+from slopguard.domain.package import PackageRef, Requirement
+from slopguard.ports.parsing import InstallRequest, ParseIssue
+from slopguard.ports.resolving import (
+    ProcessResult,
+    ProcessRunner,
+    Resolution,
+    ResolutionStatus,
+    ResolvedPackage,
+    Unresolved,
+)
+
+PUBLIC_HOSTS = frozenset({"files.pythonhosted.org"})
+REPORT_VERSION = "1"
+FLAGS = (
+    "install", "--dry-run", "--report", "-", "--quiet", "--ignore-installed",
+    "--only-binary", ":all:", "--disable-pip-version-check", "--no-input",
+)  # fmt: skip
+# Keys of ``pip config list`` (``<variant>.<key>='<value>'``) that change where packages come from.
+_SOURCE_KEYS = frozenset(
+    {"index-url", "extra-index-url", "find-links", "no-index", "trusted-host", "pypi-url"}
+)
+_CONFIG_LINE = re.compile(r"^[\w:.-]*?\.(?P<key>[a-z-]+)=", re.MULTILINE)
+_MISSING = re.compile(r"No matching distribution found for ([A-Za-z0-9][A-Za-z0-9._-]*)")
+
+
+class PipResolver:
+    """Implements DependencyResolver for pip (Python packages only)."""
+
+    def __init__(self, runner: ProcessRunner, pypi: Ecosystem) -> None:
+        self._runner = runner
+        self._pypi = pypi
+
+    @property
+    def tools(self) -> frozenset[str]:
+        return frozenset({"pip", "pip3"})
+
+    def resolve(self, request: InstallRequest, requirements: Sequence[Requirement]) -> Resolution:
+        program = self._runner.which(request.tool)
+        if program is None:
+            return skipped(request.tool, f"{request.tool} is not on PATH")
+        configured = self._configured_sources(program)
+        if configured:
+            return skipped(request.tool, "pip's configuration sets a package index", configured)
+        refs, direct = split(requirements, self._pypi.id)
+        with tempfile.TemporaryDirectory(prefix="slopguard-pip-") as work:
+            return attempts(_PipStep(self._runner, self._pypi, program, Path(work)), refs, direct)
+
+    def _configured_sources(self, program: str) -> list[ParseIssue]:
+        with tempfile.TemporaryDirectory(prefix="slopguard-pip-") as work:
+            result = self._runner.run([program, "config", "list"], Path(work))
+        keys = sorted({m["key"] for m in _CONFIG_LINE.finditer(result.stdout)} & _SOURCE_KEYS)
+        return [source_issue(f"pip configuration sets {key}") for key in keys]
+
+
+@dataclass(frozen=True, slots=True)
+class _PipStep:
+    """``pip install --dry-run --report -`` in an empty directory (implements Step)."""
+
+    runner: ProcessRunner
+    pypi: Ecosystem
+    program: str
+    work: Path
+    tool: str = "pip"
+    without_names: bool = False
+
+    @property
+    def ecosystem(self) -> EcosystemId:
+        return self.pypi.id
+
+    def run(self, refs: Sequence[PackageRef]) -> ProcessResult:
+        return self.runner.run([self.program, *FLAGS, "--", *map(python_spec, refs)], self.work)
+
+    def offline(self, result: ProcessResult) -> bool:
+        return network_down(result.stderr)
+
+    def missing(self, result: ProcessResult, refs: Sequence[PackageRef]) -> list[PackageRef]:
+        """Return the requirements pip names as having no usable distribution (RS14, RS15)."""
+        names = {self.pypi.normalise(n) for n in _MISSING.findall(result.stderr)}
+        return [r for r in refs if r.name.value in names]
+
+    def read(
+        self, result: ProcessResult, refs: Sequence[PackageRef], done: Sequence[Unresolved]
+    ) -> Resolution:
+        items = _report_items(result.stdout)
+        found = every(self._item(i) for i in items) if items is not None else None
+        if found is None:
+            reason = "pip: unreadable --report output"
+            return unresolved_all("pip", self.ecosystem, refs, reason, done)
+        issues = foreign("pip", found, PUBLIC_HOSTS)
+        return Resolution(ResolutionStatus.RESOLVED, "pip", found, tuple(done), issues)
+
+    def _item(self, item: dict[str, object]) -> ResolvedPackage | None:
+        metadata, info = item.get("metadata"), item.get("download_info")
+        if not isinstance(metadata, dict) or not isinstance(info, dict) or item.get("is_direct"):
+            return None
+        version = metadata.get("version")
+        pin = f"=={version}" if isinstance(version, str) else None
+        return package(self.pypi, metadata.get("name"), pin, info.get("url", ""))
+
+
+def _report_items(stdout: str) -> list[dict[str, object]] | None:
+    """Return the ``install`` list of a version-1 report (RS1, RS2); None for anything else."""
+    try:
+        report = json.loads(stdout)
+    except ValueError:
+        return None
+    if not isinstance(report, dict) or report.get("version") != REPORT_VERSION:
+        return None
+    items = report.get("install")
+    if not isinstance(items, list):
+        return None
+    return items if all(isinstance(i, dict) for i in items) else None

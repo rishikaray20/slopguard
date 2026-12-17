@@ -12,13 +12,16 @@ from dataclasses import dataclass, field
 from slopguard.application.signals import EXISTENCE, KNOWN_MALICIOUS
 from slopguard.domain.names import PackageName
 from slopguard.domain.package import DirectReference, PackageRef, Requirement
+from slopguard.domain.policy import ResolverModes
 from slopguard.domain.risk import Decision, SignalStatus
 from slopguard.ports.guard import Assessment, PackageAssessor
 from slopguard.ports.parsing import ManifestParser, ParseIssue
 from slopguard.ports.report import CheckReport, Finding, FindingKind, Location
+from slopguard.ports.resolving import Unresolved
 
 ALLOW_LISTED_REASON = "allow-listed by policy"
 DIRECT_REFERENCE_REASON = "direct reference (URL, VCS or path): not checked against a registry"
+TRANSITIVE_CAP_REASON = "a dependency nobody named; policy resolver.on_transitive caps it at {}"
 
 
 def kind_of(assessment: Assessment) -> FindingKind:
@@ -73,9 +76,18 @@ def collect(files: Mapping[str, str], parsers: Sequence[ManifestParser]) -> _Col
     return collected
 
 
+@dataclass(frozen=True, slots=True)
+class Resolved:
+    """Resolver-mode input to a check: which names only the resolver found, and what it left."""
+
+    transitive: frozenset[PackageName] = frozenset()
+    unresolved: tuple[Unresolved, ...] = ()
+
+
 class CheckService:
-    def __init__(self, assessor: PackageAssessor) -> None:
+    def __init__(self, assessor: PackageAssessor, modes: ResolverModes | None = None) -> None:
         self._assessor = assessor
+        self._modes = modes or ResolverModes()
 
     async def check(
         self,
@@ -83,16 +95,40 @@ class CheckService:
         issues: Iterable[ParseIssue] = (),
         baseline: frozenset[PackageName] | None = None,
         files: tuple[str, ...] = (),
+        resolved: Resolved | None = None,
     ) -> CheckReport:
-        fresh = {
-            r: locs for r, locs in requirements.items()
-            if baseline is None or r.name is None or r.name not in baseline
-        }  # fmt: skip
+        fresh = _fresh(requirements, baseline)
         refs = [r for r in fresh if isinstance(r, PackageRef)]
         assessed = {a.ref.name: a for a in await self._assessor.assess(refs)}
         findings = [self._finding(r, tuple(locs), assessed) for r, locs in fresh.items()]
+        if resolved is not None:
+            findings = self._apply(findings, resolved, requirements)
         findings.sort(key=lambda f: (-f.decision.severity, f.name))
         return CheckReport(tuple(findings), tuple(issues), len(requirements) - len(fresh), files)
+
+    def _apply(
+        self,
+        findings: list[Finding],
+        resolved: Resolved,
+        requirements: Mapping[Requirement, Sequence[Location]],
+    ) -> list[Finding]:
+        """Cap dependencies' decisions by policy and add the unresolved requirements."""
+        cap = self._modes.on_transitive
+        capped = [
+            _capped(f, cap) if f.requirement.name in resolved.transitive else f for f in findings
+        ]
+        decision = self._modes.on_unresolved
+        unresolved = [
+            Finding(
+                u.requirement,
+                decision,
+                (u.reason,),
+                tuple(requirements.get(u.requirement, (Location("resolver"),))),
+                FindingKind.UNRESOLVED,
+            )
+            for u in resolved.unresolved
+        ]
+        return [*capped, *unresolved]
 
     @staticmethod
     def _finding(
@@ -111,3 +147,21 @@ class CheckService:
         return Finding(
             requirement, assessment.decision, reasons, locations, kind, assessment.score.value
         )
+
+
+def _capped(finding: Finding, cap: Decision) -> Finding:
+    if finding.decision.severity <= cap.severity:
+        return finding
+    reasons = (*finding.reasons, TRANSITIVE_CAP_REASON.format(cap.value))
+    return Finding(
+        finding.requirement, cap, reasons, finding.locations, finding.kind, finding.score
+    )
+
+
+def _fresh(
+    requirements: Mapping[Requirement, Sequence[Location]], baseline: frozenset[PackageName] | None
+) -> dict[Requirement, Sequence[Location]]:
+    """Return the requirements to check: all, or in diff mode those the base did not have."""
+    if baseline is None:
+        return dict(requirements)
+    return {r: locs for r, locs in requirements.items() if r.name is None or r.name not in baseline}

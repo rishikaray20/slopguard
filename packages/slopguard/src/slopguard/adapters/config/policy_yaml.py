@@ -8,7 +8,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from slopguard.domain.ecosystem import EcosystemRegistry
-from slopguard.domain.policy import FailureModes, Policy
+from slopguard.domain.policy import FailureModes, Policy, ResolverModes
 from slopguard.domain.risk import Decision, SignalId
 
 MAX_POLICY_BYTES = 256 * 1024
@@ -29,6 +29,11 @@ class _FailureModes(_Strict):
     on_unavailable: Decision = Decision.WARN
 
 
+class _ResolverModes(_Strict):
+    on_transitive: Decision = Decision.BLOCK
+    on_unresolved: Decision = Decision.BLOCK
+
+
 class _AllowEntry(_Strict):
     ecosystem: str
     name: str
@@ -39,6 +44,7 @@ class PolicyFile(_Strict):
     weights: dict[str, float]
     thresholds: _Thresholds
     failure_modes: _FailureModes = _FailureModes()
+    resolver: _ResolverModes = _ResolverModes()
     allow_list: list[_AllowEntry] = Field(default_factory=list)
 
     def to_policy(self, ecosystems: EcosystemRegistry) -> Policy:
@@ -50,6 +56,7 @@ class PolicyFile(_Strict):
             self.thresholds.block,
             allow,
             FailureModes(modes.on_not_found, modes.on_malicious, modes.on_unavailable),
+            ResolverModes(self.resolver.on_transitive, self.resolver.on_unresolved),
         )
 
 
@@ -80,6 +87,10 @@ def dump_policy(policy: Policy, header: str = "") -> str:
             "on_not_found": modes.on_not_found.value,
             "on_malicious": modes.on_malicious.value,
             "on_unavailable": modes.on_unavailable.value,
+        },
+        "resolver": {
+            "on_transitive": policy.resolver.on_transitive.value,
+            "on_unresolved": policy.resolver.on_unresolved.value,
         },
         "allow_list": [
             {"ecosystem": str(n.ecosystem), "name": n.value}

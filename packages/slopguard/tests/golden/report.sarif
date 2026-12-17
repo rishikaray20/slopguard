@@ -161,6 +161,19 @@
               "shortDescription": {
                 "text": "Direct reference"
               }
+            },
+            {
+              "fullDescription": {
+                "text": "The package manager could not resolve this requirement without running package code (no wheel, a direct reference or a resolver failure), so its dependencies were not checked."
+              },
+              "help": {
+                "text": "The package manager could not resolve this requirement without running package code (no wheel, a direct reference or a resolver failure), so its dependencies were not checked. Review the dependency before installing it."
+              },
+              "id": "SG006",
+              "name": "unresolved",
+              "shortDescription": {
+                "text": "Dependencies could not be resolved safely"
+              }
             }
           ],
           "version": "0.0.0-test"

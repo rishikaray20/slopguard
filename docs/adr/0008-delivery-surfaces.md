@@ -146,6 +146,59 @@ Patching single cases does not close that class, so the option handling is now d
   the tool is installed, the live `--help` too; a new or unclassified option in a tool upgrade fails
   the test suite.
 
+### Amendment 2 (refinement pass 1, R2): resolver mode for the install wrappers
+
+The fast parse sees only what the command and the manifests name; the package manager then
+installs whatever those names depend on. After the parse allows a command, the wrapper now asks
+the real tool what it would install, without letting any package code run, and checks every
+resolved name like a named one.
+
+- **How each tool resolves** (facts in docs/verification/resolvers.md):
+  - pip: `pip install --dry-run --report - --quiet --ignore-installed --only-binary :all:
+    --disable-pip-version-check --no-input -- <name><spec>...` in an empty temporary directory.
+    Only registry names are passed, never the user's requirement files (a `--no-binary` line in
+    them would re-enable builds, RS13) and never direct references (pip builds those even with
+    `--only-binary`, RS7, RS8).
+  - npm and npx: `npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+    --allow-git=none --json -- <specs>` in a throwaway copy of the project's manifests
+    (package.json, the lockfile, .npmrc and workspace members' package.json), read from the
+    lockfile it writes. The user's tree is never touched. On Windows `npm.cmd` would pass the
+    arguments through cmd.exe, so node runs npm's own `npm-cli.js` instead.
+  - uv: `uv pip compile --no-build --no-header --no-annotate --no-config -` with the names on
+    stdin, in an empty temporary directory. `uv add` and `uv lock` are never run, because they
+    build the project itself (RS36).
+  - yarn and pnpm: no resolver yet (no binary to verify against). Parse-only, with a notice
+    (DEFERRED D20).
+- **Sources.** Each tool's own configuration command reports a non-default index: `pip config
+  list` and `npm config ls --json` (uv has none, RS34, so the fast parse's scan of its
+  configuration files and environment stands). Download hosts other than the public ones in the
+  resolver's output are reported too. Any non-default source is a finding that warns, and blocks
+  with `--strict`. It also skips resolution: packages from another index may declare dependencies
+  that pip would build (RS9).
+- **Policy** (`resolver:` in the policy file, default `block` for both):
+  - `on_transitive` is the strictest decision a dependency nobody named can get;
+  - `on_unresolved` is the decision for a requirement the tool could not resolve without
+    running package code: no wheel, a direct reference, a git dependency, or a tool error.
+
+  A failure that no named requirement explains, such as a bare `npm install` with a git
+  dependency, is reported against the project itself (`.`), so it never turns into a silent
+  "clean". Findings of kind `unresolved` are SARIF rule SG006.
+- **Fallback.** With no tool on PATH, no network, a timeout or `--offline`, the wrapper says
+  "resolver mode skipped (reason); only the named packages were checked" and behaves as before.
+  `--parse-only` opts out without a notice. A command the fast parse already stops (unknown,
+  forbidden or unchecked parts) never reaches the resolver.
+- **Scope.** `slopguard check` is unchanged: fast and offline-first, with no tool processes.
+- **Process safety.** Resolvers run through a `ProcessRunner` port. Its subprocess adapter
+  takes an absolute program and a list argv, never a shell. It refuses `.cmd` and `.bat` files,
+  and enforces a timeout (180 s) and an output cap (32 MiB).
+- **Known limits.**
+  - Extras (`requests[socks]`) and environment markers are not passed to the resolver, so their
+    extra dependencies are not resolved.
+  - pip constraint files are not passed either, so the versions chosen may differ from the real
+    install.
+  - uv resolves for the default interpreter.
+  - Latency (docs/performance.md) is 0.1 to 3 s per install command.
+
 ## Consequences
 
 - A blocked install leaves nothing installed and explains why on stderr.

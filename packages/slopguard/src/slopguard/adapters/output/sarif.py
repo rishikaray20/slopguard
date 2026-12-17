@@ -46,6 +46,15 @@ RULES = {
         "Direct reference",
         "The dependency is a URL, VCS or path reference, so registry checks do not apply.",
     ),
+    FindingKind.UNRESOLVED: (
+        "SG006",
+        "Dependencies could not be resolved safely",
+        (
+            "The package manager could not resolve this requirement without running package "
+            "code (no wheel, a direct reference or a resolver failure), so its dependencies "
+            "were not checked."
+        ),
+    ),
 }
 LEVEL = {Decision.BLOCK: "error", Decision.WARN: "warning", Decision.ALLOW: "note"}
 

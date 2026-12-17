@@ -9,11 +9,19 @@ from sg_support import NOW, SETTINGS
 
 from slopguard.adapters.http.fetcher import HttpFetcher, build_client
 from slopguard.adapters.memory.fakes import FixedClock, InMemoryMetadataCache
+from slopguard.application.install import InstallResolution
+from slopguard.bootstrap import resolving
 from slopguard.ports.parsing import ParseIssue
 
 
 async def _no_sleep(_: float) -> None:
     return None
+
+
+@pytest.fixture(autouse=True)
+def _no_real_resolvers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Never run a real package manager from the tests; resolver tests inject fakes."""
+    monkeypatch.setattr(resolving, "install_resolution", lambda _project: InstallResolution([]))
 
 
 @pytest.fixture

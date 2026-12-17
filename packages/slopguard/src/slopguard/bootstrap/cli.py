@@ -144,7 +144,7 @@ async def open_check_service(
         known=SqliteNameSnapshot(connect(snapshot_path)) if snapshot_path.exists() else None,
     )
     try:
-        yield CheckService(build_guard(sources, policy, p.ecosystems, clock))
+        yield CheckService(build_guard(sources, policy, p.ecosystems, clock), policy.resolver)
     finally:
         await live.aclose()
 

@@ -23,4 +23,11 @@ failure_modes:
   on_not_found: block
   on_malicious: block
   on_unavailable: warn
+# Install wrappers ask the real package manager what it would install (ADR 0008 amendment 2).
+# on_transitive caps the decision for dependencies the user did not name (block keeps a
+# blocked dependency blocking); on_unresolved applies when a requirement cannot be resolved
+# without running package code (no wheel, a direct reference, a resolver failure).
+resolver:
+  on_transitive: block
+  on_unresolved: block
 allow_list: []

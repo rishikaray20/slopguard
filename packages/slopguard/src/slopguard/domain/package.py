@@ -20,6 +20,7 @@ class Source(StrEnum):
     MANIFEST = "manifest"
     LOCKFILE = "lockfile"
     IMPORT_STATEMENT = "import-statement"
+    RESOLVER = "resolver"  # chosen by the package manager's own resolver (resolver mode)
 
 
 class DirectKind(StrEnum):

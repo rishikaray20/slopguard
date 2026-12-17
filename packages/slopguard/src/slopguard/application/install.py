@@ -1,0 +1,69 @@
+"""Resolver mode for the install wrappers (ADR 0008 amendment 2).
+
+After the fast parse allows a command, the real package manager is asked what it would install;
+every name it reports is checked like a named one. Resolution is skipped, with a notice, when
+no resolver serves the tool, when a non-default package source is in effect (its packages
+could carry dependencies the tool would build), or when the tool or the network is missing.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+
+from slopguard.domain.names import PackageName
+from slopguard.domain.package import PackageRef, Requirement, Source
+from slopguard.ports.parsing import InstallRequest, IssueKind, ParseIssue
+from slopguard.ports.report import Location
+from slopguard.ports.resolving import DependencyResolver, Resolution, ResolutionStatus, Unresolved
+
+SOURCE_NOTICE = "a package source other than the public default is in effect"
+
+
+@dataclass(frozen=True, slots=True)
+class ResolvedInstall:
+    """What to check after resolution: named and resolved requirements, and what was left."""
+
+    requirements: Mapping[Requirement, Sequence[Location]]
+    transitive: frozenset[PackageName] = frozenset()
+    unresolved: tuple[Unresolved, ...] = ()
+    issues: tuple[ParseIssue, ...] = ()
+    notice: str = ""  # non-empty when resolution was skipped (parse-only)
+    resolved: tuple[str, ...] = field(default=())  # names the tool chose, for the summary
+
+
+class InstallResolution:
+    """Picks the resolver for a tool and merges its answer into the checked requirements."""
+
+    def __init__(self, resolvers: Sequence[DependencyResolver]) -> None:
+        self._resolvers = {tool: r for r in resolvers for tool in r.tools}
+
+    def resolve(
+        self,
+        request: InstallRequest,
+        requirements: Mapping[Requirement, Sequence[Location]],
+        issues: Sequence[ParseIssue],
+    ) -> ResolvedInstall:
+        resolver = self._resolvers.get(request.tool)
+        if resolver is None:
+            return ResolvedInstall(requirements, notice=f"no resolver for {request.tool} yet")
+        if any(i.kind is IssueKind.SOURCE for i in issues):
+            return ResolvedInstall(requirements, notice=SOURCE_NOTICE)
+        return merge(requirements, resolver.resolve(request, list(requirements)))
+
+
+def merge(
+    requirements: Mapping[Requirement, Sequence[Location]], resolution: Resolution
+) -> ResolvedInstall:
+    """Add the packages the resolver chose; those nobody named are dependencies (transitive)."""
+    if resolution.status is ResolutionStatus.SKIPPED:
+        return ResolvedInstall(requirements, issues=resolution.issues, notice=resolution.notice)
+    named = {r.name for r in requirements if r.name is not None}
+    transitive = {p.ref.name for p in resolution.packages} - named
+    where = [Location(f"dependency (resolved by {resolution.tool})")]
+    merged: dict[Requirement, Sequence[Location]] = {
+        **requirements,
+        **{PackageRef(name, None, Source.RESOLVER): where for name in sorted(transitive, key=str)},
+    }
+    chosen = tuple(sorted({f"{p.ref.name.value} {p.ref.spec or ''}" for p in resolution.packages}))
+    return ResolvedInstall(
+        merged, frozenset(transitive), resolution.unresolved, resolution.issues, "", chosen
+    )

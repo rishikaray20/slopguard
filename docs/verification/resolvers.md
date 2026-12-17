@@ -166,6 +166,8 @@ Docs were fetched with `curl -sS --max-time 20 -A "slopguard-verification/0.1"`.
 | RS36 | `--no-build` does NOT stop uv from building the first-party (root/workspace) project in `uv lock` / `uv add` | **VERIFIED** | probe (root with dynamic metadata reached `build-system.requires`) + docs "First-party packages ... will still be built" |
 | RS37 | `--no-build` stops uv from building git sources (`[tool.uv.sources] x = { git = … }`) | **UNVERIFIED** | not probed (it needs a real clone); the docs do not say explicitly. Owner test: in a temp project with `dependencies=["x"]` and `[tool.uv.sources] x = { git = "<git URL of a throwaway repo with dynamic version and a nonexistent backend>" }`, run `uv lock --dry-run --no-build` and expect "Building source distributions for `x` is disabled" |
 | RS38 | uv builds editable requirements even with `--no-build` | **UNVERIFIED** | the docs say it "may", but in 0.13.16 an editable path dependency (`uv lock`, `uv pip install -e`) was refused. Treat editables as able to run code anyway |
+| RS39 | pip accepts `--` before the requirement names in the RS1 command, and the report is unchanged; with one unknown name among several, stderr carries `ERROR: No matching distribution found for <name>` and stdout is empty (exit 1) | **VERIFIED** | `pip-25.3_double-dash_and_missing_probe.txt` (2026-12-17, during R2) |
+| RS40 | `uv pip compile --no-build --no-header --no-annotate --no-config -` with names on stdin prints `name==version` on stdout and `Resolved …` on stderr; for an unknown name it exits 1 with `Because <name> was not found in the package registry` | **VERIFIED** | `uv-0.13.16_compile_probes.txt` (2026-12-17, during R2). No sdist-only project was found to probe the `--no-build` failure text, so any other failure is treated as unresolved |
 
 ### Verifier pass (2026-12-17)
 
@@ -219,3 +221,22 @@ uv pip compile --no-build --no-header --no-annotate --emit-index-url -
 - **Do not** run `uv add` / `uv lock` (even with `--no-build`, `--no-sync` or `--dry-run`) inside an untrusted project, because the root project is still built (RS36). Inside a temp project with no `[build-system]` they are fine (RS31, RS32).
 - uv reads `pyproject.toml`/`uv.toml` from the cwd **and parent directories**, and there is no documented way to print effective settings (RS34). Choose deliberately between `--no-config` (ignores the user's index config) and the default (inherits whatever config sits above the temp dir).
 - Still unproven: git sources under `--no-build` (RS37) and editable builds (RS38).
+
+## Decisions taken in code (R2, 2026-12-17)
+
+`packages/slopguard/src/slopguard/adapters/resolvers/` implements the recommendations above;
+ADR 0008 amendment 2 records the design. Choices beyond the recommendations:
+
+- uv resolves with `uv pip compile --no-config` (the "deliberate choice" above). The user's uv
+  index settings are found by the fast parse (configuration files and `UV_*` variables), and
+  any of them skips resolution, so ignoring configuration here cannot hide an index.
+- One unknown name does not void the whole resolution (RS14). The resolver retries up to four
+  times without the names the tool reports as missing, and those names are listed as
+  unresolved.
+- npm runs from a throwaway copy, and only the lockfile it writes is read. Lockfile entries
+  that are links, workspace folders or `file:` copies are local (the check reports them from
+  package.json). An alias's real name comes from the entry's `name` field.
+- Every failure leaves something unresolved (the project `.` when no named requirement explains
+  it). Garbage, truncated or unexpected output is never read as "nothing to install". A contract
+  test holds every resolver to this.
+
