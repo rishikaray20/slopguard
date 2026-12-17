@@ -135,8 +135,8 @@ def test_npm_direct_specs_and_issues() -> None:
          "file:../x", "pkg@git+https://h/r.git", "@bad scope/x", "--registry", "https://r"]
     )  # fmt: skip
     assert request is not None
-    assert len(directs(request)) == 6
-    assert len(request.issues) == 2
+    assert len(directs(request)) == 7  # npa reads "@bad scope/x" as a folder (hasSlashes)
+    assert len(request.issues) == 1
 
 
 @pytest.mark.parametrize(
